@@ -1,0 +1,19 @@
+# Game data: never in the repository (installed game folders, updates, add-ons)
+/CUSA*/
+/game/
+/game-UPDATE/
+
+# Local runtime copy, emulator data (saves, logs, shader cache), research output
+/runtime/
+/data/
+/artifacts/
+
+# Logs, dumps, captures
+*.log
+*.dmp
+*.pcap
+
+# Python
+__pycache__/
+*.pyc
+/runtime-dev/
