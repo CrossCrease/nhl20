@@ -62,6 +62,11 @@ struct HttpSettings {
     bool cache_redirected_connection = true;      // sceHttpCacheRedirectedConnectionEnabled.
     u32 ssl_flags = ORBIS_HTTPS_FLAG_SDK_DEFAULT; // SSL flag mask. Bitmask of OrbisHttpsFlags.
     bool nonblock = false; // false = blocking (default), true = nonblock (EAGAIN)
+    // A guest redirect callback was registered (sceHttpSetRedirectCallback). The runtime cannot run
+    // guest code on the HTTP worker, so it returns the 3xx response unchanged instead of following
+    // it. DirtySDK's protohttpps4 registers one and follows redirects itself (NHL 20 reads the
+    // EA sign-in code from the Location header).
+    bool redirect_callback = false;
     // (0 = no proxy, 1 = manual host:port, 2 = automatic/PAC).
     std::string proxy_host;
     u16 proxy_port = 0;
@@ -795,7 +800,7 @@ static s32 RunRealHttpRequest(const SendRequestPlan& plan_in, HttpResponse& out_
     for (int depth = 0; depth <= MaxRedirects; ++depth) {
         // Replay a cached 301 target.
         if (depth < MaxRedirects && plan.settings.auto_redirect &&
-            plan.settings.cache_redirected_connection) {
+            !plan.settings.redirect_callback && plan.settings.cache_redirected_connection) {
             std::optional<ResolvedRedirect> cached;
             {
                 std::lock_guard<std::mutex> lock(g_state.m_mutex);
@@ -984,7 +989,7 @@ static s32 RunRealHttpRequest(const SendRequestPlan& plan_in, HttpResponse& out_
         out_res.all_headers_blob += "\r\n";
 
         // -- PS4-faithful redirect decision --
-        if (!plan.settings.auto_redirect) {
+        if (!plan.settings.auto_redirect || plan.settings.redirect_callback) {
             break;
         }
         if (depth >= MaxRedirects) {
@@ -1694,6 +1699,7 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
     LOG_INFO(Lib_Http, "called reqId={}, postData={}, size={}", reqId, fmt::ptr(postData), size);
     std::shared_ptr<HttpRequest> req_ptr;
     SendRequestPlan plan;
+    bool nonblock = false;
     {
         std::lock_guard<std::mutex> lock(g_state.m_mutex);
         if (!g_state.inited) {
@@ -1706,6 +1712,19 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
             return ORBIS_HTTP_ERROR_INVALID_ID;
         }
         auto& req = *it->second;
+        // Non-blocking mode: the PS4 library keeps returning EAGAIN from sceHttpSendRequest
+        // until the response headers are in, and the caller calls it again to poll. DirtySDK's
+        // protohttpps4 (NHL 20's redirector and telemetry requests) relies on this: after a 0
+        // it reads the status code at once and treats EAGAIN there as a failure.
+        if (req.settings.nonblock && req.state == HttpRequestState::Sending) {
+            return ORBIS_HTTP_ERROR_EAGAIN;
+        }
+        if (req.settings.nonblock && req.state == HttpRequestState::Sent) {
+            if (req.res.status_code == 0 && req.last_errno != 0) {
+                return req.last_errno;
+            }
+            return ORBIS_OK;
+        }
         if (req.state == HttpRequestState::Sending || req.state == HttpRequestState::Sent) {
             LOG_ERROR(Lib_Http, "Request already sent (reqId={})", reqId);
             return ORBIS_HTTP_ERROR_AFTER_SEND;
@@ -1717,6 +1736,7 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
         // Created to Sending. Worker thread will move to Sent.
         req.state = HttpRequestState::Sending;
         req_ptr = it->second;
+        nonblock = req.settings.nonblock;
         LogSendRequestSettings(req, reqId, size);
 
         plan.method = req.method;
@@ -1838,7 +1858,7 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
         }
     }).detach();
 
-    return ORBIS_OK;
+    return nonblock ? ORBIS_HTTP_ERROR_EAGAIN : ORBIS_OK;
 }
 
 int PS4_SYSV_ABI sceHttpSetAuthEnabled(int id, int isEnable) {
@@ -1924,8 +1944,19 @@ int PS4_SYSV_ABI sceHttpSetPriorityOption() {
 
 int PS4_SYSV_ABI sceHttpSetRedirectCallback(int id, OrbisHttpRedirectCallback cbfunc,
                                             void* userArg) {
-    LOG_ERROR(Lib_Http, "(STUBBED) called id={}, cbfunc={}, userArg={}", id,
-              fmt::ptr(reinterpret_cast<void*>(cbfunc)), fmt::ptr(userArg));
+    LOG_INFO(Lib_Http, "called id={}, cbfunc={}, userArg={}", id,
+             fmt::ptr(reinterpret_cast<void*>(cbfunc)), fmt::ptr(userArg));
+    std::lock_guard<std::mutex> lock(g_state.m_mutex);
+    const char* level = "";
+    HttpSettings* s = ResolveSettings(id, level);
+    if (!s) {
+        LOG_ERROR(Lib_Http, "Invalid id={}", id);
+        return ORBIS_HTTP_ERROR_INVALID_ID;
+    }
+    // The callback itself is not run; see HttpSettings::redirect_callback.
+    s->redirect_callback = cbfunc != nullptr;
+    LOG_INFO(Lib_Http, "redirect_callback={} at {} level (id={}): 3xx responses are returned as-is",
+             s->redirect_callback, level, id);
     return ORBIS_OK;
 }
 

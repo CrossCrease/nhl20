@@ -4,6 +4,15 @@ Changes to CrossCrease NHL 17 releases. Versions follow [semantic versioning](ht
 
 ## Unreleased
 
+- **System HTTP, non-blocking requests (NHL 20 online).** A non-blocking `sceHttpSendRequest` now
+  returns EAGAIN until the response has arrived, as on the console, instead of 0 straight away.
+  DirtySDK's `protohttpps4` (NHL 20's redirector, sign-in and telemetry requests) read the status
+  code right after a 0, got EAGAIN and gave up. Blocking requests are unchanged.
+- **System HTTP, redirect callback.** When a game registers a redirect callback
+  (`sceHttpSetRedirectCallback`), 3xx responses are returned unchanged instead of being followed,
+  because the runtime cannot run the callback. DirtySDK registers one and reads the `Location`
+  header itself: NHL 20 takes its EA sign-in code from it.
+
 ## 0.4.16 — Watch online games live on crosscrease.com
 
 - **Live rink (CrossCrease live).** During an online game on a CrossCrease server, the runtime sends
