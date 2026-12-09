@@ -17,3 +17,11 @@
 __pycache__/
 *.pyc
 /runtime-dev/
+
+# Local online test connection (server trust files)
+/online-test/
+/runtime-p2/
+/data-p1/
+/data-p2/
+/runtime-window/
+/data-window/

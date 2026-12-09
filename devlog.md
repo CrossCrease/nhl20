@@ -24,7 +24,8 @@
 - Tools: `tools\run_nhl20.ps1` (start at 1280x720 with the pad pipe) and
   `tools\control_nhl20.ps1` (pad pipe buttons, sticks, window capture), copied from NHL 15.
 - Next: past the user agreement into the menus and a first match; check speed (sim pacing) and
-  input lag the way NHL 15 was checked.- Accepted the EA user agreement (owner's go-ahead). The game goes straight to the main menu
+  input lag the way NHL 15 was checked.
+- Accepted the EA user agreement (owner's go-ahead). The game goes straight to the main menu
   (signed in as the local `shadPS4` user). Online Versus shows "Sign in required" (no online
   services yet); OK returns to the menu.
 - **Play Now works on the released runtime 0.4.16:** team select (Montreal vs Pittsburgh),
@@ -34,3 +35,24 @@
   as with NHL 15. Take a capture before pressing Cross on a menu.
 - `tools/self2elf.py` (from NHL 15) turns the fake-signed eboot into an ELF for research
   (`artifacts/eboot.elf`, ignored). Online facts from it are in the private server notes only.
+
+## 2026-12-10 — runtime: non-blocking system HTTP
+
+- NHL 20's network layer (DirtySDK 15.1.5.0.1, user agent `ProtoHttp 1.3/DS 15.1.5.0.1`) makes
+  its HTTPS requests through the PS4 system HTTP library in non-blocking mode. NHL 17 used
+  DirtySDK's own TLS sockets for the same requests, so this path was new.
+- Found with log filter `*:warning Lib.Http:Info Lib.Net:Info` (set through `NHL20_LOG_FILTER`,
+  which `run_nhl20_game.ps1` now reads): every request was dispatched, then the game called
+  `sceHttpsGetSslError`/`sceHttpGetLastErrno` and deleted it at once; the runtime later logged
+  "worker finished but request was deleted ... would have been status=200".
+- Cause: in non-blocking mode the runtime's `sceHttpSendRequest` returned 0 straight away while
+  the request was still running. The game then read the status code, got EAGAIN and treated it
+  as an error. On the console a non-blocking send keeps returning EAGAIN until the response
+  headers are in, and the caller polls by calling it again.
+- Fix (runtime branch `nhl20-online` in the `nhl17` repository): non-blocking
+  `sceHttpSendRequest` returns EAGAIN while the request runs and 0 (or the transport error) once
+  it has finished. Blocking requests are unchanged.
+- The system HTTP library has its own host overrides (`SHADPS4_HTTP_HOST_OVERRIDES_JSON`),
+  separate from the socket resolver overrides. `run_nhl20_online.ps1` now writes both, so all
+  of the game's requests go to the CrossCrease server and none reach EA's hosts.
+- `tools/online_test.ps1` starts test player 1 or 2 against a local server (developer testing).
