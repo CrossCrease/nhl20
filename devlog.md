@@ -56,3 +56,11 @@
   separate from the socket resolver overrides. `run_nhl20_online.ps1` now writes both, so all
   of the game's requests go to the CrossCrease server and none reach EA's hosts.
 - `tools/online_test.ps1` starts test player 1 or 2 against a local server (developer testing).
+
+## 2026-12-10 — language screen and two-player start
+
+The Nordic copy asks for the language on every boot; `console_language` 18 did not skip it.
+`tools/online_test.ps1` presses Cross every 1.5 s until the server sees the player's first
+request, then every 2.5 s until signed in; both players can be started at the same time. The
+runtime window title will read `CrossCrease20 | NHL 20 CUSA15447 01.00 | <runtime> | <fps> FPS`
+(runtime branch `window-title`).
