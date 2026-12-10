@@ -18,6 +18,12 @@ Changes to CrossCrease NHL 17 releases. Versions follow [semantic versioning](ht
   unload did nothing and the reload returned the old, already-used module without starting it.
   NHL 20 loads and unloads `EAWebKit.prx` for every EA sign-in, so a second sign-in in one game
   session (after a lost connection or a server restart) hung on "CONNECTING".
+- **Textures written while they upload.** The guest can write a texture's memory on its own
+  threads while the GPU thread copies it. A write after the copy marked the texture changed and
+  removed its write protection, and the end of the upload then marked it unchanged again: the
+  texture kept the old bytes and later writes went unnoticed. A texture whose protection was
+  removed during its upload is now uploaded again on its next use. NHL 20 menus lost letters this
+  way (glyphs written into the text texture during its upload).
 
 ## 0.4.16 — Watch online games live on crosscrease.com
 
