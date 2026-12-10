@@ -139,3 +139,14 @@ visits around three server restarts, main menu and the Leaderboard Options
 dialog all showed complete text (old runtime: letters lost in 2 of 2 and
 2 of 3 visits). The change is in shared texture-cache code: at worst it costs
 one extra upload. NHL 17 not re-tested with it yet.
+
+## 2026-12-10 — the runtime moves into this repository
+
+Owner decision: the NHL 20 runtime is NHL 20's own, in this repository (`CrossCrease/nhl20`), and
+NHL 20 fixes go only here, never into the NHL 17 runtime. Merged with full history: NHL 17 runtime
+release 0.4.16 plus the three NHL 20 commits from the NHL 17 repository's `nhl20-online` branch
+(dec9b976 system HTTP, 697a6d5a module reload, 8ece6e33 texture upload race). Those commits never
+reached NHL 17's `main`, so no NHL 17 release carries them. The runtime's `.gitignore` ignored
+`/devlog.md` (NHL 17 keeps it private); that line is removed here so this log stays tracked. The
+copy still holds NHL 17 scripts, patches and packaging; the README lists them as inherited and
+unchecked for NHL 20.

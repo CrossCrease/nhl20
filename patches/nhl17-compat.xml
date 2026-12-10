@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<!--
+  CrossCrease compatibility patches for NHL 17 (eboot.bin, verified against CUSA04326). Each Metadata
+  block names the game version (AppVer) it applies to; the runtime applies only the matching ones.
+  Addresses use the shadPS4 convention (ELF virtual address + 0x400000).
+
+  Invite login fix: accepting a game invitation from the main menu could stay on "Connecting".
+  The invite flow clears all pending UI service-request callbacks, but when the invite is accepted
+  from the main menu the game's UI already sends its login check before that clear runs, so the
+  login reply is dropped. The patch records the request counter when a game mode is cleaned up
+  (CleanupServiceRequestForMode) and keeps the callbacks of requests made after it, as long as at
+  most 8 requests have been made since. Every other pending callback is still cleared.
+  Code lives in an unused automation-harness function (vaddr 0x1217060); 12 bytes of state live in
+  the zeroed space after .bss (vaddr 0x496bf08).
+-->
+<Patch>
+  <TitleID>
+    <ID>CUSA04326</ID>
+    <ID>CUSA04330</ID>
+  </TitleID>
+  <Metadata Title="NHL 17" Name="CrossCrease invite login fix" Author="CrossCrease" PatchVer="1.0" AppVer="01.08" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="bytes" Address="0x01617060" Value="8b87a000000089059c4e750348893d9d4e7503554889e541574156534883ec18e9b8480500cccccc4d8b6e08488b45b8483b05794e750375228b88a00000002b0d634e750383f9087711418b453c2b05544e75037e05e9fd470500498b7d18e9d4470500"/>
+      <Line Type="bytes" Address="0x0166b890" Value="e9f3b7faff909090"/>
+      <Line Type="bytes" Address="0x0166b930" Value="e92bb7faff9090909090909090"/>
+    </PatchList>
+  </Metadata>
+  <!--
+    Online Team Play hub tile: the hub script (ui/features/playonline/vvms/otpversus/otpversus.lua
+    in databigs/boot.big) draws the Ranked OTP Quick Match tile only from the data source's initial
+    data and ignores later updates (OnNewDataFromDataSource), but that service is deferred, so its
+    data always arrives as an update and the tile stayed empty. The Online Versus script draws both.
+    The first line routes the quick-match update to OnQuickMatchInitialData, as Online Versus does;
+    the next two blank two comments (same length) so the recompressed chunk fits its old space.
+    The tile is drawn only after the player's avatar request answers. The OTP services
+    script (same archive, record 0x12d6890) ignores a failed request, so a player
+    without a downloadable avatar never got the tile; Online Versus calls back with no avatar and
+    shows the placeholder. The fourth line does the same for OTP; the fifth blanks a comment.
+    Type chunkzip_text is a CrossCrease addition: the runtime rebuilds the record from the player's
+    own boot.big when it is first read; no game data is in this file.
+  -->
+  <Metadata Title="NHL 17" Name="CrossCrease OTP hub tile fix" Author="CrossCrease" PatchVer="1.0" AppVer="01.08" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0x012dca00" Find="OnNewDataFromDataSource = function( reference, data ) o:OnNewDataFromDataSource( data ) end" Replace="OnNewDataFromDataSource = function( reference, data ) o:OnQuickMatchInitialData( data ) end"/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0x012dca00" Find="-- clamp the level value at 1 as this is used for a progress bar that expects values from 0-1" Replace="---------------------------------------------------------------------------------------------"/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0x012dca00" Find="-- this means that any profile with 100+ games played will display a full progress bar" Replace="--------------------------------------------------------------------------------------"/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0x012d6890" Find="function (errorCode, errorSummary) return true end)" Replace="function(e,s)  callback(nil,false) return true end)"/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0x012d6890" Find="--In case this call fails (As disconnected or logged out) turn off the datawatch" Replace="--------------------------------------------------------------------------------"/>
+    </PatchList>
+  </Metadata>
+  <!--
+    Shot crash guard (report #7): while a shot is taken, a job looks up a player slot twice. It
+    checks the first lookup for -1 ("no player") but not the second (virtual call +0x138), and
+    then reads entry -1 of a pointer table (in the function at vaddr 0x270e130 on 1.00), which is
+    null: an access violation in "General Job" threads. The patch moves the two instructions
+    after the second lookup into a cave, adds the same -1 check, and takes the game's own
+    "no player" path (the one the first check uses) when it fails.
+    1.00: call site vaddr 0x2763682, no-player path 0x27639b7, cave in the unused 77-byte nhltest
+    function at vaddr 0x11bb2e0. 1.08: call site 0x27cecd2, no-player path 0x27cf007, cave in the
+    free bytes after the invite fix's code (vaddr 0x12170c8, inside the same unused harness function).
+  -->
+  <Metadata Title="NHL 17" Name="CrossCrease shot crash guard (1.00)" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="bytes" Address="0x015bb2e0" Value="4c8b3b4189c683f8ff0f84c8865a01e994835a01"/>
+      <Line Type="bytes" Address="0x02b63682" Value="e9597ca5fe90"/>
+    </PatchList>
+  </Metadata>
+  <Metadata Title="NHL 17" Name="CrossCrease shot crash guard (1.08)" Author="CrossCrease" PatchVer="1.0" AppVer="01.08" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="bytes" Address="0x016170c8" Value="4c8b3b4189c683f8ff0f84307f5b01e9fc7b5b01"/>
+      <Line Type="bytes" Address="0x02bcecd2" Value="e9f183a4fe90"/>
+    </PatchList>
+  </Metadata>
+</Patch>
