@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+#include <cstring>
 #include <fmt/format.h>
 #include "common/alignment.h"
 #include "common/arch.h"
@@ -103,6 +105,49 @@ s32 Module::Start(u64 args, const void* argp, void* param) {
     LOG_INFO(Core_Linker, "Module started : {}", name);
     const VAddr addr = dynamic_info.init_virtual_addr + GetBaseAddress();
     return reinterpret_cast<EntryFunc>(addr)(args, argp, param);
+}
+
+s32 Module::Stop(u64 args, const void* argp) {
+    if (dynamic_info.fini_virtual_addr == 0) {
+        LOG_INFO(Core_Linker, "Module stopped (no stop entry) : {}", name);
+        return ORBIS_OK;
+    }
+    LOG_INFO(Core_Linker, "Module stopped : {}", name);
+    const VAddr addr = dynamic_info.fini_virtual_addr + GetBaseAddress();
+    return reinterpret_cast<EntryFunc>(addr)(args, argp, nullptr);
+}
+
+void Module::ResetForReload() {
+    const auto elf_pheader = elf.GetProgramHeader();
+    std::vector<std::pair<u64, u64>> writable; // [start, end) relative to the base
+    for (const auto& phdr : elf_pheader) {
+        if (phdr.p_type != PT_LOAD || phdr.p_memsz == 0 || (phdr.p_flags & PF_WRITE) == 0) {
+            continue;
+        }
+        const VAddr segment_vaddr = base_virtual_addr + phdr.p_vaddr;
+        std::memset(reinterpret_cast<void*>(segment_vaddr), 0, GetAlignedSize(phdr));
+        elf.LoadSegment(segment_vaddr, phdr.p_offset, phdr.p_filesz);
+        writable.emplace_back(phdr.p_vaddr, phdr.p_vaddr + GetAlignedSize(phdr));
+    }
+    // Relocations that patched the restored data must be applied again. The others (for
+    // example in the read-only-after-relocation segment) still hold their values.
+    const u32 num_relocs = dynamic_info.relocation_table_size / sizeof(elf_relocation);
+    u32 cleared = 0;
+    ForEachRelocation([&](elf_relocation* rel, u32 i, bool is_jmp_rel) {
+        const u64 offset = rel->rel_offset;
+        const bool in_writable = std::ranges::any_of(
+            writable, [offset](const auto& range) {
+                return offset >= range.first && offset < range.second;
+            });
+        if (!in_writable) {
+            return;
+        }
+        const u32 bit_idx = (is_jmp_rel ? num_relocs : 0) + i;
+        rela_bits[bit_idx >> 3] &= static_cast<u8>(~(1 << (bit_idx & 7)));
+        ++cleared;
+    });
+    LOG_INFO(Core_Linker, "Module reset for reload : {} ({} writable segments, {} relocations)",
+             name, writable.size(), cleared);
 }
 
 void Module::LoadModuleToMemory(u32& max_tls_index) {

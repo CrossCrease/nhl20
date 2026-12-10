@@ -12,6 +12,12 @@ Changes to CrossCrease NHL 17 releases. Versions follow [semantic versioning](ht
   (`sceHttpSetRedirectCallback`), 3xx responses are returned unchanged instead of being followed,
   because the runtime cannot run the callback. DirtySDK registers one and reads the `Location`
   header itself: NHL 20 takes its EA sign-in code from it.
+- **Unloading and reloading game modules.** `sceKernelStopUnloadModule` now runs the module's
+  stop entry, and loading the same module again gives the game a fresh copy (its data segment
+  restored from the file and relocated again) before starting it, as on the console. Before, the
+  unload did nothing and the reload returned the old, already-used module without starting it.
+  NHL 20 loads and unloads `EAWebKit.prx` for every EA sign-in, so a second sign-in in one game
+  session (after a lost connection or a server restart) hung on "CONNECTING".
 
 ## 0.4.16 — Watch online games live on crosscrease.com
 

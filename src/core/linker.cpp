@@ -258,6 +258,20 @@ s32 Linker::LoadAndStartModule(const std::filesystem::path& path, u64 args, cons
                                int* pRes) {
     u32 handle = FindByName(path);
     if (handle != -1) {
+        auto* loaded = GetModule(handle);
+        if (loaded != nullptr && loaded->stopped) {
+            // The game unloaded this module (sceKernelStopUnloadModule) and loads it again:
+            // give it a fresh copy, as the PS4 does. NHL 20 reloads EAWebKit.prx for every
+            // EA sign-in; restarting the old copy left the second sign-in waiting forever.
+            loaded->ResetForReload();
+            RelocateAnyImports(loaded);
+            auto* param = loaded->GetProcParam<OrbisProcParam*>();
+            const s32 ret = loaded->Start(args, argp, param);
+            loaded->stopped = false;
+            if (pRes) {
+                *pRes = ret;
+            }
+        }
         return handle;
     }
     handle = LoadModule(path, true);

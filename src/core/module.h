@@ -217,6 +217,11 @@ public:
     }
 
     s32 Start(u64 args, const void* argp, void* param);
+    // Runs the module's stop entry (DT_FINI), the counterpart of Start.
+    s32 Stop(u64 args, const void* argp);
+    // Restores the writable segments from the file and clears the applied flags of the
+    // relocations inside them, so the next Relocate + Start behave like a fresh load.
+    void ResetForReload();
     void LoadModuleToMemory(u32& max_tls_index);
     void LoadDynamicInfo();
     void LoadSymbols();
@@ -252,6 +257,9 @@ public:
     ThreadLocalImage tls{};
     OrbisKernelModuleInfo info{};
     std::vector<u8> rela_bits;
+    // Set by sceKernelStopUnloadModule. The memory stays mapped (other code may still hold
+    // addresses into it); loading the module again resets and restarts it in place.
+    bool stopped{false};
 };
 
 } // namespace Core
