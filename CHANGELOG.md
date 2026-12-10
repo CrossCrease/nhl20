@@ -5,6 +5,9 @@ All notable changes to CrossCrease NHL 20 are documented here. The project uses
 
 ## Unreleased
 
+- Runtime (NHL 17 runtime, branch `nhl20-online`): signing in to Online Versus again after a lost
+  connection or a server restart no longer hangs on CONNECTING (EAWebKit is reloaded fresh), and
+  menu text no longer loses letters after quick text-texture updates.
 - `tools/run_nhl20_online.ps1` also sends `demangler.ea.com` (peer address helper) to the
   CrossCrease server, and records a network capture when `NHL20_NET_CAPTURE` is set (tests).
 - Project started: README, devlog. The CrossCrease launcher 0.16.0 (pre-release) installs NHL 20

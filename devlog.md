@@ -82,3 +82,60 @@ Normal screenshots remain in the private server's ignored run/codex-versus folde
 Official portable RenderDoc 1.47 was downloaded to ignored artifacts; executable
 signatures verified Valid. A command-only capture launcher is prepared, scoped
 to this NHL 20 process and with no global Vulkan-layer registration.
+
+## 2026-12-10 — second EA sign-in hung on "CONNECTING" (fixed in the runtime)
+
+Repro: sign in to Online Versus, restart the local server (`nhl20-server restart`) or
+kick the player (`nhl20-server kick NHL20P1`), press OK on LOST CONNECTION, enter
+Online Versus again: the game stayed on CONNECTING forever. Kicking only the Blaze
+connection hangs the same way, so PSN was not the cause.
+
+Server side, the second attempt stopped after the Nucleus `/connect/auth` 302 for
+client `nhl-2020-ps4`: `POST /nv2/auth` and Blaze `Authentication.Login` (1/10)
+never came. Client side (log filter `Lib.Http:Debug`) the 302 arrived and was
+queued, but the game never read it; stack samples showed the SimThread running
+its normal frame loop. With `Lib.Kernel:Info Core.Linker:Info` the log shows why:
+NHL 20 calls `sceKernelLoadStartModule("/app0/nhl/data/kettle//EAWebKit.prx")`
+for every EA sign-in and `sceKernelStopUnloadModule` afterwards. The runtime's
+unload was a stub and the reload returned the old handle without running the
+module's start again, so the second sign-in ran against a used, never re-started
+EAWebKit.
+
+Fix (runtime, branch `nhl20-online`): `sceKernelStopUnloadModule` runs the module's
+stop entry (DT_FINI) and marks it stopped; loading it again restores its writable
+segment from the file, re-applies the relocations inside it and runs the start
+entry. Log: `Module reset for reload : EAWebKit.prx (1 writable segments, 2826
+relocations)`. Verified on 1.00: two server restarts in a row, the client signed
+in again each time and reached the Versus hub (record, rank, rating shown).
+Also seen: right after a Blaze-only drop the game first tries to resume its old
+Blaze session with a bare Ping; the server refuses it ("session resume refused")
+and the game shows the lost-connection message, as intended.
+
+## 2026-12-10 — missing letters in menus: cause found and fixed (runtime)
+
+Reliable repro: enter the Versus hub after one or two server restarts in the
+same session (see the entry above). On the old runtime the small hub text lost
+most letters ("PLAYE  L E", "RECENT GAT£ES", "1" of "1000" missing) and some
+slots showed wrong glyph shapes. It never recovered by waiting, so the text
+texture kept old bytes.
+
+Not the cause: the missing dumped system fonts warning (NHL 20 draws its text
+with Scaleform and its own fonts and does not import libSceFont), and the
+runtime's "hot page" buffer shortcut. A test build that forced hot pages to be
+re-read still lost letters, because image uploads read guest memory directly
+(`ObtainBufferForImage` copies from guest memory unless the GPU wrote it).
+
+Cause: a race in the texture cache. `UpdateImage` write-protects the texture,
+then `RefreshImage` copies guest memory and `UploadImage` clears the Dirty flag
+at the end. The game thread writes new glyphs into the text texture at the same
+time; a write after the copy faults, marks the image CpuDirty and unprotects
+it, and the flag clear right after wipes that. The texture then stays stale
+and unprotected, so no later write is noticed either.
+
+Fix (runtime `nhl20-online`, 8ece6e33): `RefreshImage` remembers the protected
+range before the copy; if it changed during the upload, the image is marked
+CpuDirty again and re-uploaded on its next use. Verified on 1.00: four hub
+visits around three server restarts, main menu and the Leaderboard Options
+dialog all showed complete text (old runtime: letters lost in 2 of 2 and
+2 of 3 visits). The change is in shared texture-cache code: at worst it costs
+one extra upload. NHL 17 not re-tested with it yet.
