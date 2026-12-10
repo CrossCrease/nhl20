@@ -64,3 +64,21 @@ The Nordic copy asks for the language on every boot; `console_language` 18 did n
 request, then every 2.5 s until signed in; both players can be started at the same time. The
 runtime window title will read `CrossCrease20 | NHL 20 CUSA15447 01.00 | <runtime> | <fps> FPS`
 (runtime branch `window-title`).
+
+## 2026-12-10 — intermittent missing letters in menus
+
+Reproduced on NHL 20 01.00: the Stats Central / Recent Games error dialog sometimes
+omits portions of its message, error-code digits and button legend. At 15:56 UTC
+player 1 rendered the whole error sentence and SELECT correctly, while player 2
+omitted letters in the same sentence. Both runtimes have SHA-256
+1ad6801b90e274d6661b676d7c29eee3d2a02de358d51fc5b29f7a539a61e9db.
+The settings comparison differs only in console_language (18 / 1); both selected
+English in the game. Both also log missing dumped system fonts; that warning
+alone does not establish a cause, since the text can render fully. Player 2 logs
+texture-overlap expansion at guest addresses 0x289590000 and 0x289998000,
+R8G8B8A8Srgb to R8G8B8A8Unorm, one to two mip levels. These are leads, not proof
+that the text atlas is affected. No rendering workaround has been applied.
+Normal screenshots remain in the private server's ignored run/codex-versus folder.
+Official portable RenderDoc 1.47 was downloaded to ignored artifacts; executable
+signatures verified Valid. A command-only capture launcher is prepared, scoped
+to this NHL 20 process and with no global Vulkan-layer registration.
