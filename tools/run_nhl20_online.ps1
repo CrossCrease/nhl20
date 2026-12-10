@@ -53,6 +53,8 @@ $httpOverrides = Join-Path $session 'http_host_overrides.json'
     $connection.redirector_hostname = $ServerAddress
     'rl.data.ea.com' = $ServerAddress
     'pin-river.data.ea.com' = $ServerAddress
+    # DirtySDK's NAT demangler (getPeerAddress), asked when a peer link does not come up at once.
+    'demangler.ea.com' = $ServerAddress
 } | ConvertTo-Json | Set-Content -LiteralPath $httpOverrides
 
 # run_nhl20_game.ps1 seeds missing defaults; do it first so there is a profile to back up.
@@ -101,7 +103,8 @@ try {
     $env:SHADPS4_SHADNET_PASSWORD = $(if ($Password) { $Password } else { 'local-only' })
     $process = & (Join-Path $scriptDirectory 'run_nhl20_game.ps1') -Game $Game -RuntimeDirectory $runtimePath -DataDirectory $dataPath `
         -Label 'online' -NetworkHostOverridesJson $hostOverrides -HttpHostOverridesJson $httpOverrides -PatchFile $patchPath -BaseOnly:$BaseOnly `
-        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances
+        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances `
+        -NetworkCaptureDirectory $(if ($env:NHL20_NET_CAPTURE) { Join-Path $session 'net' } else { '' })
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue
     $Password = ''
     $gameProcess = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue

@@ -5,6 +5,8 @@ All notable changes to CrossCrease NHL 20 are documented here. The project uses
 
 ## Unreleased
 
+- `tools/run_nhl20_online.ps1` also sends `demangler.ea.com` (peer address helper) to the
+  CrossCrease server, and records a network capture when `NHL20_NET_CAPTURE` is set (tests).
 - Project started: README, devlog. The CrossCrease launcher 0.16.0 (pre-release) installs NHL 20
   from your own .pkg files and starts it in the CrossCrease runtime.
 - Online start scripts: `tools/run_nhl20_online.ps1` (from the NHL 17 runtime's online script;
