@@ -12,7 +12,7 @@
                 during the stick hold, for example -Stick ly=0 -Hold R2 to skate up with a pass.
     -KeyboardKeys  Keyboard keys tapped one after another (SDL names), for example F3, Escape.
     -Click      Left clicks at window positions 'x,y' (1280x720 window), for example '640,360'.
-    -Type       Text typed into the focused overlay field (letters, digits, - and _).
+    -Type       Text typed into the focused overlay field (any characters, spaces too).
     -Screenshot Saves the game window to a PNG (PrintWindow, works in the background).
     -Wait       Seconds to wait before the screenshot.
 

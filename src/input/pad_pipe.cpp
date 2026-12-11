@@ -78,7 +78,11 @@ std::string PushHostEvent(std::istringstream& stream, const std::string& kind) {
         static std::array<std::string, 64> texts;
         static std::size_t next = 0;
         std::string& text = texts[next++ % texts.size()];
-        stream >> text;
+        // The rest of the line after one separating space, so "text  " types a space.
+        std::getline(stream, text);
+        if (!text.empty() && text.front() == ' ') {
+            text.erase(0, 1);
+        }
         if (text.empty()) {
             return "ERR expected text <characters>";
         }

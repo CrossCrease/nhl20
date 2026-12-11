@@ -168,4 +168,4 @@
 	branch = docking
 [submodule "externals/friends-panel"]
 	path = externals/friends-panel
-	url = https://github.com/CrossCrease/friends-panel.git
+	url = https://github.com/CrossCrease/CrossCreaseNet.git

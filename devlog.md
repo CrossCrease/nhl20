@@ -194,3 +194,21 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   the friends code. In an earlier run both clients went further (4/3, 9/28) and then both
   processes ended at the same second with no crash record (cause unknown, not reproduced).
 - Seen once on the home page: "ACCESSIBILITY" tile text partly garbled (missing-letters bug family).
+
+## 2026-12-11 (afternoon): friends panel responsiveness check
+
+- Owner asked for a highly responsive panel. Measured with NHL 17 (1.00) and NHL 20 clients side by
+  side, pad pipe commands with reply timing and logging (since removed) in the window loop, the
+  pad pipe and the panel's FeedInput: every command is pushed and taken by the main loop within
+  0-3 ms; a click registers on the next frames even when press and release land in the same frame
+  (ImGui input trickling splits them); a chat message reaches the other game within about 1 s
+  while the panel is open (1 s poll plus an immediate refresh after sending).
+- Trap found on the way: a test script called with `powershell -File script.ps1 -Lines "a","b"`
+  gets only the first string, so only the first pad pipe command was ever sent. That looked like
+  16-60 s input stalls after F3 and lost button releases. Pass one string with a separator instead
+  (the scratch `pipe.ps1` now splits on `|` and prints how many lines it sent). Two fixes made for
+  the imagined stall (SDL_WaitEventTimeout instead of SDL_WaitEvent; panel as the only mouse source)
+  were reverted: not needed.
+- Main thread sampled with a small ctypes stack sampler (SuspendThread + GetThreadContext, exports
+  of win32u): idle in NtUserMsgWaitForMultipleObjectsEx (SDL's WIN_WaitEventTimeout), as expected.
+- Panel repository renamed by the owner to CrossCrease/CrossCreaseNet; `.gitmodules` updated.

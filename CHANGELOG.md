@@ -17,6 +17,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 - Sharp overlay text: the runtime's ImGui fonts use FreeType with light hinting (the friends panel
   and the runtime's own overlays), and the friends panel keeps whole-pixel text at its designed
   size or larger.
+- Test tools: the pad pipe's `text` command types the whole rest of the line, spaces included.
+- The friends panel repository is now `CrossCrease/CrossCreaseNet` (submodule path unchanged).
 - F3 opens the friends panel; the emulator settings moved to F2. Saved `global.ini` files with
   the old keys (settings F3, friends F2) are swapped once on start.
 - Test tools: the pad pipe also takes keyboard keys, mouse clicks and text (`key`, `mouse`,
