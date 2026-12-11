@@ -8,6 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Friends panel (F3): **Join CrossCreaseNet** for players without a CrossCrease ID: create one (name and password) or sign in, right in the panel; a PC that already has an ID (from the launcher or another game) links on its own.
 - **CrossCrease friends panel (F3).** The same friends panel as NHL 27, shared by every CrossCrease
   game (`externals/friends-panel`): friends from your CrossCrease ID with the game they are running
   and their name there, friend requests and search, private chat, and Online Versus challenges
