@@ -150,3 +150,28 @@ reached NHL 17's `main`, so no NHL 17 release carries them. The runtime's `.giti
 `/devlog.md` (NHL 17 keeps it private); that line is removed here so this log stays tracked. The
 copy still holds NHL 17 scripts, patches and packaging; the README lists them as inherited and
 unchecked for NHL 20.
+
+## 2026-12-11 — CrossCrease friends panel in NHL 20
+
+Owner decisions (workspace AGENTS.md, "Friends, CrossCrease ID and the friends panel"): one
+CrossCrease ID per player, one friends panel for every game (the NHL 27 Faceoff panel, now the
+public repository CrossCrease/friends-panel, submodule `externals/friends-panel`), F3 everywhere.
+
+- NHL 20's part (`src/core/crosscrease_friends.cpp`): requests go as shadNet command 52
+  (CrossCreaseFriends) to the NHL 20 server, which passes them to the ID service (`act`). The
+  shadNet client already strips the reply's error byte; the body is `{"status","value"}` JSON
+  (first version expected the byte and showed "cannot be reached").
+- LoginRequest field 7 carries the launcher's ID ticket (`CROSSCREASE_ID_TICKET`), field 8 the
+  game version (`01.00`); the server links the account on sign-in.
+- Hooks: `sdl_window.cpp` gives events to the panel before the game's keyboard/mouse libraries;
+  `imgui_core.cpp` adds its font, feeds input before `ImGui::NewFrame`, draws it after the layers
+  with `io.FontGlobalScale` at 1 (the runtime's overlays use 0.5), and keeps drawing while it is
+  visible. Opening it releases held keyboard/mouse keys (`Input::ReleaseKeyboardAndMouse`) and
+  pauses mouse-to-joystick/gyro/touchpad.
+- Tested locally (two players, server20 branch `friends`, local ID service, TestAnn/TestBob):
+  F3 opens the panel; TestBob shows "NHL 20 as NHL20P2 · Online"; chat both ways with the notice
+  on the other client; VS → Casual → notice with Accept on player 2 → both show "You vs ...".
+  Tested with the pad pipe's new `key`/`mouse`/`text` commands (window in the background).
+- Open: server20 matchmaking does not yet keep accepted challenge pairs together (the panel says
+  "You will only meet ..."); the server reports every player as "online" (no searching/match
+  status from Blaze yet); where-in-game (`Host::where`) not researched for NHL 20 yet.

@@ -8,6 +8,16 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **CrossCrease friends panel (F3).** The same friends panel as NHL 27, shared by every CrossCrease
+  game (`externals/friends-panel`): friends from your CrossCrease ID with the game they are running
+  and their name there, friend requests and search, private chat, and Online Versus challenges
+  (Casual or Competitive) to friends in NHL 20 on the same version. Notices for new messages,
+  requests and challenges can be clicked while the panel is closed. The game links your NHL 20
+  account to your CrossCrease ID when the launcher passes a ticket (`CROSSCREASE_ID_TICKET`).
+- F3 opens the friends panel; the emulator settings moved to F2. Saved `global.ini` files with
+  the old keys (settings F3, friends F2) are swapped once on start.
+- Test tools: the pad pipe also takes keyboard keys, mouse clicks and text (`key`, `mouse`,
+  `text`); `tools/control_nhl20.ps1 -KeyboardKeys F3 -Click 640,360 -Type abc`.
 - **The runtime is part of this repository.** The NHL 20 runtime now lives here, separate from the
   NHL 17 runtime, so NHL 20 fixes no longer touch NHL 17. It starts from NHL 17 runtime 0.4.16
   plus the runtime changes below (until now on the NHL 17 repository's `nhl20-online` branch).
