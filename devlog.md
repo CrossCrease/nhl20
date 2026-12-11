@@ -175,3 +175,22 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
 - Open: server20 matchmaking does not yet keep accepted challenge pairs together (the panel says
   "You will only meet ..."); the server reports every player as "online" (no searching/match
   status from Blaze yet); where-in-game (`Host::where`) not researched for NHL 20 yet.
+
+## 2026-12-11 (later) — sharp panel text, challenge pairing test
+
+- Owner: "always make sure the ui is rendered in high resolution so the text is sharp" (now in
+  workspace AGENTS.md). Zoomed screenshots (4x nearest neighbour, System.Drawing) showed the
+  panel's 11-14 px text soft: stb_truetype has no hinting, and the panel scaled to 0.95 at 720p.
+  Tried: PixelSnapH + no oversampling (crisper but uneven letter spacing, "NHL20P 2"); a per-font
+  FreeType loader (ImFontConfig::FontLoader) asserts in ImGui 1.93 WIP (`imgui_draw.cpp:3133`,
+  loaders with LoaderInit "Unsupported yet") and the runtime exits right after Vulkan start.
+  Fix: whole atlas on FreeType with light hinting (`imgui_core.cpp`, `imgui_freetype.cpp` added to
+  Dear_ImGui, its include dir made PUBLIC), panel scale minimum 1.0, whole-pixel sizes. Result:
+  clean hinted text with even spacing at 1280x720.
+- Challenge pairing (server20 `friends`): accepted challenge → both searched Competitive → the
+  server paired exactly the two friends, challenge `matched`, both reported `match` to friends.
+  Then both clients stayed on FINDING OPPONENT with 4/67 mesh-disconnect reports; a control run
+  without any challenge stalled the same way, so this is the existing peer connection flow, not
+  the friends code. In an earlier run both clients went further (4/3, 9/28) and then both
+  processes ended at the same second with no crash record (cause unknown, not reproduced).
+- Seen once on the home page: "ACCESSIBILITY" tile text partly garbled (missing-letters bug family).

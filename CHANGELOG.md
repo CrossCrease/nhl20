@@ -14,6 +14,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
   (Casual or Competitive) to friends in NHL 20 on the same version. Notices for new messages,
   requests and challenges can be clicked while the panel is closed. The game links your NHL 20
   account to your CrossCrease ID when the launcher passes a ticket (`CROSSCREASE_ID_TICKET`).
+- Sharp overlay text: the runtime's ImGui fonts use FreeType with light hinting (the friends panel
+  and the runtime's own overlays), and the friends panel keeps whole-pixel text at its designed
+  size or larger.
 - F3 opens the friends panel; the emulator settings moved to F2. Saved `global.ini` files with
   the old keys (settings F3, friends F2) are swapped once on start.
 - Test tools: the pad pipe also takes keyboard keys, mouse clicks and text (`key`, `mouse`,
