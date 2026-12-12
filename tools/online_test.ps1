@@ -34,13 +34,16 @@ $before = @(Get-Process shadPS4 -ErrorAction SilentlyContinue | Where-Object { $
 if ($before.Count) { throw "Player $Player is already running (pid $($before -join ', '))." }
 
 $env:SHADPS4_LOCAL_IP = "127.0.0.$Player"
+# Each test player gets its own CrossCrease ID file, never the shared one in %APPDATA% (on a
+# developer PC that is the developer's real ID, and the friends panel would link it to NHL20P<N>).
+$env:CROSSCREASE_ID_FILE = "$data\crosscrease-id.json"
 $env:CROSSCREASE_SETTING_PASSWORD = $password
 if (-not $env:NHL20_LOG_FILTER) { $env:NHL20_LOG_FILTER = '*:warning Lib.Http:Info Lib.Net:Info' }
 $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\run_nhl20_online.ps1`"",
     '-Game', "`"$root\CUSA15447\eboot.bin`"", '-DataDirectory', "`"$data`"", '-ConnectionDirectory', "`"$connection`"",
     '-ServerAddress', $ServerAddress, '-OnlineId', "NHL20P$Player", '-RuntimeDirectory', "`"$runtime`"", '-AllowMultipleInstances')
 Start-Process powershell -ArgumentList $arguments -WindowStyle Hidden | Out-Null
-Remove-Item Env:\CROSSCREASE_SETTING_PASSWORD, Env:\SHADPS4_LOCAL_IP, Env:\NHL20_LOG_FILTER -ErrorAction SilentlyContinue
+Remove-Item Env:\CROSSCREASE_SETTING_PASSWORD, Env:\SHADPS4_LOCAL_IP, Env:\CROSSCREASE_ID_FILE, Env:\NHL20_LOG_FILTER -ErrorAction SilentlyContinue
 
 $game = $null
 for ($i = 0; $i -lt 150 -and -not $game; $i++) {
