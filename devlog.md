@@ -212,3 +212,42 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
 - Main thread sampled with a small ctypes stack sampler (SuspendThread + GetThreadContext, exports
   of win32u): idle in NtUserMsgWaitForMultipleObjectsEx (SDL's WIN_WaitEventTimeout), as expected.
 - Panel repository renamed by the owner to CrossCrease/CrossCreaseNet; `.gitmodules` updated.
+
+## 2026-12-12 — first runtime release (0.1.0), packaging
+
+- Until now the launcher's NHL 20 profile installed the **NHL 17** runtime (NHL 17's feed): NHL 20
+  players had none of the NHL 20 runtime fixes, no online files and no friends panel. Release 0.1.0
+  gives NHL 20 its own package and feed (`crosscrease-nhl20-feed.json` from this repository).
+- **Found: NHL 17 code patches were applied to NHL 20.** `tools/run_nhl20_game.ps1` (inherited from
+  NHL 17) combined `patches/nhl17-compat.xml` into every launch. The runtime matches patch entries
+  only by `AppVer` and `AppElf` (`src/common/memory_patcher.cpp`, `ApplyPatchesFromXML`; the
+  `Title` attribute and `<TitleID>` are ignored), and addresses are eboot-relative, so NHL 17's
+  "shot crash guard (1.00)" wrote 20 bytes at eboot+0x11bb2e0 and 6 bytes at eboot+0x2763682 into
+  NHL 20 1.00's code in every scripted test since 2026-12-09 (all online tests included). Players
+  were not affected: the launcher's Play ran shadPS4 directly without `-p`. Removed the NHL 17
+  patches from this repository; the scripts and the start program only take `patches/nhl20-*.xml`.
+  Earlier test results that might have been touched by those bytes (random crashes or wrong
+  behaviour in scripted runs) should be re-checked against this.
+- New `tools/start/CrossCreaseNhl20.cs` (`tools/crosscrease-nhl20.exe`), ported from NHL 17's
+  start program: NHL 20's system-HTTP host overrides (redirector, `rl.data.ea.com`,
+  `pin-river.data.ea.com`, `demangler.ea.com`), no resolution/frame-rate options, no NHL 17 patches.
+- `online/` (tracked): NHL 20's public connection files, default server `nhl20.crosscrease.com`
+  (DNS A record already points at the rented server, 94.23.23.196; no wildcard). Same CrossCrease
+  CA as NHL 17 (cert sha256 E84CAE6F…, identical files), so the live server's existing CA key
+  signs NHL 20's redirector/Blaze/sign-in certificates too.
+- Friends panel bumped to CrossCreaseNet ef75b29 (player list), the same as NHL 17 0.4.17.
+- **Package test (1.00, base game):** unzipped the 0.1.0 zip into a scratch folder, started
+  `tools\crosscrease-nhl20.exe play -Game … -DataDirectory <fresh folder with P1's saves>
+  -ServerAddress <server> -OnlineId NHL20P1 -BaseOnly` like the launcher does. Signed in to the
+  local server20 (`friends` branch) and reached the main menu with the Online Versus hub tile;
+  F3 opens the panel and its requests (shadNet command 52) reach the server. The panel showed
+  "Friends are not available right now" because the local server's `config/crosscrease-id.json`
+  points at a local ID service (127.0.0.1:8718) that was not running. Config and users.json were
+  restored after close, no password written.
+- Test trap (same as NHL 17): the runtime binds game sockets to the PC's LAN address, so a local
+  server on 127.0.0.1 gets the redirector call (system HTTP) but the Blaze TLS connection never
+  completes and the game shows NETWORK CONNECTION ISSUE. Run the test server on the LAN address
+  (`public_address`/`bind_address` in `config/server.json`), or set `SHADPS4_LOCAL_IP` as
+  `tools/online_test.ps1` does.
+- Noticed: the window title still reads "shadPS4 CrossCrease/v0.21.0"; the `window-title` work
+  (CrossCrease20 | NHL 20 …) was never merged. Menus run at 30 FPS in the overlay counter.

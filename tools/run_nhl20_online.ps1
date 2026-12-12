@@ -1,4 +1,4 @@
-﻿# Starts NHL 20 connected to a CrossCrease server. This is what the CrossCrease launcher's Play button runs.
+# Starts NHL 20 connected to a CrossCrease server. This is what the CrossCrease launcher's Play button runs.
 # The online connection files ship in the runtime package's online\ folder. Mirrors run_nhl17_server.ps1
 # (crosscrease mode) for installed packages: the player's config is changed only for this session and
 # restored when the game closes. With -BaseOnly (the game update turned off) the base game (1.00) starts
@@ -16,7 +16,7 @@ param(
     [string]$RuntimeDirectory = '',
     [switch]$BaseOnly,
     # Graphics options, passed to run_nhl20_game.ps1 (see there).
-    [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
+    [ValidateSet('native')][string]$Resolution = 'native',
     [ValidateSet(60, 120)][int]$FrameRate = 60,
     # Developer testing: a second player on the same PC (needs its own runtime folder).
     [switch]$AllowMultipleInstances

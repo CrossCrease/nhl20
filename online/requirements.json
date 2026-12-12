@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "pack": "nhl20-ps4-v1.00",
+  "distributed_runtime_files": [
+    "server_connection.json",
+    "requirements.json",
+    "README.md",
+    "generated/nhl20-crosscrease-ca.xml",
+    "generated/crosscrease-ca-cert.pem",
+    "generated/trust-manifest.json"
+  ],
+  "player_owned_requirements": {
+    "game": "NHL 20 PS4",
+    "game_version": "1.00",
+    "supported_title_ids": ["CUSA15447"],
+    "emulator_features": [
+      "SHADPS4_NET_HOST_OVERRIDES_JSON",
+      "SHADPS4_HTTP_HOST_OVERRIDES_JSON",
+      "per-launch external XML patch via -p"
+    ],
+    "identity": "A 3-16 character online ID and the password the player set for it on the CrossCrease server; no Sony or EA credentials are used"
+  },
+  "connection_security": "TLS validation stays on; the game trusts the CrossCrease CA through an in-memory patch of its GOS 2015 modulus, applied only while playing on a CrossCrease server",
+  "never_distributed_to_players": [
+    "server private keys",
+    "server credentials",
+    "account databases",
+    "captured tokens"
+  ]
+}

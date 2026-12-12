@@ -1,11 +1,10 @@
-// CrossCrease NHL 17 start program (tools\crosscrease-nhl17.exe in the runtime package). The CrossCrease
+// CrossCrease NHL 20 start program (tools\crosscrease-nhl20.exe in the runtime package). The CrossCrease
 // launcher runs it for Play and for renaming an online ID:
 //
-//   crosscrease-nhl17 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]
-//                          [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]
-//   crosscrease-nhl17 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]
+//   crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]
+//   crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]
 //
-// "play" does what tools\run_nhl17_online.ps1 (with run_nhl17.ps1) does for a player's data folder, and
+// "play" does what tools\run_nhl20_online.ps1 (with run_nhl20_game.ps1) does for a player's data folder, and
 // "rename" what tools\rename_online_id.ps1 does, without needing Windows PowerShell, which Wine and
 // Proton do not provide. Keep the scripts and this program in step. The password comes from the
 // CROSSCREASE_SETTING_PASSWORD environment variable (or -Password) and never appears on a command line.
@@ -30,7 +29,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Xml;
 
-namespace CrossCrease.Nhl17
+namespace CrossCrease.Nhl20
 {
     sealed class Failure : Exception
     {
@@ -51,9 +50,8 @@ namespace CrossCrease.Nhl17
             string command = args.Length > 0 ? args[0].ToLowerInvariant() : "";
             if (command == "rename") return Rename(args);
             if (command == "play") return Play(args);
-            const string usage = "Usage:\n  crosscrease-nhl17 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
-                "                         [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]\n" +
-                "  crosscrease-nhl17 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]";
+            const string usage = "Usage:\n  crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
+                "  crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]";
             Console.Error.WriteLine(usage);
             return 2;
         }
@@ -173,7 +171,7 @@ namespace CrossCrease.Nhl17
                 Directory.CreateDirectory(session);
                 log = new StreamWriter(Path.Combine(session, "launch.log"), false, Utf8) { AutoFlush = true };
                 string wine = WineVersion();
-                Log("CrossCrease NHL 17 start program; " + Environment.OSVersion + (wine != null ? "; Wine " + wine : "") + "; .NET " + Environment.Version);
+                Log("CrossCrease NHL 20 start program; " + Environment.OSVersion + (wine != null ? "; Wine " + wine : "") + "; .NET " + Environment.Version);
                 return PlaySession(options, game, dataPath, userPath, artifacts, session);
             }
             catch (Exception error)
@@ -182,7 +180,7 @@ namespace CrossCrease.Nhl17
                 Log("Failed: " + error);
                 if (log != null) log.Dispose();
                 string details = session != null ? "\n\nDetails: " + Path.Combine(session, "launch.log") : "";
-                try { MessageBox.Show(message + details, "Could not start NHL 17", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                try { MessageBox.Show(message + details, "Could not start NHL 20", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 catch { Console.Error.WriteLine(message + details); }
                 return 1;
             }
@@ -192,40 +190,37 @@ namespace CrossCrease.Nhl17
         {
             bool baseOnly = options.ContainsKey("BaseOnly");
             bool allowMultipleInstances = options.ContainsKey("AllowMultipleInstances");
-            // Graphics options, as in run_nhl17.ps1: 900p is the game's own render resolution.
-            string resolution = (Option(options, "Resolution") ?? "900p").ToLowerInvariant();
-            if (Array.IndexOf(new[] { "720p", "900p", "1080p", "1440p" }, resolution) < 0) throw new Failure("Invalid resolution: " + resolution + " (use 720p, 900p, 1080p or 1440p).");
-            string frameRateText = Option(options, "FrameRate") ?? "60";
-            if (frameRateText != "60" && frameRateText != "120") throw new Failure("Invalid frame rate: " + frameRateText + " (use 60 or 120).");
-            int frameRate = int.Parse(frameRateText, CultureInfo.InvariantCulture);
+            // NHL 20 has no render resolution or frame rate options yet: it runs as the game draws it, at 60.
+            const string resolution = "native";
+            const int frameRate = 60;
             string password = TakePassword(options);
 
             string connectionPath = PackagePath(options, "ConnectionDirectory", "online");
             string connectionFile = Path.Combine(connectionPath, "server_connection.json");
-            if (!File.Exists(connectionFile)) throw new Failure("The runtime's online connection files are missing (" + connectionPath + "). Reinstall the NHL 17 runtime from the launcher.");
+            if (!File.Exists(connectionFile)) throw new Failure("The runtime's online connection files are missing (" + connectionPath + "). Reinstall the NHL 20 runtime from the launcher.");
             var connection = (Dictionary<string, object>)ReadJson(connectionFile);
             string server = Option(options, "ServerAddress");
             if (server == null || server == "default") server = Text(connection, "server_address");
             if (!ServerPattern.IsMatch(server)) throw new Failure("Invalid server address: " + server);
-            string onlineId = Option(options, "OnlineId") ?? "NHL17Player";
+            string onlineId = Option(options, "OnlineId") ?? "NHL20Player";
             if (!OnlineIdPattern.IsMatch(onlineId)) throw new Failure("Invalid online ID: " + onlineId);
             string trustPatch = Path.Combine(connectionPath, Text(connection, "trust_patch_file"));
             if (!File.Exists(trustPatch)) throw new Failure("The server trust patch is missing: " + trustPatch);
 
             string runtimePath = PackagePath(options, "RuntimeDirectory", "runtime");
             string exe = Path.Combine(runtimePath, "shadPS4.exe");
-            if (!File.Exists(exe)) throw new Failure("The emulator is missing: " + exe + ". Reinstall the NHL 17 runtime from the launcher.");
+            if (!File.Exists(exe)) throw new Failure("The emulator is missing: " + exe + ". Reinstall the NHL 20 runtime from the launcher.");
             string gamePath = Path.GetFullPath(game);
             if (!File.Exists(gamePath) && !Directory.Exists(gamePath)) throw new Failure("The game was not found: " + gamePath);
             Log("Game " + gamePath + (baseOnly ? " (base game)" : "") + "; data " + dataPath + "; server " + server + "; online ID " + onlineId +
-                "; resolution " + resolution + "; frame rate " + frameRate);
+                "; frame rate " + frameRate);
 
             foreach (var running in Process.GetProcessesByName("shadPS4"))
             {
                 string path = null;
                 try { path = running.MainModule.FileName; } catch { }
                 if (path != null && string.Equals(Path.GetFullPath(path), exe, StringComparison.OrdinalIgnoreCase))
-                    throw new Failure("NHL 17 is already running from this runtime.");
+                    throw new Failure("NHL 20 is already running from this runtime.");
                 if (!allowMultipleInstances) throw new Failure("A shadPS4 game is already running. Close it and press Play again.");
             }
 
@@ -235,6 +230,17 @@ namespace CrossCrease.Nhl17
             overrides["_server"] = server;
             overrides[Text(connection, "redirector_hostname")] = server;
             WriteJson(hostOverrides, overrides);
+            // NHL 20 sends the redirector request (and EA telemetry) through the system HTTP library, which
+            // has its own host overrides. Point all of them at the server so nothing reaches EA's hosts.
+            string httpHostOverrides = Path.Combine(session, "http_host_overrides.json");
+            var httpOverrides = new Dictionary<string, object>();
+            httpOverrides["_pack"] = Text(connection, "pack");
+            httpOverrides[Text(connection, "redirector_hostname")] = server;
+            httpOverrides["rl.data.ea.com"] = server;
+            httpOverrides["pin-river.data.ea.com"] = server;
+            // DirtySDK's NAT demangler (getPeerAddress), asked when a peer link does not come up at once.
+            httpOverrides["demangler.ea.com"] = server;
+            WriteJson(httpHostOverrides, httpOverrides);
 
             // Missing defaults are seeded first so there is a profile to back up.
             Directory.CreateDirectory(userPath);
@@ -302,7 +308,7 @@ namespace CrossCrease.Nhl17
 
                 string arguments = "--show-fps -g \"" + gamePath + "\"";
                 if (baseOnly) arguments += " --ignore-game-patch";
-                string patchFile = CombinePatches(resolution, trustPatch, artifacts, "online");
+                string patchFile = CombinePatches(trustPatch, artifacts, "online");
                 if (patchFile != null) arguments += " -p \"" + patchFile + "\"";
 
                 var start = new ProcessStartInfo(exe, arguments)
@@ -320,6 +326,7 @@ namespace CrossCrease.Nhl17
                 environment["SHADPS4_PAD_PIPE"] = "true";
                 environment["SHADPS4_BUFFER_READBACK_KIB"] = "128";
                 environment["SHADPS4_NET_HOST_OVERRIDES_JSON"] = hostOverrides;
+                environment["SHADPS4_HTTP_HOST_OVERRIDES_JSON"] = httpHostOverrides;
                 environment["VK_LOADER_LAYERS_DISABLE"] = "~implicit~";
                 environment["SHADPS4_SHADNET_PASSWORD"] = password != "" ? password : "local-only";
                 foreach (var name in new[] { "SHADPS4_LOG_FRAME_STATS", "SHADPS4_PROFILE_SCOPES", "SHADPS4_NET_CAPTURE_DIR", "CROSSCREASE_SETTING_PASSWORD" })
@@ -335,7 +342,7 @@ namespace CrossCrease.Nhl17
                         Pump(process.StandardError.BaseStream, Path.Combine(artifacts, "online.stderr.log"))
                     };
                     File.WriteAllText(Path.Combine(artifacts, "online.pid"), process.Id.ToString(CultureInfo.InvariantCulture) + "\r\n");
-                    WriteRunInfo(Path.Combine(artifacts, "online.run.json"), process.Id, started, exe, gamePath, arguments, config, hostOverrides, patchFile, resolution);
+                    WriteRunInfo(Path.Combine(artifacts, "online.run.json"), process.Id, started, exe, gamePath, arguments, config, hostOverrides, httpHostOverrides, patchFile, resolution);
                     Log("Game process " + process.Id + " started; waiting for it to close.");
                     process.WaitForExit();
                     foreach (var pump in pumps) pump.Join(5000);
@@ -395,20 +402,18 @@ namespace CrossCrease.Nhl17
             foreach (var folder in Directory.GetDirectories(source)) CopyDirectory(folder, Path.Combine(target, Path.GetFileName(folder)));
         }
 
-        // shadPS4 takes one patch file. The CrossCrease compatibility patch and the resolution patch (each
-        // with entries for 1.00 and 1.08; the runtime applies those matching the game version) are
-        // combined with the server trust patch.
-        static string CombinePatches(string resolution, string trustPatch, string artifacts, string label)
+        // shadPS4 takes one patch file: the server trust patch, combined with any NHL 20 patches in the
+        // package's patches\ folder (nhl20-*.xml). NHL 17's patches must never be applied to NHL 20: the
+        // runtime matches patches by game version and file name only, and both games have a 01.00.
+        static string CombinePatches(string trustPatch, string artifacts, string label)
         {
             var files = new List<string>();
-            string patches = Path.Combine(ToolsDirectory, "..", "patches");
-            string compatibility = Path.GetFullPath(Path.Combine(patches, "nhl17-compat.xml"));
-            if (File.Exists(compatibility)) files.Add(compatibility);
-            if (resolution != "900p")
+            string patches = Path.GetFullPath(Path.Combine(ToolsDirectory, "..", "patches"));
+            if (Directory.Exists(patches))
             {
-                string resolutionPatch = Path.GetFullPath(Path.Combine(patches, "nhl17-resolution-" + resolution + ".xml"));
-                if (!File.Exists(resolutionPatch)) throw new Failure("The resolution patch is missing: " + resolutionPatch + ". Reinstall the NHL 17 runtime from the launcher.");
-                files.Add(resolutionPatch);
+                var found = Directory.GetFiles(patches, "nhl20-*.xml");
+                Array.Sort(found, StringComparer.OrdinalIgnoreCase);
+                files.AddRange(found);
             }
             files.Add(Path.GetFullPath(trustPatch));
             if (files.Count == 1) return files[0];
@@ -438,7 +443,7 @@ namespace CrossCrease.Nhl17
         }
 
         static void WriteRunInfo(string path, int processId, DateTime started, string exe, string gamePath, string arguments,
-            Dictionary<string, object> config, string hostOverrides, string patchFile, string resolution)
+            Dictionary<string, object> config, string hostOverrides, string httpHostOverrides, string patchFile, string resolution)
         {
             string hash;
             using (var sha = SHA256.Create())
@@ -466,9 +471,10 @@ namespace CrossCrease.Nhl17
             }
             info["NetworkCaptureDirectory"] = null;
             info["NetworkHostOverridesJson"] = hostOverrides;
+            info["HttpHostOverridesJson"] = httpHostOverrides;
             info["Resolution"] = resolution;
             info["PatchFile"] = patchFile ?? "";
-            info["StartProgram"] = "crosscrease-nhl17.exe";
+            info["StartProgram"] = "crosscrease-nhl20.exe";
             info["Wine"] = WineVersion();
             WriteJson(path, info);
         }

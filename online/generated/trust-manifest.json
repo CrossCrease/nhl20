@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "purpose": "Public NHL 20 player trust bundle for this server instance",
+  "ca_certificate_sha256": "a15c751e9a966a3f041174d9c494f0a43009170e5c0e4e6e11426547d69f6902",
+  "ca_modulus_sha256": "a948a23ba7d44157f547340af2015bc9f96fe5b053c865bd080df1a5e949500a",
+  "patch_file": "nhl20-crosscrease-ca.xml",
+  "supported_app_versions": [
+    "01.00"
+  ],
+  "supported_title_ids": [
+    "CUSA15447"
+  ],
+  "contains_private_key": false
+}

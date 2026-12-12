@@ -8,6 +8,23 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
+
+- **First NHL 20 runtime release.** The CrossCrease launcher installs and updates this runtime for
+  NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). Until now NHL 20 ran in
+  the NHL 17 runtime, which lacks the NHL 20 fixes below.
+- Runtime package: `tools\crosscrease-nhl20.exe` (start program for the launcher's Play, also under
+  Wine/Proton; built from `tools/start/CrossCreaseNhl20.cs`), `tools\run_nhl20_game.ps1`,
+  `tools\run_nhl20_online.ps1`, and `online\` with NHL 20's public connection files (default server
+  `nhl20.crosscrease.com`, the CrossCrease CA certificate and the 1.00 trust patch), now tracked in
+  this repository (`online/`).
+- Friends panel: CrossCreaseNet ef75b29 (list of every player of the game on CrossCreaseNet, with
+  Add), the same panel as NHL 17 0.4.17.
+- Test scripts no longer apply NHL 17's code patches to NHL 20. The runtime matches patches only by
+  game version and file name, so `run_nhl20_game.ps1` wrote NHL 17's 1.00 shot crash guard (26
+  bytes at NHL 17 addresses) into NHL 20 1.00's code in every scripted test. The NHL 17 patches are
+  removed from this repository; NHL 20 patches go in `patches/nhl20-*.xml`. Players were not
+  affected (the launcher's Play passed no patches).
 - Friends panel (CrossCreaseNet e97b721): Join with Discord / Sign in with Discord (in the web browser); Connect Discord under Your ID.
 - Friends panel (CrossCreaseNet 7e8444b): join CrossCreaseNet in one click (a name, no password); sign in with a one-time code from another PC; Your ID (person icon) makes codes and adds or changes the password.
 - Security review: the friends panel (CrossCreaseNet a302af5) asks for a one-time ticket for this game account only; a wrong PC clock no longer signs the player out.
