@@ -11,7 +11,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
 
 - **First NHL 20 runtime release.** The CrossCrease launcher installs and updates this runtime for
-  NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). Until now NHL 20 ran in
+  NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). The feed names the package
+  `nhl20-runtime`, not `runtime`, so the NHL 17 runtime 0.4.x that launchers installed for NHL 20 does not
+  count as newer. Until now NHL 20 ran in
   the NHL 17 runtime, which lacks the NHL 20 fixes below.
 - Runtime package: `tools\crosscrease-nhl20.exe` (start program for the launcher's Play, also under
   Wine/Proton; built from `tools/start/CrossCreaseNhl20.cs`), `tools\run_nhl20_game.ps1`,

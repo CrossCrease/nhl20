@@ -137,7 +137,9 @@ $feed = [ordered]@{
     changes = $changes
     packages = @(
         [ordered]@{
-            id = 'runtime'; name = 'NHL 20 runtime'; version = $version
+            # Not 'runtime': launchers that ran NHL 20 in the NHL 17 runtime have NHL 17's 'runtime' 0.4.x
+            # installed for nhl20, which would count as newer than this package. Its own id starts clean.
+            id = 'nhl20-runtime'; name = 'NHL 20 runtime'; version = $version
             description = 'shadPS4-based emulator runtime with CrossCrease NHL 20 compatibility work and the online connection files.'
             url = $runtimePackage.File; size = $runtimePackage.Size; sha256 = $runtimePackage.Sha256
         }
