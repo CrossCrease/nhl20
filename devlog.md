@@ -251,3 +251,26 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   `tools/online_test.ps1` does.
 - Noticed: the window title still reads "shadPS4 CrossCrease/v0.21.0"; the `window-title` work
   (CrossCrease20 | NHL 20 …) was never merged. Menus run at 30 FPS in the overlay counter.
+
+## 2026-12-12 — own server ports, release 0.1.0 published
+
+- **Port clash found:** `nhl20.crosscrease.com` and `nhl17.crosscrease.com` are the same server with
+  one IPv4 address, and NHL 17's live server already holds 3131x, 42230 and 1004x. Found by listing
+  the server's listeners (`ss -ltnu`). NHL 20 now has its own block: sign-in TLS 32318, PSN WebAPI TLS
+  32319, CTS 32314, QoS 32316, redirector 42231, Blaze 10141/10142, admin 10150 (plain 32313/32315
+  off). The demangler stays on 3658 (free on the server).
+- **Redirector port:** the game's redirector URL has 42230 built in. The runtime's HTTP host override
+  (`SHADPS4_HTTP_HOST_OVERRIDES_JSON`, `http.cpp` `ParseHostOverrideTarget`) accepts `host:port`, so
+  the start program and `run_nhl20_online.ps1` map `spring18.gosredirector.ea.com` to
+  `<server>:<redirector_tcp_port>` from `online/server_connection.json`. No runtime change needed.
+- **Checked on 1.00:** two local players (`online_test.ps1`, live-branch server on 127.0.0.1 with the
+  new ports) signed in, entered the Versus hub (record, rating 1000, "Players online: 2"), were
+  matched and played at 60 FPS (menus 30). The packaged start program signed in to a LAN server and
+  then to the live server from the Internet; F3 showed the CrossCreaseNet panel.
+- **Pitfall, fixed:** the friends panel reads the shared ID file `%APPDATA%\CrossCrease\crosscrease-id.json`
+  (`externals/friends-panel/src/id_account.cpp` `FilePath`). On a developer PC that is the developer's
+  real CrossCrease ID, so the live test linked test account NHL20P1 to it (link removed on the ID
+  service afterwards). `online_test.ps1` now sets `CROSSCREASE_ID_FILE` to `data-p<N>\crosscrease-id.json`.
+  For tests with the packaged start program, set `CROSSCREASE_ID_FILE` yourself.
+- Published: tag `v0.1.0` (main a8fbeb0c), GitHub release with the ZIP (sha256 1b123784…), feed and
+  SHA256SUMS; launcher 0.18.1 attached. Checked the exe holds the bumped panel (strings new in ef75b29).
