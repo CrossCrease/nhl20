@@ -8,6 +8,18 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
+
+- **Resolution choice.** The start program takes `-Resolution 720p|900p|1080p|1440p` (900p, NHL 20's own
+  1600x900 scene, stays the default) and adds that choice's patch from `patches/resolution/`. 720p draws
+  the game scene at 1280x720 for weaker graphics cards; 1080p draws it at 1920x1080; 1440p draws scene
+  and picture at 2560x1440. Checked on 1.00: every scene target has the chosen size, and a Play Now
+  match had a correct picture and HUD at 60 FPS with each choice.
+- No 120 FPS choice for NHL 20: at a 120 Hz display its game clock ran at about half speed (NHL 17's
+  120 FPS option does not carry over). The start program stays at 60.
+- `SHADPS4_LOG_RENDER_TARGETS=1` logs each new render target size and format once (texture cache), to
+  check what resolution a game really draws at.
+
 ## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
 
 - NHL 20 has its own server ports (sign-in 32318, PSN WebAPI 32319, CTS 32314, redirector 42231),

@@ -2,6 +2,7 @@
 // launcher runs it for Play and for renaming an online ID:
 //
 //   crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]
+//                          [-Resolution 720p|900p|1080p|1440p]
 //   crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]
 //
 // "play" does what tools\run_nhl20_online.ps1 (with run_nhl20_game.ps1) does for a player's data folder, and
@@ -51,6 +52,7 @@ namespace CrossCrease.Nhl20
             if (command == "rename") return Rename(args);
             if (command == "play") return Play(args);
             const string usage = "Usage:\n  crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
+                "                         [-Resolution 720p|900p|1080p|1440p]\n" +
                 "  crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]";
             Console.Error.WriteLine(usage);
             return 2;
@@ -190,8 +192,12 @@ namespace CrossCrease.Nhl20
         {
             bool baseOnly = options.ContainsKey("BaseOnly");
             bool allowMultipleInstances = options.ContainsKey("AllowMultipleInstances");
-            // NHL 20 has no render resolution or frame rate options yet: it runs as the game draws it, at 60.
-            const string resolution = "native";
+            // Graphics options. 900p is NHL 20's own scene size (1600x900, scaled to a 1920x1080 picture);
+            // the others apply patches\resolution\nhl20-resolution-<choice>.xml (patches\README.md).
+            string resolution = (Option(options, "Resolution") ?? "900p").ToLowerInvariant();
+            if (Array.IndexOf(new[] { "720p", "900p", "1080p", "1440p" }, resolution) < 0) throw new Failure("Invalid resolution: " + resolution + " (use 720p, 900p, 1080p or 1440p).");
+            // Frame rate stays 60: with a 120 Hz display NHL 20's game clock runs at about half speed
+            // (devlog.md, "Frame rate 120", 2026-12-12), so there is no 120 choice for players.
             const int frameRate = 60;
             string password = TakePassword(options);
 
@@ -213,7 +219,7 @@ namespace CrossCrease.Nhl20
             string gamePath = Path.GetFullPath(game);
             if (!File.Exists(gamePath) && !Directory.Exists(gamePath)) throw new Failure("The game was not found: " + gamePath);
             Log("Game " + gamePath + (baseOnly ? " (base game)" : "") + "; data " + dataPath + "; server " + server + "; online ID " + onlineId +
-                "; frame rate " + frameRate);
+                "; resolution " + resolution + "; frame rate " + frameRate);
 
             foreach (var running in Process.GetProcessesByName("shadPS4"))
             {
@@ -311,7 +317,7 @@ namespace CrossCrease.Nhl20
 
                 string arguments = "--show-fps -g \"" + gamePath + "\"";
                 if (baseOnly) arguments += " --ignore-game-patch";
-                string patchFile = CombinePatches(trustPatch, artifacts, "online");
+                string patchFile = CombinePatches(resolution, trustPatch, artifacts, "online");
                 if (patchFile != null) arguments += " -p \"" + patchFile + "\"";
 
                 var start = new ProcessStartInfo(exe, arguments)
@@ -408,7 +414,7 @@ namespace CrossCrease.Nhl20
         // shadPS4 takes one patch file: the server trust patch, combined with any NHL 20 patches in the
         // package's patches\ folder (nhl20-*.xml). NHL 17's patches must never be applied to NHL 20: the
         // runtime matches patches by game version and file name only, and both games have a 01.00.
-        static string CombinePatches(string trustPatch, string artifacts, string label)
+        static string CombinePatches(string resolution, string trustPatch, string artifacts, string label)
         {
             var files = new List<string>();
             string patches = Path.GetFullPath(Path.Combine(ToolsDirectory, "..", "patches"));
@@ -417,6 +423,12 @@ namespace CrossCrease.Nhl20
                 var found = Directory.GetFiles(patches, "nhl20-*.xml");
                 Array.Sort(found, StringComparer.OrdinalIgnoreCase);
                 files.AddRange(found);
+            }
+            if (resolution != "900p")
+            {
+                string resolutionPatch = Path.Combine(patches, "resolution", "nhl20-resolution-" + resolution + ".xml");
+                if (!File.Exists(resolutionPatch)) throw new Failure("The resolution patch is missing: " + resolutionPatch + ". Reinstall the NHL 20 runtime from the launcher.");
+                files.Add(resolutionPatch);
             }
             files.Add(Path.GetFullPath(trustPatch));
             if (files.Count == 1) return files[0];
