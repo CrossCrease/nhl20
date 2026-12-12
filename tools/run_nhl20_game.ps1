@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Game = (Join-Path $PSScriptRoot '..\game\eboot.bin'),
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label = 'nhl20',
     [switch]$Validation,
@@ -17,9 +17,8 @@
     [string]$DataDirectory = '',
     [switch]$AllowMultipleInstances,
     [switch]$BaseOnly,
-    # Render resolution: 900p is the game's own (1600x900 scaled to 1080p); 720p, 1080p and 1440p patch
-    # it (720p for slower graphics cards).
-    [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
+    # Render resolution: NHL 20 has no resolution patches yet, so only the game's own ('native').
+    [ValidateSet('native')][string]$Resolution = 'native',
     # Emulated display refresh. 120 lets offline gameplay run at 120 fps; online matches stay near 60.
     [ValidateSet(60, 120)][int]$FrameRate = 60
 )
@@ -82,15 +81,12 @@ $config.Log.filter = if ($LogFilter) { $LogFilter } elseif ($ProfileScopes) { '*
 $config | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configPath
 $arguments = '--show-fps -g "' + $gamePath + '"'
 if ($BaseOnly) { $arguments += ' --ignore-game-patch' }
-# shadPS4 takes one patch file. The CrossCrease compatibility patch and the resolution patch
-# (each with entries for 1.00 and 1.08; the runtime applies those matching the game version) are
-# combined with the requested patch file, for example the server trust patch.
-$patchFiles = @()
-$compatibilityPatch = Join-Path $PSScriptRoot '..\patches\nhl17-compat.xml'
-if (Test-Path -LiteralPath $compatibilityPatch) { $patchFiles += (Resolve-Path -LiteralPath $compatibilityPatch).Path }
-if ($Resolution -ne '900p') {
-    $patchFiles += (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\patches\nhl17-resolution-$Resolution.xml")).Path
-}
+# shadPS4 takes one patch file. NHL 20's own patches (patches\nhl20-*.xml) are combined with the
+# requested patch file, for example the server trust patch. Never add NHL 17 patches here: the
+# runtime matches patches only by game version and file name, and both games have a 01.00, so
+# NHL 17's code patches would be written into NHL 20's code (they were until 2026-12-12).
+$patchFiles = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '..\patches') -Filter 'nhl20-*.xml' -File -ErrorAction SilentlyContinue |
+    Sort-Object Name | ForEach-Object { $_.FullName })
 if ($PatchFile) { $patchFiles += (Resolve-Path -LiteralPath $PatchFile).Path }
 $resolvedPatchFile = ''
 if ($patchFiles.Count -eq 1) {

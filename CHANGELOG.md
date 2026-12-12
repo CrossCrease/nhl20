@@ -8,6 +8,50 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
+
+- NHL 20 has its own server ports (sign-in 32318, PSN WebAPI 32319, CTS 32314, redirector 42231),
+  so its server can run beside NHL 17's on one machine. The start program and
+  `run_nhl20_online.ps1` send the game's built-in redirector port to the one in
+  `online/server_connection.json`. Checked on 1.00: two players signed in, entered the Versus hub,
+  were matched and played at 60 FPS.
+
+- **First NHL 20 runtime release.** The CrossCrease launcher installs and updates this runtime for
+  NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). The feed names the package
+  `nhl20-runtime`, not `runtime`, so the NHL 17 runtime 0.4.x that launchers installed for NHL 20 does not
+  count as newer. Until now NHL 20 ran in
+  the NHL 17 runtime, which lacks the NHL 20 fixes below.
+- Runtime package: `tools\crosscrease-nhl20.exe` (start program for the launcher's Play, also under
+  Wine/Proton; built from `tools/start/CrossCreaseNhl20.cs`), `tools\run_nhl20_game.ps1`,
+  `tools\run_nhl20_online.ps1`, and `online\` with NHL 20's public connection files (default server
+  `nhl20.crosscrease.com`, the CrossCrease CA certificate and the 1.00 trust patch), now tracked in
+  this repository (`online/`).
+- Friends panel: CrossCreaseNet ef75b29 (list of every player of the game on CrossCreaseNet, with
+  Add), the same panel as NHL 17 0.4.17.
+- Test scripts no longer apply NHL 17's code patches to NHL 20. The runtime matches patches only by
+  game version and file name, so `run_nhl20_game.ps1` wrote NHL 17's 1.00 shot crash guard (26
+  bytes at NHL 17 addresses) into NHL 20 1.00's code in every scripted test. The NHL 17 patches are
+  removed from this repository; NHL 20 patches go in `patches/nhl20-*.xml`. Players were not
+  affected (the launcher's Play passed no patches).
+- Friends panel (CrossCreaseNet e97b721): Join with Discord / Sign in with Discord (in the web browser); Connect Discord under Your ID.
+- Friends panel (CrossCreaseNet 7e8444b): join CrossCreaseNet in one click (a name, no password); sign in with a one-time code from another PC; Your ID (person icon) makes codes and adds or changes the password.
+- Security review: the friends panel (CrossCreaseNet a302af5) asks for a one-time ticket for this game account only; a wrong PC clock no longer signs the player out.
+- Friends panel (F3): **Join CrossCreaseNet** for players without a CrossCrease ID: create one (name and password) or sign in, right in the panel; a PC that already has an ID (from the launcher or another game) links on its own.
+- **CrossCrease friends panel (F3).** The same friends panel as NHL 27, shared by every CrossCrease
+  game (`externals/friends-panel`): friends from your CrossCrease ID with the game they are running
+  and their name there, friend requests and search, private chat, and Online Versus challenges
+  (Casual or Competitive) to friends in NHL 20 on the same version. Notices for new messages,
+  requests and challenges can be clicked while the panel is closed. The game links your NHL 20
+  account to your CrossCrease ID when the launcher passes a ticket (`CROSSCREASE_ID_TICKET`).
+- Sharp overlay text: the runtime's ImGui fonts use FreeType with light hinting (the friends panel
+  and the runtime's own overlays), and the friends panel keeps whole-pixel text at its designed
+  size or larger.
+- Test tools: the pad pipe's `text` command types the whole rest of the line, spaces included.
+- The friends panel repository is now `CrossCrease/CrossCreaseNet` (submodule path unchanged).
+- F3 opens the friends panel; the emulator settings moved to F2. Saved `global.ini` files with
+  the old keys (settings F3, friends F2) are swapped once on start.
+- Test tools: the pad pipe also takes keyboard keys, mouse clicks and text (`key`, `mouse`,
+  `text`); `tools/control_nhl20.ps1 -KeyboardKeys F3 -Click 640,360 -Type abc`.
 - **The runtime is part of this repository.** The NHL 20 runtime now lives here, separate from the
   NHL 17 runtime, so NHL 20 fixes no longer touch NHL 17. It starts from NHL 17 runtime 0.4.16
   plus the runtime changes below (until now on the NHL 17 repository's `nhl20-online` branch).

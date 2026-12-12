@@ -150,3 +150,104 @@ reached NHL 17's `main`, so no NHL 17 release carries them. The runtime's `.giti
 `/devlog.md` (NHL 17 keeps it private); that line is removed here so this log stays tracked. The
 copy still holds NHL 17 scripts, patches and packaging; the README lists them as inherited and
 unchecked for NHL 20.
+
+## 2026-12-11 — CrossCrease friends panel in NHL 20
+
+Owner decisions (workspace AGENTS.md, "Friends, CrossCrease ID and the friends panel"): one
+CrossCrease ID per player, one friends panel for every game (the NHL 27 Faceoff panel, now the
+public repository CrossCrease/friends-panel, submodule `externals/friends-panel`), F3 everywhere.
+
+- NHL 20's part (`src/core/crosscrease_friends.cpp`): requests go as shadNet command 52
+  (CrossCreaseFriends) to the NHL 20 server, which passes them to the ID service (`act`). The
+  shadNet client already strips the reply's error byte; the body is `{"status","value"}` JSON
+  (first version expected the byte and showed "cannot be reached").
+- LoginRequest field 7 carries the launcher's ID ticket (`CROSSCREASE_ID_TICKET`), field 8 the
+  game version (`01.00`); the server links the account on sign-in.
+- Hooks: `sdl_window.cpp` gives events to the panel before the game's keyboard/mouse libraries;
+  `imgui_core.cpp` adds its font, feeds input before `ImGui::NewFrame`, draws it after the layers
+  with `io.FontGlobalScale` at 1 (the runtime's overlays use 0.5), and keeps drawing while it is
+  visible. Opening it releases held keyboard/mouse keys (`Input::ReleaseKeyboardAndMouse`) and
+  pauses mouse-to-joystick/gyro/touchpad.
+- Tested locally (two players, server20 branch `friends`, local ID service, TestAnn/TestBob):
+  F3 opens the panel; TestBob shows "NHL 20 as NHL20P2 · Online"; chat both ways with the notice
+  on the other client; VS → Casual → notice with Accept on player 2 → both show "You vs ...".
+  Tested with the pad pipe's new `key`/`mouse`/`text` commands (window in the background).
+- Open: server20 matchmaking does not yet keep accepted challenge pairs together (the panel says
+  "You will only meet ..."); the server reports every player as "online" (no searching/match
+  status from Blaze yet); where-in-game (`Host::where`) not researched for NHL 20 yet.
+
+## 2026-12-11 (later) — sharp panel text, challenge pairing test
+
+- Owner: "always make sure the ui is rendered in high resolution so the text is sharp" (now in
+  workspace AGENTS.md). Zoomed screenshots (4x nearest neighbour, System.Drawing) showed the
+  panel's 11-14 px text soft: stb_truetype has no hinting, and the panel scaled to 0.95 at 720p.
+  Tried: PixelSnapH + no oversampling (crisper but uneven letter spacing, "NHL20P 2"); a per-font
+  FreeType loader (ImFontConfig::FontLoader) asserts in ImGui 1.93 WIP (`imgui_draw.cpp:3133`,
+  loaders with LoaderInit "Unsupported yet") and the runtime exits right after Vulkan start.
+  Fix: whole atlas on FreeType with light hinting (`imgui_core.cpp`, `imgui_freetype.cpp` added to
+  Dear_ImGui, its include dir made PUBLIC), panel scale minimum 1.0, whole-pixel sizes. Result:
+  clean hinted text with even spacing at 1280x720.
+- Challenge pairing (server20 `friends`): accepted challenge → both searched Competitive → the
+  server paired exactly the two friends, challenge `matched`, both reported `match` to friends.
+  Then both clients stayed on FINDING OPPONENT with 4/67 mesh-disconnect reports; a control run
+  without any challenge stalled the same way, so this is the existing peer connection flow, not
+  the friends code. In an earlier run both clients went further (4/3, 9/28) and then both
+  processes ended at the same second with no crash record (cause unknown, not reproduced).
+- Seen once on the home page: "ACCESSIBILITY" tile text partly garbled (missing-letters bug family).
+
+## 2026-12-11 (afternoon): friends panel responsiveness check
+
+- Owner asked for a highly responsive panel. Measured with NHL 17 (1.00) and NHL 20 clients side by
+  side, pad pipe commands with reply timing and logging (since removed) in the window loop, the
+  pad pipe and the panel's FeedInput: every command is pushed and taken by the main loop within
+  0-3 ms; a click registers on the next frames even when press and release land in the same frame
+  (ImGui input trickling splits them); a chat message reaches the other game within about 1 s
+  while the panel is open (1 s poll plus an immediate refresh after sending).
+- Trap found on the way: a test script called with `powershell -File script.ps1 -Lines "a","b"`
+  gets only the first string, so only the first pad pipe command was ever sent. That looked like
+  16-60 s input stalls after F3 and lost button releases. Pass one string with a separator instead
+  (the scratch `pipe.ps1` now splits on `|` and prints how many lines it sent). Two fixes made for
+  the imagined stall (SDL_WaitEventTimeout instead of SDL_WaitEvent; panel as the only mouse source)
+  were reverted: not needed.
+- Main thread sampled with a small ctypes stack sampler (SuspendThread + GetThreadContext, exports
+  of win32u): idle in NtUserMsgWaitForMultipleObjectsEx (SDL's WIN_WaitEventTimeout), as expected.
+- Panel repository renamed by the owner to CrossCrease/CrossCreaseNet; `.gitmodules` updated.
+
+## 2026-12-12 — first runtime release (0.1.0), packaging
+
+- Until now the launcher's NHL 20 profile installed the **NHL 17** runtime (NHL 17's feed): NHL 20
+  players had none of the NHL 20 runtime fixes, no online files and no friends panel. Release 0.1.0
+  gives NHL 20 its own package and feed (`crosscrease-nhl20-feed.json` from this repository).
+- **Found: NHL 17 code patches were applied to NHL 20.** `tools/run_nhl20_game.ps1` (inherited from
+  NHL 17) combined `patches/nhl17-compat.xml` into every launch. The runtime matches patch entries
+  only by `AppVer` and `AppElf` (`src/common/memory_patcher.cpp`, `ApplyPatchesFromXML`; the
+  `Title` attribute and `<TitleID>` are ignored), and addresses are eboot-relative, so NHL 17's
+  "shot crash guard (1.00)" wrote 20 bytes at eboot+0x11bb2e0 and 6 bytes at eboot+0x2763682 into
+  NHL 20 1.00's code in every scripted test since 2026-12-09 (all online tests included). Players
+  were not affected: the launcher's Play ran shadPS4 directly without `-p`. Removed the NHL 17
+  patches from this repository; the scripts and the start program only take `patches/nhl20-*.xml`.
+  Earlier test results that might have been touched by those bytes (random crashes or wrong
+  behaviour in scripted runs) should be re-checked against this.
+- New `tools/start/CrossCreaseNhl20.cs` (`tools/crosscrease-nhl20.exe`), ported from NHL 17's
+  start program: NHL 20's system-HTTP host overrides (redirector, `rl.data.ea.com`,
+  `pin-river.data.ea.com`, `demangler.ea.com`), no resolution/frame-rate options, no NHL 17 patches.
+- `online/` (tracked): NHL 20's public connection files, default server `nhl20.crosscrease.com`
+  (DNS A record already points at the rented server, 94.23.23.196; no wildcard). Same CrossCrease
+  CA as NHL 17 (cert sha256 E84CAE6F…, identical files), so the live server's existing CA key
+  signs NHL 20's redirector/Blaze/sign-in certificates too.
+- Friends panel bumped to CrossCreaseNet ef75b29 (player list), the same as NHL 17 0.4.17.
+- **Package test (1.00, base game):** unzipped the 0.1.0 zip into a scratch folder, started
+  `tools\crosscrease-nhl20.exe play -Game … -DataDirectory <fresh folder with P1's saves>
+  -ServerAddress <server> -OnlineId NHL20P1 -BaseOnly` like the launcher does. Signed in to the
+  local server20 (`friends` branch) and reached the main menu with the Online Versus hub tile;
+  F3 opens the panel and its requests (shadNet command 52) reach the server. The panel showed
+  "Friends are not available right now" because the local server's `config/crosscrease-id.json`
+  points at a local ID service (127.0.0.1:8718) that was not running. Config and users.json were
+  restored after close, no password written.
+- Test trap (same as NHL 17): the runtime binds game sockets to the PC's LAN address, so a local
+  server on 127.0.0.1 gets the redirector call (system HTTP) but the Blaze TLS connection never
+  completes and the game shows NETWORK CONNECTION ISSUE. Run the test server on the LAN address
+  (`public_address`/`bind_address` in `config/server.json`), or set `SHADPS4_LOCAL_IP` as
+  `tools/online_test.ps1` does.
+- Noticed: the window title still reads "shadPS4 CrossCrease/v0.21.0"; the `window-title` work
+  (CrossCrease20 | NHL 20 …) was never merged. Menus run at 30 FPS in the overlay counter.

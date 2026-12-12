@@ -10,6 +10,9 @@
     -Stick      Holds sticks for -HoldMs, for example 'lx=255' (left stick right), 'ly=0' (up),
                 'lx=255,ly=0'. 128 is centre; values 0-255. Combine with -Hold to press buttons
                 during the stick hold, for example -Stick ly=0 -Hold R2 to skate up with a pass.
+    -KeyboardKeys  Keyboard keys tapped one after another (SDL names), for example F3, Escape.
+    -Click      Left clicks at window positions 'x,y' (1280x720 window), for example '640,360'.
+    -Type       Text typed into the focused overlay field (any characters, spaces too).
     -Screenshot Saves the game window to a PNG (PrintWindow, works in the background).
     -Wait       Seconds to wait before the screenshot.
 
@@ -23,6 +26,9 @@ param(
     [string[]]$Keys = @(),
     [string]$Stick = '',
     [string[]]$Hold = @(),
+    [string[]]$KeyboardKeys = @(),
+    [string[]]$Click = @(),
+    [string]$Type = '',
     [ValidateRange(30, 20000)][int]$HoldMs = 150,
     [string]$Screenshot = '',
     [double]$Wait = 0
@@ -41,7 +47,7 @@ function Get-Button([string]$name) {
     $b
 }
 
-if ($Keys.Count -gt 0 -or $Stick -or $Hold.Count -gt 0) {
+if ($Keys.Count -gt 0 -or $Stick -or $Hold.Count -gt 0 -or $KeyboardKeys.Count -gt 0 -or $Click.Count -gt 0 -or $Type) {
     $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', "shadps4-pad-$($game.Id)", [System.IO.Pipes.PipeDirection]::InOut)
     try { $pipe.Connect(2000) } catch { throw 'The pad pipe is not available. Start the game with tools\run_nhl20.ps1 (SHADPS4_PAD_PIPE=true).' }
     try {
@@ -49,6 +55,17 @@ if ($Keys.Count -gt 0 -or $Stick -or $Hold.Count -gt 0) {
         $reader = New-Object System.IO.StreamReader($pipe)
         $send = { param([string]$line) $writer.WriteLine($line); $reply = $reader.ReadLine(); if ($reply -ne 'OK') { throw "Pad pipe rejected '$line': $reply" } }
 
+        foreach ($key in $KeyboardKeys) {
+            & $send "key $key 1"; Start-Sleep -Milliseconds 60; & $send "key $key 0"; Start-Sleep -Milliseconds 250
+        }
+        foreach ($at in $Click) {
+            $x, $y = $at.Split(',')
+            & $send "mouse $x $y 0 0"; Start-Sleep -Milliseconds 120
+            & $send "mouse $x $y 1 1"; Start-Sleep -Milliseconds 80; & $send "mouse $x $y 1 0"; Start-Sleep -Milliseconds 300
+        }
+        foreach ($c in $Type.ToCharArray()) {
+            & $send "text $c"; Start-Sleep -Milliseconds 40
+        }
         foreach ($key in $Keys) {
             $b = Get-Button $key
             try { & $send "$b 1"; Start-Sleep -Milliseconds $HoldMs } finally { & $send "$b 0" }

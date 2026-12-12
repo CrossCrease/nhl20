@@ -1,22 +1,22 @@
-# Builds the downloadable CrossCrease NHL 17 packages and the feed the CrossCrease launcher reads.
+# Builds the downloadable CrossCrease NHL 20 packages and the feed the CrossCrease launcher reads.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1
 #
 # Output (artifacts\release\<version>\), uploaded unchanged as the assets of GitHub release v<version>:
-#   crosscrease-nhl17-runtime-<version>-windows-x64.zip  emulator runtime, default config, launch scripts and,
+#   crosscrease-nhl20-runtime-<version>-windows-x64.zip  emulator runtime, default config, launch scripts and,
 #                                                        in online\, the public files for connecting to a CrossCrease server
-#   crosscrease-nhl17-feed.json                          package list with versions, sizes and SHA-256
+#   crosscrease-nhl20-feed.json                          package list with versions, sizes and SHA-256
 #   SHA256SUMS.txt
 #
 # Packages are built from an allowlist. Game files, firmware, keys, saves, caches and the developer's
 # runtime\user folder are never included.
 param(
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot '..\runtime'),
-    [string]$OnlineDirectory = (Join-Path $PSScriptRoot '..\..\blaze\Blaze15.1.1.3.0-nhl.01\Games\NHL17\PS4\v1.08\Player'),
+    [string]$OnlineDirectory = (Join-Path $PSScriptRoot '..\online'),
     [string]$OutputDirectory = '',
     [string]$ServerAddress = '',
-    [string]$Repository = 'CrossCrease/nhl17',
-    [string]$MinimumLauncher = '0.7.0'
+    [string]$Repository = 'CrossCrease/nhl20',
+    [string]$MinimumLauncher = '0.18.0'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -56,11 +56,11 @@ function New-Package([string]$Folder, [string]$FileName) {
 
 $sourceUrl = "https://github.com/$Repository/tree/v$version"
 $notice = @"
-CrossCrease NHL 17 runtime $version
+CrossCrease NHL 20 runtime $version
 
 This package is part of CrossCrease and is installed by the CrossCrease launcher.
 It contains a build of shadPS4 (https://github.com/shadps4-emu/shadPS4) with CrossCrease
-changes for NHL 17. It is not an official shadPS4 release.
+changes for NHL 20. It is not an official shadPS4 release.
 
 shadPS4 is licensed under the GNU General Public License v2.0 or later; see LICENSE and LICENSES.
 The complete corresponding source code for this build is available at:
@@ -70,11 +70,7 @@ The online\ folder holds the public client files for connecting to a CrossCrease
 address, the server's public CA certificate and the in-memory trust patch). They come from the
 CrossCrease Blaze server project and contain no private keys.
 
-The patches\ folder holds the CrossCrease compatibility patch for NHL 17 update 1.08 and the
-optional render resolution patches (720p, 1080p, 1440p), applied in memory when the game starts. They
-change a few bytes of game code; the game files are not modified.
-
-No game files, console firmware, keys or saves are included. You need your own copy of NHL 17.
+No game files, console firmware, keys or saves are included. You need your own copy of NHL 20.
 "@
 
 # Runtime package
@@ -82,11 +78,13 @@ $runtimeStage = Join-Path $staging 'runtime'
 $runtimeFiles = 'shadPS4.exe', 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
 Copy-Listed (Resolve-Path -LiteralPath $RuntimeDirectory).Path $runtimeFiles (Join-Path $runtimeStage 'runtime')
 Copy-Listed (Join-Path $PSScriptRoot 'release\defaults\user') 'config.json', 'users.json' (Join-Path $runtimeStage 'runtime\defaults\user')
-Copy-Listed $PSScriptRoot 'run_nhl17.ps1', 'run_nhl17_online.ps1', 'rename_online_id.ps1' (Join-Path $runtimeStage 'tools')
-# The launcher (0.9.1+) runs crosscrease-nhl17.exe, which needs no PowerShell (Wine/Proton); older
-# launchers still run the scripts above.
-& (Join-Path $PSScriptRoot 'build_start_program.ps1') -Out (Join-Path $runtimeStage 'tools\crosscrease-nhl17.exe') | Out-Null
-Copy-Listed (Join-Path $root 'patches') 'nhl17-compat.xml', 'nhl17-resolution-720p.xml', 'nhl17-resolution-1080p.xml', 'nhl17-resolution-1440p.xml' (Join-Path $runtimeStage 'patches')
+Copy-Listed $PSScriptRoot 'run_nhl20_game.ps1', 'run_nhl20_online.ps1' (Join-Path $runtimeStage 'tools')
+# The launcher runs crosscrease-nhl20.exe, which needs no PowerShell (Wine/Proton); the scripts above
+# do the same for developers.
+& (Join-Path $PSScriptRoot 'build_start_program.ps1') -Out (Join-Path $runtimeStage 'tools\crosscrease-nhl20.exe') | Out-Null
+# NHL 20's own game patches, if any. Never NHL 17's: the runtime would apply their 01.00 entries to NHL 20.
+$gamePatches = @(Get-ChildItem -Path (Join-Path $root 'patches') -Filter 'nhl20-*.xml' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+if ($gamePatches.Count) { Copy-Listed (Join-Path $root 'patches') $gamePatches (Join-Path $runtimeStage 'patches') }
 Copy-Listed $root 'LICENSE' $runtimeStage
 Copy-Item -LiteralPath (Join-Path $root 'LICENSES') -Destination (Join-Path $runtimeStage 'LICENSES') -Recurse
 Set-Content -LiteralPath (Join-Path $runtimeStage 'README.txt') -Value $notice -Encoding ASCII
@@ -94,7 +92,7 @@ Set-Content -LiteralPath (Join-Path $runtimeStage 'README.txt') -Value $notice -
 # Online connection files (public files only; requirements.json lists what must never ship)
 $onlineStage = Join-Path $runtimeStage 'online'
 $onlinePath = (Resolve-Path -LiteralPath $OnlineDirectory).Path
-Copy-Listed $onlinePath 'server_connection.json', 'requirements.json', 'README.md', 'generated\nhl17-crosscrease-ca.xml', 'generated\crosscrease-ca-cert.pem', 'generated\trust-manifest.json' $onlineStage
+Copy-Listed $onlinePath 'server_connection.json', 'requirements.json', 'README.md', 'generated\nhl20-crosscrease-ca.xml', 'generated\crosscrease-ca-cert.pem', 'generated\trust-manifest.json' $onlineStage
 $manifest = Get-Content -LiteralPath (Join-Path $onlineStage 'generated\trust-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.contains_private_key) { throw 'The trust manifest says it contains a private key; refusing to package it.' }
 if (@(Get-ChildItem -LiteralPath $onlineStage -Recurse -File | Select-String -Pattern '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' -CaseSensitive).Count -gt 0) { throw 'A private key was found in the online connection files.' }
@@ -111,7 +109,7 @@ if ($defaultServer -match '^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]
 }
 try { [void][Net.Dns]::GetHostAddresses(($defaultServer -split ':')[0]) }
 catch { Write-Warning "The default server $defaultServer does not resolve. Players could not connect; add its DNS record before publishing this package." }
-$runtimePackage = New-Package $runtimeStage "crosscrease-nhl17-runtime-$version-windows-x64.zip"
+$runtimePackage = New-Package $runtimeStage "crosscrease-nhl20-runtime-$version-windows-x64.zip"
 
 Remove-Item -LiteralPath $staging -Recurse -Force
 
@@ -129,7 +127,7 @@ if ($changes.Count -eq 0 -or $changes[0].version -ne $version) { throw "CHANGELO
 
 $feed = [ordered]@{
     schema_version = 1
-    game = 'nhl17'
+    game = 'nhl20'
     release = $version
     prerelease = $version.Contains('-')
     published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
@@ -139,13 +137,15 @@ $feed = [ordered]@{
     changes = $changes
     packages = @(
         [ordered]@{
-            id = 'runtime'; name = 'NHL 17 runtime'; version = $version
-            description = 'shadPS4-based emulator runtime with CrossCrease NHL 17 compatibility work and the online connection files.'
+            # Not 'runtime': launchers that ran NHL 20 in the NHL 17 runtime have NHL 17's 'runtime' 0.4.x
+            # installed for nhl20, which would count as newer than this package. Its own id starts clean.
+            id = 'nhl20-runtime'; name = 'NHL 20 runtime'; version = $version
+            description = 'shadPS4-based emulator runtime with CrossCrease NHL 20 compatibility work and the online connection files.'
             url = $runtimePackage.File; size = $runtimePackage.Size; sha256 = $runtimePackage.Sha256
         }
     )
 }
-$feedFile = Join-Path $out 'crosscrease-nhl17-feed.json'
+$feedFile = Join-Path $out 'crosscrease-nhl20-feed.json'
 $feed | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $feedFile -Encoding ASCII
 @($runtimePackage) | ForEach-Object { "$($_.Sha256)  $($_.File)" } |
     Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ASCII

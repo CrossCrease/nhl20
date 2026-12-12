@@ -1,4 +1,4 @@
-﻿# Starts NHL 20 connected to a CrossCrease server. This is what the CrossCrease launcher's Play button runs.
+# Starts NHL 20 connected to a CrossCrease server. This is what the CrossCrease launcher's Play button runs.
 # The online connection files ship in the runtime package's online\ folder. Mirrors run_nhl17_server.ps1
 # (crosscrease mode) for installed packages: the player's config is changed only for this session and
 # restored when the game closes. With -BaseOnly (the game update turned off) the base game (1.00) starts
@@ -16,7 +16,7 @@ param(
     [string]$RuntimeDirectory = '',
     [switch]$BaseOnly,
     # Graphics options, passed to run_nhl20_game.ps1 (see there).
-    [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
+    [ValidateSet('native')][string]$Resolution = 'native',
     [ValidateSet(60, 120)][int]$FrameRate = 60,
     # Developer testing: a second player on the same PC (needs its own runtime folder).
     [switch]$AllowMultipleInstances
@@ -50,7 +50,8 @@ $hostOverrides = Join-Path $session 'host_overrides.json'
 $httpOverrides = Join-Path $session 'http_host_overrides.json'
 [ordered]@{
     _pack = [string]$connection.pack
-    $connection.redirector_hostname = $ServerAddress
+    # The game's redirector URL has port 42230 built in; NHL 20's server listens on its own port.
+    $connection.redirector_hostname = $(if ($connection.redirector_tcp_port -and $ServerAddress -notmatch ':') { "${ServerAddress}:$($connection.redirector_tcp_port)" } else { $ServerAddress })
     'rl.data.ea.com' = $ServerAddress
     'pin-river.data.ea.com' = $ServerAddress
     # DirtySDK's NAT demangler (getPeerAddress), asked when a peer link does not come up at once.

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "pack": "nhl20-ps4-v1.00",
+  "status": "crosscrease-server",
+  "server_address": "nhl20.crosscrease.com",
+  "redirector_hostname": "spring18.gosredirector.ea.com",
+  "redirector_tcp_port": 42231,
+  "blaze_tcp_port": 10141,
+  "identity_tcp_port": 32313,
+  "identity_tls_port": 32318,
+  "identity_ca_certificate_file": "generated/crosscrease-ca-cert.pem",
+  "psn_webapi_http_port": 32315,
+  "psn_webapi_tls_port": 32319,
+  "cts_http_port": 32314,
+  "identity_mode": "synthetic-shadnet",
+  "default_online_id": "NHL20Player",
+  "trust_patch_file": "generated/nhl20-crosscrease-ca.xml",
+  "trust_manifest_file": "generated/trust-manifest.json"
+}
