@@ -312,3 +312,6 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   Read from scoreboard screenshots 5 s apart in a Play Now match. So NHL 20, unlike NHL 17, ties its
   game speed to the display rate; there is no 120 choice. The start program stays at 60;
   `run_nhl20_game.ps1 -FrameRate 120` remains for research only.
+- Released 2026-12-12 ~23:00 UTC: tag `v0.1.1` (main b6330ab0, runtime rebuilt from it), zip sha256
+  a557ea38…; launcher 0.18.2 (profile choice, minimum nhl20-runtime 0.1.1) attached; website 0.20.1
+  with the changelog entries live.
