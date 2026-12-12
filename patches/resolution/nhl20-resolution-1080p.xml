@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20 graphics option: 1080p. NHL 20 1.00 (CUSA15447, AppVer 01.00) only.
+     Addresses are ELF virtual address + 0x400000 (the runtime loads eboot.bin at 0x400000).
+     Found and checked 2026-12-12; method and evidence in devlog.md, "Resolution options".
+     The start program adds this file only when the player picks 1080p; 900p is the game's own setting. -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease 1080p (1.00)" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- Scene size table for the base PS4 (vaddr 0x4b23180, was 1600,900,1600,900): the renderer
+           copies it into the scene width/height and the four target-size lanes. -->
+      <Line Type="bytes" Address="0x04f23180" Value="80070000380400008007000038040000"/>
+      <!-- Second scene target size (vaddr 0x4b23230, was 1600,900). -->
+      <Line Type="bytes" Address="0x04f23230" Value="8007000038040000"/>
+      <!-- movabs rax,0x38400000640 (1600,900) at vaddr 0x2a2aae9, stored to [r14+0x100]: its immediate. -->
+      <Line Type="bytes" Address="0x02e2aaeb" Value="8007000038040000"/>
+    </PatchList>
+  </Metadata>
+</Patch>

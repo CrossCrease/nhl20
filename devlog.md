@@ -274,3 +274,41 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   For tests with the packaged start program, set `CROSSCREASE_ID_FILE` yourself.
 - Published: tag `v0.1.0` (main a8fbeb0c), GitHub release with the ZIP (sha256 1b123784…), feed and
   SHA256SUMS; launcher 0.18.1 attached. Checked the exe holds the bumped panel (strings new in ef75b29).
+
+## 2026-12-12 — Resolution options, frame rate 120
+
+### Resolution options
+
+- **Where the size comes from:** NHL 20 1.00 `eboot.elf` (segment 0 maps vaddr 0 at file offset
+  0x4000). The renderer setup at vaddr ~`0x2a26f13` picks a size table with `vblendvps`: `0x4b23180`
+  `{1600,900,1600,900}` (base PS4, `r14d == 0`) or `0x4b23190` `{1920,1080,1920,1080}` (Pro), stores the
+  scene width/height to `[r12+0x5c]`/`[r12+0x60]` and the four lanes to `[r13+0x38]`. The picture size is
+  set by immediates (`mov esi,0x780` at `0x2a26f20`, `mov edx,0x438` at `0x2a26f25`,
+  `mov dword [r13+0x58],0x780` at `0x2a26f63`). A second scene target uses `vmovups xmm0,[0x4b23230]`
+  `{1600,900,…}` and `movabs rax,0x38400000640` at `0x2a2aae9`. Found by searching the ELF for the
+  1600/900 and 1920/1080 pairs and reading the code around them. The struct default (`0x4b368a0`, next to
+  a 1280x720 `movabs` at `0x2a26c4c`) is overwritten later and does not need a patch.
+- **How it was checked:** new opt-in runtime log `SHADPS4_LOG_RENDER_TARGETS=1`
+  (`texture_cache.cpp` `RegisterImage`, one line per new size/format, width ≥ 512). Unpatched gameplay:
+  1600x900 scene targets (B10G11R11, D32, D32S8, R32, R8G8B8A8, R8G8, R8Uint, R8Unorm) plus 1920x1080
+  picture targets. With the patches every scene target is 1280x720, 1920x1080 or 2560x1440; the 1440p
+  patch also makes the picture targets 2560x1440 (and adds 1280x720 half-size effect targets). Without
+  the picture lines a 1440p scene would be drawn into a 1080p picture.
+- **Measured** (1.00, data-p1, CPU-vs-CPU Play Now, 90 s of gameplay each, RTX 5090, 60 FPS cap):
+  720p 59.8 FPS, GPU 20 %, 95 W; 900p 59.3 FPS, 20 %, 98 W; 1080p 60.0 FPS, 19 %, 99 W; 1440p 59.5 FPS,
+  25 %, 118 W. Pictures and HUD correct in every size (screenshots during play). On this card the game
+  is not limited by drawing pixels, so 720p shows no gain here; it draws 36 % fewer scene pixels than
+  900p, which is what helps a weak graphics card. Not yet measured on a weak card.
+- `SHADPS4_DEBUG_GPU_LOAD_MB=1024` is not a way to compare resolutions: its cost is per frame, not per
+  pixel (900p and 720p both averaged 23.9 FPS under it).
+- Test pitfall: on team select the game ignores the first presses for a varying time, and Triangle on the
+  main menu unpins tiles. Drive each step and check a screenshot before the next press.
+
+### Frame rate 120
+
+- With `vblank_frequency = 120` the menus run at 60 (flip rate 1) and gameplay asks for every vblank
+  (flip rate 0, up to 120 FPS in the log), but the **game clock ran at about half speed**: at 60 it
+  ran 25 game seconds per 5 real seconds (steady, six intervals); at 120 it never passed 12 per 5 s.
+  Read from scoreboard screenshots 5 s apart in a Play Now match. So NHL 20, unlike NHL 17, ties its
+  game speed to the display rate; there is no 120 choice. The start program stays at 60;
+  `run_nhl20_game.ps1 -FrameRate 120` remains for research only.

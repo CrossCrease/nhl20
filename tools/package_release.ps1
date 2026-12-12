@@ -85,6 +85,10 @@ Copy-Listed $PSScriptRoot 'run_nhl20_game.ps1', 'run_nhl20_online.ps1' (Join-Pat
 # NHL 20's own game patches, if any. Never NHL 17's: the runtime would apply their 01.00 entries to NHL 20.
 $gamePatches = @(Get-ChildItem -Path (Join-Path $root 'patches') -Filter 'nhl20-*.xml' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 if ($gamePatches.Count) { Copy-Listed (Join-Path $root 'patches') $gamePatches (Join-Path $runtimeStage 'patches') }
+# The graphics options' patches: the start program adds only the one the player chose.
+$resolutionPatches = @(Get-ChildItem -Path (Join-Path $root 'patches\resolution') -Filter 'nhl20-resolution-*.xml' -File -ErrorAction SilentlyContinue | ForEach-Object { "resolution\$($_.Name)" })
+if ($resolutionPatches.Count -ne 3) { throw "Expected the three NHL 20 resolution patches (720p, 1080p, 1440p) in patches\resolution, found $($resolutionPatches.Count)." }
+Copy-Listed (Join-Path $root 'patches') $resolutionPatches (Join-Path $runtimeStage 'patches')
 Copy-Listed $root 'LICENSE' $runtimeStage
 Copy-Item -LiteralPath (Join-Path $root 'LICENSES') -Destination (Join-Path $runtimeStage 'LICENSES') -Recurse
 Set-Content -LiteralPath (Join-Path $runtimeStage 'README.txt') -Value $notice -Encoding ASCII

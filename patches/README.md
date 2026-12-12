@@ -1,0 +1,36 @@
+# NHL 20 patches
+
+Game patches for **NHL 20 1.00 only** (CUSA15447, AppVer `01.00`, `eboot.bin`). The runtime applies a
+patch file to every game whose version and file name match, and NHL 17 also has a `01.00`, so only
+NHL 20 files belong here and NHL 17's patches must never be copied in.
+
+Addresses are the ELF virtual address + `0x400000` (where the runtime loads `eboot.bin`).
+
+## `resolution/` — render resolution option
+
+NHL 20 draws its game scene at **1600x900** on a base PS4 and scales it to a **1920x1080** picture.
+That is the launcher's **900p** choice and needs no patch. The start program adds one of these files
+when the player picks another size (`crosscrease-nhl20 play -Resolution <choice>`,
+`tools/run_nhl20_game.ps1 -Resolution <choice>`):
+
+| File | Scene | Picture |
+|---|---|---|
+| `nhl20-resolution-720p.xml` | 1280x720 | 1920x1080 |
+| `nhl20-resolution-1080p.xml` | 1920x1080 | 1920x1080 |
+| `nhl20-resolution-1440p.xml` | 2560x1440 | 2560x1440 |
+
+What each file changes (found in the 1.00 ELF, renderer setup around vaddr `0x2a26f13`):
+
+- the base-PS4 size table at vaddr `0x4b23180` (`1600,900,1600,900`), which the renderer copies into the
+  scene width and height and the target-size lanes (the Pro table next to it, `0x4b23190`, is unused here);
+- the second scene target size at vaddr `0x4b23230` (`1600,900`);
+- the `movabs rax,0x38400000640` immediate at vaddr `0x2a2aae9` (stored to `[r14+0x100]`);
+- 1440p only: the picture size immediates `mov esi,0x780` (`0x2a26f20`), `mov edx,0x438` (`0x2a26f25`)
+  and `mov dword [r13+0x58],0x780` (`0x2a26f63`), so the picture is not smaller than the scene.
+
+Checked on 1.00 on 2026-12-12 with `SHADPS4_LOG_RENDER_TARGETS=1` (the runtime logs every new render
+target size): with each patch every scene target has the chosen size, and a CPU-vs-CPU Play Now match
+showed a correct picture and HUD at 60 FPS. Details in `devlog.md`, "Resolution options".
+
+There is no frame-rate patch: at a 120 Hz display NHL 20's game clock runs at about half speed, so the
+frame rate stays 60 (devlog, "Frame rate 120").
