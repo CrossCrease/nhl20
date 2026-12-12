@@ -50,7 +50,8 @@ $hostOverrides = Join-Path $session 'host_overrides.json'
 $httpOverrides = Join-Path $session 'http_host_overrides.json'
 [ordered]@{
     _pack = [string]$connection.pack
-    $connection.redirector_hostname = $ServerAddress
+    # The game's redirector URL has port 42230 built in; NHL 20's server listens on its own port.
+    $connection.redirector_hostname = $(if ($connection.redirector_tcp_port -and $ServerAddress -notmatch ':') { "${ServerAddress}:$($connection.redirector_tcp_port)" } else { $ServerAddress })
     'rl.data.ea.com' = $ServerAddress
     'pin-river.data.ea.com' = $ServerAddress
     # DirtySDK's NAT demangler (getPeerAddress), asked when a peer link does not come up at once.

@@ -4,9 +4,11 @@ Public client files for playing NHL 20 (base game 1.00, CUSA15447) on a CrossCre
 runtime package ships them in its `online\` folder, and `tools\crosscrease-nhl20.exe play` (or
 `tools\run_nhl20_online.ps1`) reads them.
 
-- `server_connection.json`: the default server (`nhl20.crosscrease.com`) and its ports. Sign-in
-  (31318) and the PSN WebAPI (31319) use TLS against the CrossCrease CA; the game's own Blaze
-  connection uses the redirector's answer.
+- `server_connection.json`: the default server (`nhl20.crosscrease.com`) and its ports, NHL 20's
+  own block so it can share a machine with an NHL 17 server: sign-in 32318 and the PSN WebAPI 32319
+  (TLS against the CrossCrease CA), CTS 32314, redirector 42231. The game's redirector URL has port
+  42230 built in; the start program's HTTP host override sends it to `redirector_tcp_port`. The
+  game's own Blaze connection uses the redirector's answer.
 - `generated/nhl20-crosscrease-ca.xml`: the in-memory trust patch. It replaces the game's GOS 2015
   CA modulus with the CrossCrease CA's public modulus, so the game checks the server's certificate
   as usual. NHL 20 1.00 only.

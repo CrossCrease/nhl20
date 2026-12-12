@@ -10,6 +10,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
 
+- NHL 20 has its own server ports (sign-in 32318, PSN WebAPI 32319, CTS 32314, redirector 42231),
+  so its server can run beside NHL 17's on one machine. The start program and
+  `run_nhl20_online.ps1` send the game's built-in redirector port to the one in
+  `online/server_connection.json`. Checked on 1.00: two players signed in, entered the Versus hub,
+  were matched and played at 60 FPS.
+
 - **First NHL 20 runtime release.** The CrossCrease launcher installs and updates this runtime for
   NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). The feed names the package
   `nhl20-runtime`, not `runtime`, so the NHL 17 runtime 0.4.x that launchers installed for NHL 20 does not

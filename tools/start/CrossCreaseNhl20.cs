@@ -235,7 +235,10 @@ namespace CrossCrease.Nhl20
             string httpHostOverrides = Path.Combine(session, "http_host_overrides.json");
             var httpOverrides = new Dictionary<string, object>();
             httpOverrides["_pack"] = Text(connection, "pack");
-            httpOverrides[Text(connection, "redirector_hostname")] = server;
+            // The game's redirector URL has port 42230 built in; NHL 20's server listens on its own port
+            // (redirector_tcp_port) so it can share a machine with NHL 17's server, which uses 42230.
+            string redirectorPort = Text(connection, "redirector_tcp_port");
+            httpOverrides[Text(connection, "redirector_hostname")] = redirectorPort != "" && server.IndexOf(':') < 0 ? server + ":" + redirectorPort : server;
             httpOverrides["rl.data.ea.com"] = server;
             httpOverrides["pin-river.data.ea.com"] = server;
             // DirtySDK's NAT demangler (getPeerAddress), asked when a peer link does not come up at once.
