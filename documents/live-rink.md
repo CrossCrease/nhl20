@@ -28,7 +28,10 @@ log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base
 | Value record vtable | 0x5795530 | at record - 0x20; the record holds the [home, away] int32 pair |
 
 The skater slot also holds the team's own goal line (+0x28, float ±27.2) and its attack direction
-(+0x38, ±1); both swap every period.
+(+0x38, ±1); both swap every period. The reader takes the end the home team defends
+(`homeDefends`) from a home skater's +0x28. A first version guessed it from where the teams stood at a
+faceoff; in a two-player Online Versus test (2026-12-13) that guessed +z while the home goalie stood
+at z -26.5 and the home skaters' +0x28 read -27.2, so the guess was dropped.
 
 ## How they were found (2026-12-13)
 

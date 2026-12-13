@@ -61,11 +61,12 @@ constexpr std::array<Layout, 1> LAYOUTS{{
 constexpr int SKATER_SLOTS = 12;
 constexpr u64 SKATER_SIZE = 0x1870;
 constexpr u64 SKATER_TEAM = 0x1c;
+// The z of the player's own goal line (about +-27.2); it changes sides every period.
+constexpr u64 SKATER_OWN_GOAL = 0x28;
 constexpr u64 SKATER_POS = 0xf80;
 constexpr s32 HOME_TEAM = 1;
 
 constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(16);
-constexpr s64 STOPPED_MS = 1500; // clock still this long: a stoppage (the next tick is a faceoff drop)
 constexpr s64 STILL_FRAME_MS = 250;
 constexpr s64 MIN_FRAME_MS = 30;   // about 30 frames a second, as the website plays them back
 constexpr auto SEND_EVERY = std::chrono::milliseconds(500);
@@ -165,7 +166,8 @@ bool ReadSample(u64 base, const Layout& l, Sample* sample) {
 // Active players as [x, z, ...] in decimetres per team, the goalie first, plus each team's mean Z
 // in metres of its skaters (goalies left out).
 bool ReadPlayers(u64 base, const Layout& l, Json* home, Json* away, float* home_z, float* away_z,
-                 int* home_n, int* away_n) {
+                 int* home_n, int* away_n, float* home_goal) {
+    *home_goal = 0.0f;
     *home = Json::array();
     *away = Json::array();
     float sum[2]{};
@@ -195,6 +197,11 @@ bool ReadPlayers(u64 base, const Layout& l, Json* home, Json* away, float* home_
             continue;
         }
         const int side = team == HOME_TEAM ? 0 : 1;
+        float own_goal = 0.0f;
+        if (side == 0 && *home_goal == 0.0f && ReadGuest(at + SKATER_OWN_GOAL, &own_goal, 4) &&
+            std::fabs(own_goal) > 20.0f && std::fabs(own_goal) < 35.0f) {
+            *home_goal = own_goal;
+        }
         if (lists[side]->size() >= 14) { // seven players
             continue;
         }
@@ -208,20 +215,6 @@ bool ReadPlayers(u64 base, const Layout& l, Json* home, Json* away, float* home_
     *home_z = count[0] > 0 ? sum[0] / static_cast<float>(count[0]) : 0.0f;
     *away_z = count[1] > 0 ? sum[1] / static_cast<float>(count[1]) : 0.0f;
     return true;
-}
-
-// At a faceoff drop the teams stand in a known way. Centre ice: each team in its own half. End-zone
-// dot: the defending team stands deeper towards its own goal.
-std::string HomeDefendsFromDrop(float puck_x, float puck_z, float home_z, float away_z) {
-    if (std::fabs(puck_x) < 1.5f && std::fabs(puck_z) < 1.5f) {
-        return home_z > away_z ? "+z" : "-z";
-    }
-    if (std::fabs(puck_z) > 15.0f) {
-        const float end = puck_z > 0 ? 1.0f : -1.0f;
-        const bool home_deeper = end * (home_z - away_z) > 0;
-        return (home_deeper == (end > 0)) ? "+z" : "-z";
-    }
-    return {};
 }
 
 void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
@@ -247,10 +240,10 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         std::this_thread::sleep_until(next);
         Sample sample;
         Json home, away;
-        float home_z = 0, away_z = 0;
+        float home_z = 0, away_z = 0, home_goal = 0;
         int home_n = 0, away_n = 0;
         const bool ok = ReadSample(base, l, &sample) &&
-                        ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n) &&
+                        ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n, &home_goal) &&
                         home.size() >= 6 && away.size() >= 6; // a match: three players a side
         if (!ok) {
             if (in_match) {
@@ -277,12 +270,8 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             home_defends.clear(); // Ends swap every period.
         }
         const bool moving = last_ticks >= 0 && sample.ticks != last_ticks;
-        const bool dropped = moving && ms - tick_ms >= STOPPED_MS;
-        if (dropped && home_n >= 3 && away_n >= 3) {
-            const auto side = HomeDefendsFromDrop(sample.puck_x, sample.puck_z, home_z, away_z);
-            if (!side.empty()) {
-                home_defends = side;
-            }
+        if (home_goal != 0.0f) { // the end the home skaters defend, as the game stores it
+            home_defends = home_goal > 0 ? "+z" : "-z";
         }
         // The clock shows whole seconds: it moves 1-5 times a second while it runs.
         if (moving || last_ticks < 0) {
