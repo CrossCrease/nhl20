@@ -315,3 +315,14 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
 - Released 2026-12-12 ~23:00 UTC: tag `v0.1.1` (main b6330ab0, runtime rebuilt from it), zip sha256
   a557ea38…; launcher 0.18.2 (profile choice, minimum nhl20-runtime 0.1.1) attached; website 0.20.1
   with the changelog entries live.
+
+## 2026-12-13 — Online Versus two-client stall: runtime side
+
+- Investigation of two local clients stuck on FINDING OPPONENT (server20 devlog, same day). Not
+  reproduced in 9 of 10 runs with main 0.1.1, 3ce70056 and `build/shadps4.exe` (main + panel 783ddf5).
+- Tool that settled where the delay sits: `NHL20_NET_CAPTURE=1` with `tools/online_test.ps1`
+  writes `data-p<N>/logs/online-*/net/events.tsv` (every bind/send/recv with UTC µs). Only
+  successful receives are logged. In a 7.4 s slow run both clients' Blaze receives stopped and
+  resumed in the same millisecond, so the hold-up was outside the game.
+- NHL 20 peer traffic is plain UDP on game port 3659 (socket bound to `SHADPS4_LOCAL_IP`), not the
+  runtime's NP P2P layer; telemetry POSTs to https://<server>:443 fail at once when nothing listens.
