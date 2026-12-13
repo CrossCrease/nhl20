@@ -414,3 +414,71 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   called each other; `run_nhl20_online.ps1` only named one in a comment). `tools/start/`,
   `package_release.ps1`, `tools/release/` and `RELEASING.md` stay: they were rewritten for NHL 20 and
   built its releases. README section "NHL 17 reference files" replaces the old "Inherited" list.
+
+## 2026-12-13 (evening) — grey ice wedges and long black hair strands: two more causes
+
+Found with the owner's RenderDoc captures of free-roam replays (team Pittsburgh, 1.00), replayed and
+inspected with qrenderdoc Python scripts (pixel history, post-VS data, vertex-shader stepping).
+
+- **Grey wedges on the ice are hair too.** Pixel history on a grey wedge led to a player-mesh draw
+  (skinned in the shader: 16-byte skin records, 3x4 bone matrices). Its position stream, copied from
+  guest memory at draw time, held 246 hidden vertices out of 525. Most were NaN, but a few were huge
+  finite numbers instead (for example `0xfd102601 0xfd175201 0xfd102d2d`, -1.2e37, and
+  `0x6ab56ad7`, 1.1e26). Those passed the NaN cull and stretched over the ice. Skin records and
+  bone matrices were valid. Fix: the epilogue cull (`CullJunkPosition`, was `CullNanPosition`)
+  now also drops a vertex whose clip-space position has a component above 1e18 in magnitude
+  (infinity included). Shader binary cache version 14 -> 15.
+- **Long black strands in replay close-ups: the hot-page check.** With the cull above, a close-up of
+  a Pittsburgh player still showed long black hair strands to the screen edge. In that hair draw
+  (2809 vertices) 2141 were NaN (culled) and 668 finite, but 319 of the finite ones were at skate
+  height or about 1 m above the head, mixed vertex by vertex with correct ones; all bones agreed
+  on one head position. No copy wrote that data during the captured frame, so the GPU copy was
+  older than the frame. Turning hot pages off (temporary test switch) removed the strands.
+  Cause: `cff54c7d` (NHL 17 performance, 2026-11-21) checks a hot page (rewritten every frame,
+  left unprotected) only once per guest submission. Nothing tracks writes to an unprotected page,
+  so when the game rewrites one between two draws of the same submission, the later draws read
+  the stale copy. NHL 20 refills hair vertex data per player, so the next player drew with the
+  previous player's hair positions. Fix: every upload checks the hot pages again (in place
+  compare, copy only when changed); the per-submission skip (`hot_checked`, `last_check_frame`)
+  is removed. The same skip is in NHL 17's runtime and may be behind its open head streaks.
+
+## 2026-12-13 (night) — the real cause of the hair defects: Relaxed readbacks
+
+Correction to the evening section: the hot-page change is not proven. Bench strands still showed
+in gameplay captures taken with it in place, and the clean results with hot pages off were single
+runs of a defect that changes on every model load.
+
+How it was found (team select, LA vs Pittsburgh, 1.00, candidate build with the cull and hot-page
+change, game memory read with ReadProcessMemory, jerseys switched through the pad pipe):
+
+- **Hair positions are written once per model load, by the game's CPU code.** The drawn hair copies
+  (Pittsburgh #87: 526 points, stride 16, read from guest memory at draw time; LA: 525 points and
+  7017 points, stride 36) do not change between frames. A runtime log of every GPU buffer write and
+  readback (`SHADPS4_DEBUG_LOG_GPU_WRITES`, temporary) showed no GPU write on the bad copies.
+- **The bad copies are the right hair with the wrong head offset.** Shown points were at skate
+  height (head height subtracted), at twice the head height (added twice) or junk (about 1e38),
+  mixed point by point; points hidden as NaN varied from load to load (LA 7017 mesh: 7017, 6943,
+  5559, 5608 or 2 NaN). Defects appeared mostly on the first load of a player model after boot;
+  switching jerseys on the same player reused the result.
+- **Readback mode decides it.** NHL 20's config uses `readbacks_mode: 1` (Relaxed). In Relaxed,
+  pages the GPU wrote are not read-protected (`RegionManager::GetPageOp` tracks GPU pages only in
+  Precise), so the game's CPU reads stale memory when it reads GPU results; only a CPU write to such
+  a page brings the GPU data back. The hair setup evidently reads GPU results (likely the posed head
+  or helmet).
+  - Relaxed, fresh boot: 37 Pittsburgh hair copies in memory, many broken (y up to 3.7, down to
+    -1.8, junk 1.8e38); the owner saw strands, face streaks and a hair blob under a skate.
+  - Precise (`readbacks_mode: 2`), two fresh boots: every hair copy correct at head height
+    (1.67-1.85), no NaN points at all, also after six jersey changes; the owner checked a replay
+    and saw no defect.
+  So the NaN "hidden points" were never the game hiding hair: they were stale data too.
+- **Frame rate (RTX 5090, nothing else running, CPU vs CPU match, `SHADPS4_LOG_FRAME_STATS`):**
+  Relaxed 59.8 fps average over 85 gameplay seconds, Precise 58.7; the difference is in the
+  30 fps cutscene seconds (whistles, faceoffs), which land differently per match. One hitch at the
+  same point early in the match: 483 ms in Precise, 134 ms in Relaxed. Slower machines not measured.
+- **Fix:** NHL 20 runs with Precise readbacks. The start program sets `readbacks_mode` 2 on every
+  launch (existing players switch too), as do `tools/run_nhl20_game.ps1` and the release default
+  config. The 1e18 cull and the hot-page change from the evening are dropped: both treated
+  symptoms of these stale reads (patch kept outside the repository); the NaN cull from `a48fdcda`
+  stays, because GCN culls NaN positions.
+- NHL 17 also runs Relaxed (nhl17 `tools/release/defaults/user/config.json`); its open head streaks
+  may have the same cause. Not checked on NHL 17 yet (cross-project rule).
