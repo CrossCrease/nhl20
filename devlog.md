@@ -362,3 +362,42 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   The clean fix build played a match with pause/resume. The crash itself was never seen here, so the
   link to report #42 rests on the fault (a tag overwritten after its block) matching the race the
   detector shows. NHL 17 has the same snapshot code (inherited); not changed here.
+
+## 2026-12-13 — hair and beard wedges in replays and cutscenes
+
+- **Seen:** the owner showed long dark brown/black wedges and fans of strands coming out of players'
+  heads in replays, goal celebrations and bench cutscenes (easy with Pittsburgh: dark hair, close
+  cameras). Not seen in normal gameplay cameras. (The large black triangles on the boards in the same
+  shots are the adidas logo, not a fault.)
+- **Captured:** game started with the RenderDoc layer (`VK_LAYER_PATH` to a layer JSON,
+  `VK_INSTANCE_LAYERS`), a bench close-up captured in an Instant Replay. The wedge is already in the main
+  1600x900 colour target, so it is scene geometry, not post-processing. Pixel history on wedge pixels:
+  one indexed draw (11664 indices, 3382 vertices, position R32G32B32_FLOAT, stride 36) writes them.
+- **Cause:** 264 of that draw's vertices come out of the vertex shader as NaN, and each of them is NaN in
+  the vertex buffer itself (all three floats 0xFFFFFFFF): the game hides single hair strands that way.
+  GCN drops every primitive that has a NaN vertex position; NVIDIA rasterizes it, so the strand's other
+  vertices span a triangle towards an undefined point across the screen.
+- **Fix, three tries:**
+  1. Position (0, 0, 0, 0): black polygons everywhere, also in gameplay. That point is inside every clip
+     plane, so the GPU divided 0/0.
+  2. Position (0, 0, -1, 0), then (0, 0, -1, 1e-6), meant to sit in front of the near plane so the
+     clipper cuts it off: hair was clean, but black blocks in the stands and large black wedges stayed
+     in free-roam replays, and black columns rose from the players' heads at team select. The wedges
+     pointed exactly at the screen centre: those draws turn depth clipping off (`ZclipEnable` 0 →
+     `depthClipEnable` false), so there is no near plane and the point projects to the centre. No
+     single finite point can empty a triangle when only the screen sides clip.
+  3. Final: a clip distance. The vertex shader epilogue (`CullNanPosition` in
+     `emit_spirv_special.cpp`) sets a NaN position to (0, 0, 0, 1) and writes clip distance -1e20 for
+     it, +1 for every other vertex. Clip distances apply whatever the depth-clip state, so the clipper
+     keeps only a sliver within 1e-20 of the good edge (no pixels) and drops all-NaN primitives.
+     Shaders without guest clip distances get a one-element `gl_ClipDistance`
+     (`spirv_emit_context.cpp`, left out next to guest cull distances); shaders with guest clip
+     distances get all of them set to -1e20, also the varyings that emulate them on NVIDIA. Shader
+     binary cache version 11 -> 14 (12 and 13 were test builds only).
+- **Verified (1.00, LA at Pittsburgh, RTX 5090):** team select without the black columns, a period
+  of gameplay, three Instant Replay play/rewind cycles in free-roam: no black blocks, wedges or hair
+  fans. Still seen: faint grey translucent wedges on the ice from the boards in one replay frame. A
+  capture earlier today showed the ice draw itself writing such a wedge (its half-resolution shadow
+  mask had none); not explained yet, probably not a NaN vertex.
+- NHL 17's open head-streak bug (2026-11-20) also had NaN vertices; there whole draws were skipped as a
+  test, which is not the same as dropping only the affected triangles. Worth retesting with this fix.

@@ -66,6 +66,46 @@ void ConvertPositionToClipSpace(EmitContext& ctx) {
     ctx.OpStore(ctx.output_position, vector);
 }
 
+// GCN hardware discards every primitive that has a vertex with a NaN position, and games rely
+// on it: NHL 20 hides single hair and beard strands by writing 0xFFFFFFFF into their vertex
+// positions. Host GPUs rasterize such primitives as long wedges instead. Moving the vertex alone
+// cannot remove its primitives: draws that turn depth clipping off are clipped only at the screen
+// sides, and any finite point there still spans a triangle with the other vertices. A clip
+// distance is honoured by every draw, so the vertex gets a large negative one and the others a
+// positive one: the clipper keeps only the part of each primitive within 1e-20 of its edge that
+// has no NaN vertex, which covers no pixels, and drops primitives whose vertices are all NaN.
+// The position is set to a finite point so nothing downstream sees a NaN. Runs last, on the final
+// clip-space position.
+static void CullNanPosition(EmitContext& ctx) {
+    const Id position{ctx.OpLoad(ctx.F32[4], ctx.output_position)};
+    const Id is_nan{ctx.OpAny(ctx.U1[1], ctx.OpIsNan(ctx.U1[4], position))};
+    const Id zero{ctx.f32_zero_value};
+    const Id one{ctx.Constant(ctx.F32[1], 1.f)};
+    const Id outside{ctx.Constant(ctx.F32[1], -1e20f)};
+    const Id culled{
+        ctx.OpCompositeConstruct(ctx.F32[4], std::array<Id, 4>({zero, zero, zero, one}))};
+    ctx.OpStore(ctx.output_position, ctx.OpSelect(ctx.F32[4], is_nan, culled, position));
+    if (ctx.nan_clip_distance.value != 0) {
+        const Id pointer{
+            ctx.OpAccessChain(ctx.output_f32, ctx.nan_clip_distance, ctx.ConstU32(0U))};
+        ctx.OpStore(pointer, ctx.OpSelect(ctx.F32[1], is_nan, outside, one));
+        return;
+    }
+    if (ctx.clip_distances.value == 0) {
+        return;
+    }
+    // The guest writes clip distances too (real ones, or the varyings that emulate them on
+    // NVIDIA, which the fragment shader discards on when negative): mark all of them.
+    const bool emulated{ctx.sw_stage == SwStage::Vertex &&
+                        ctx.profile.needs_clip_distance_emulation};
+    const u32 count{emulated ? MaxEmulatedClipDistances : 8U};
+    for (u32 i = 0; i < count; ++i) {
+        const Id pointer{ctx.OpAccessChain(ctx.output_f32, ctx.clip_distances, ctx.ConstU32(i))};
+        const Id value{ctx.OpLoad(ctx.F32[1], pointer)};
+        ctx.OpStore(pointer, ctx.OpSelect(ctx.F32[1], is_nan, outside, value));
+    }
+}
+
 void EmitEpilogue(EmitContext& ctx) {
     if (ctx.hw_stage == HwStage::Vertex &&
         ctx.runtime_info.hw.vs.emulate_depth_negative_one_to_one) {
@@ -73,6 +113,9 @@ void EmitEpilogue(EmitContext& ctx) {
     }
     if (ctx.hw_stage == HwStage::Vertex && ctx.runtime_info.hw.vs.clip_disable) {
         ConvertPositionToClipSpace(ctx);
+    }
+    if (ctx.hw_stage == HwStage::Vertex && ctx.output_position.value != 0) {
+        CullNanPosition(ctx);
     }
 }
 
