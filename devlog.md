@@ -1,5 +1,23 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-13 — live rink
+
+Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the
+live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, method and evidence:
+`documents/live-rink.md`.
+
+- Clock ticks, period, puck, 12 skater slots (0x1870 apart, position at +0xf80, team at +0x1c) and
+  the two goalies, all checked against screenshots across three periods (ends swap each period).
+- Team 1 in the skater slots is the home team: every home shot followed a team-1 skater carrying
+  the puck (160 s watch of the shot counter).
+- Scoreboard bindings: vtable 0x56ae620, value record vtable 0x5795530. Score, shots, hits, blocked
+  shots and faceoffs matched the pause screen; time on attack, passing, penalty minutes and power
+  plays are not bound by name in NHL 20 (time on attack has an unnamed value record).
+- Offline check with the new build: "started (NHL 20 1.00)", "match found", "team stats found",
+  60 FPS in play, no match reported in the menus.
+- Reports use the signed-in shadNet connection (command 51); no new connection is opened, and the
+  pace slows to every 5 s when the server says the match is not online.
+
 ## 2026-12-09
 
 - Project started. The launcher (0.16.0 pre-release) has NHL 20 in place of NHL 15: **Set up**

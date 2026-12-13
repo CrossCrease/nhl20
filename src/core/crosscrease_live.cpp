@@ -37,29 +37,32 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using Json = nlohmann::json;
 
-// Static data of one NHL 17 executable, as offsets from its load base (ELF vaddr). Found on a
+// Static data of one NHL 20 executable, as offsets from its load base (ELF vaddr). Found on a
 // running game (research notes: documents/live-rink.md).
 struct Layout {
     const char* version;
-    u64 check;      // the text "Game_Clock" (the executable is this version)
-    u64 rink_half;  // float 12.954: half the rink's width in metres
-    u64 ticks;      // int32: clock ticks left in the period, 30 per displayed second
-    u64 period;     // int32: period, counted from 0
-    u64 puck;       // float X, Y, Z: puck position (metres)
-    u64 slots;      // 14 players x 0x720: float X, Y, Z first; int32 active at -0x130, team at -0x12c
-    u64 binding;    // vtable of the scoreboard's name -> value bindings
-    u64 value;      // vtable of a value record (at record - 0x20)
+    u64 check;        // the text "Game_Clock" (the executable is this version)
+    u64 rink_half;    // float 12.954: half the rink's width in metres
+    u64 ticks;        // int32: clock ticks left in the period, 30 per displayed second
+    u64 period;       // int32: period, counted from 0
+    u64 puck;         // float X, Y, Z: puck position (metres)
+    u64 skaters;      // SKATER_SLOTS x SKATER_SIZE, see below
+    u64 home_goalie;  // float X, Y, Z: the home team's goalie
+    u64 away_goalie;  // float X, Y, Z: the away team's goalie
+    u64 binding;      // vtable of the scoreboard's name -> value bindings
+    u64 value;        // vtable of a value record (at record - 0x20)
 };
-constexpr std::array<Layout, 2> LAYOUTS{{
-    {"1.08", 0x33476eb, 0x4757a4c, 0x4757a70, 0x46acd70, 0x4787590, 0x472f2e0, 0x3e0a5f0,
-     0x3ef9bf8},
-    {"1.00", 0x32acb0b, 0x46a7bac, 0x46a7bd0, 0x45fe890, 0x46d7540, 0x467f5f0, 0x3d64850,
-     0x3e52d08},
+constexpr std::array<Layout, 1> LAYOUTS{{
+    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x6183be0, 0x6228730, 0x62080a0,
+     0x620b3d0, 0x56ae620, 0x5795530},
 }};
-constexpr int SLOT_COUNT = 14;
-constexpr u64 SLOT_SIZE = 0x720;
-constexpr u64 SLOT_ACTIVE = 0x130; // before the position
-constexpr u64 SLOT_TEAM = 0x12c;
+// Skater slots: six a team (away 0-5, home 6-11), the last of each team unused. A slot in use starts
+// with a non-zero pointer; int32 team at +0x1c (0 away, 1 home); float X, Y, Z at +0xf80.
+constexpr int SKATER_SLOTS = 12;
+constexpr u64 SKATER_SIZE = 0x1870;
+constexpr u64 SKATER_TEAM = 0x1c;
+constexpr u64 SKATER_POS = 0xf80;
+constexpr s32 HOME_TEAM = 1;
 
 constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(16);
 constexpr s64 STOPPED_MS = 1500; // clock still this long: a stoppage (the next tick is a faceoff drop)
@@ -159,36 +162,46 @@ bool ReadSample(u64 base, const Layout& l, Sample* sample) {
     return true;
 }
 
-// Active players (goalies included) as [x, z, ...] in decimetres per team, plus each team's mean Z
+// Active players as [x, z, ...] in decimetres per team, the goalie first, plus each team's mean Z
 // in metres of its skaters (goalies left out).
 bool ReadPlayers(u64 base, const Layout& l, Json* home, Json* away, float* home_z, float* away_z,
                  int* home_n, int* away_n) {
     *home = Json::array();
     *away = Json::array();
     float sum[2]{};
-    int count[2]{}, players[2]{};
-    for (int slot = 0; slot < SLOT_COUNT; slot++) {
-        const u64 at = base + l.slots + slot * SLOT_SIZE;
-        s32 head[2]{};
+    int count[2]{};
+    Json* lists[2]{home, away}; // index 0 home, 1 away
+    const u64 goalies[2]{l.home_goalie, l.away_goalie};
+    for (int side = 0; side < 2; side++) {
         float pos[3]{};
-        if (!ReadGuest(at - SLOT_ACTIVE, head, sizeof(head)) || !ReadGuest(at, pos, sizeof(pos))) {
+        if (!ReadGuest(base + goalies[side], pos, sizeof(pos))) {
             return false;
         }
-        if (head[0] != 1 || (head[1] != 0 && head[1] != 1) || !Plausible(pos[0], pos[2])) {
+        if (Plausible(pos[0], pos[2])) {
+            lists[side]->push_back(Decimetres(pos[0]));
+            lists[side]->push_back(Decimetres(pos[2]));
+        }
+    }
+    for (int slot = 0; slot < SKATER_SLOTS; slot++) {
+        const u64 at = base + l.skaters + slot * SKATER_SIZE;
+        u64 head = 0;
+        s32 team = -1;
+        float pos[3]{};
+        if (!ReadGuest(at, &head, sizeof(head)) || !ReadGuest(at + SKATER_TEAM, &team, 4) ||
+            !ReadGuest(at + SKATER_POS, pos, sizeof(pos))) {
+            return false;
+        }
+        if (head == 0 || (team != 0 && team != 1) || !Plausible(pos[0], pos[2])) {
             continue;
         }
-        const int team = head[1];
-        if (players[team] >= 7) {
+        const int side = team == HOME_TEAM ? 0 : 1;
+        if (lists[side]->size() >= 14) { // seven players
             continue;
         }
-        Json& list = team == 0 ? *home : *away;
-        list.push_back(Decimetres(pos[0]));
-        list.push_back(Decimetres(pos[2]));
-        players[team]++;
-        if (slot % 7 != 0) { // the first slot of each team is its goalie
-            sum[team] += pos[2];
-            count[team]++;
-        }
+        lists[side]->push_back(Decimetres(pos[0]));
+        lists[side]->push_back(Decimetres(pos[2]));
+        sum[side] += pos[2];
+        count[side]++;
     }
     *home_n = count[0];
     *away_n = count[1];
@@ -255,7 +268,7 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         if (!in_match) {
             in_match = true;
             g_match.store(++matches);
-            LOG_INFO(NpHandler, "CrossCrease live: match found (NHL 17 {})", l.version);
+            LOG_INFO(NpHandler, "CrossCrease live: match found (NHL 20 {})", l.version);
         }
         const s64 ms =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
@@ -567,7 +580,7 @@ void Start(u64 eboot_base) {
     std::thread(SampleLoop, eboot_base, layout, start).detach();
     std::thread(StatsLoop, eboot_base, layout, start).detach();
     std::thread(SendLoop, start).detach();
-    LOG_INFO(NpHandler, "CrossCrease live: started (NHL 17 {})", layout->version);
+    LOG_INFO(NpHandler, "CrossCrease live: started (NHL 20 {})", layout->version);
 }
 
 } // namespace CrossCreaseLive
