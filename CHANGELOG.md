@@ -8,6 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- The NHL 17 notes and scripts that came with the NHL 17 runtime moved to `reference/nhl17/`, kept as reference only, so they are no longer mixed in with NHL 20's own files.
 - The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL™ 20 <01.00>`.
 - The taskbar shows the game's own icon instead of the shadPS4 logo.
 - Fixed a crash that could close the game during a match, for example when resuming from the pause menu (report #42). A memory readback could write old GPU data over memory the game had just written (seen as an allocator tag overwritten with all ones); readback snapshots are now written on the GPU thread, and only to pages no other fault has served.

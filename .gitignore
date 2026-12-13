@@ -438,7 +438,7 @@ result
 /*.exe
 tools/__pycache__/
 *.pyc
-# Per-machine and per-player configuration; SERVER-CONNECTION.example.json is the shared template.
+# NHL 17 reference: per-player copy of reference/nhl17/SERVER-CONNECTION.example.json.
 /SERVER-CONNECTION.json
 /tools/multiplayer-powershell-path.txt
 # Private working notes (devlog.md is public in this project).

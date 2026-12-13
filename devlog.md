@@ -401,3 +401,16 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   mask had none); not explained yet, probably not a NaN vertex.
 - NHL 17's open head-streak bug (2026-11-20) also had NaN vertices; there whole draws were skipped as a
   test, which is not the same as dropping only the affected triangles. Worth retesting with this fix.
+
+## 2026-12-13 — NHL 17 reference files moved apart
+
+- The owner kept the NHL 17 notes and scripts that came with the runtime copy as reference, but they
+  sat next to NHL 20's own files and were read as NHL 20 facts. Moved, unchanged, to
+  `reference/nhl17/` with a README that says what each one is: `ONLINE-MODES.md`,
+  `ONLINE-RESEARCH.md`, `SERVER-CONNECTION.md` + `.example.json`, `documents/live-rink.md`, the twelve
+  `tools/*nhl17*` scripts, the two-player launchers (`player-launchers/`, `build_player_launchers.ps1`,
+  `launch_multiplayer_player.ps1`, `MultiplayerLauncher.cs`) and `nvidia_power_profile.py`.
+- Checked first that no NHL 20 script, packaging step or build file uses them (only NHL 17 scripts
+  called each other; `run_nhl20_online.ps1` only named one in a comment). `tools/start/`,
+  `package_release.ps1`, `tools/release/` and `RELEASING.md` stay: they were rewritten for NHL 20 and
+  built its releases. README section "NHL 17 reference files" replaces the old "Inherited" list.

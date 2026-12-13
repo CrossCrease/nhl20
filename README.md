@@ -48,13 +48,15 @@ project or its releases.
 Ignored local folders: `CUSA*/` (the installed game), `runtime/` (local runtime copy), `data/`
 (emulator data: saves, logs, shader cache), `build*/` and `artifacts/`.
 
-### Inherited from the NHL 17 runtime
+### NHL 17 reference files
 
-The runtime part started as a copy of the NHL 17 runtime, so it still carries NHL 17 files that
-have not been checked for NHL 20: the `tools/*nhl17*` scripts, `tools/start/`,
-`patches/nhl17-*.xml`, `tools/package_release.ps1` with `tools/release/`, `RELEASING.md`,
-`ONLINE-MODES.md`, `ONLINE-RESEARCH.md` and `SERVER-CONNECTION.md`. They describe NHL 17, not
-NHL 20. Treat them as reference only until they are replaced or removed.
+The runtime started as a copy of the NHL 17 runtime. The NHL 17 notes and scripts that came with it
+(online mode notes, the server-connection toggle, the live-rink notes, the `*nhl17*` scripts and the
+two-player launchers) are in [`reference/nhl17/`](reference/nhl17/README.md). They describe NHL 17,
+not NHL 20: use them as reference only and check every value against NHL 20 itself. Everything
+outside that folder is NHL 20's own (the start program in `tools/start/`, packaging in
+`tools/package_release.ps1`, `tools/release/` and `RELEASING.md` were rewritten for NHL 20 and used
+for its releases).
 
 ## Building
 
