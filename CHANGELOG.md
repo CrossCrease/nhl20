@@ -9,6 +9,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL(TM) 20 <01.00>`.
+- The taskbar shows the game's own icon instead of the shadPS4 logo.
 
 ## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
 
