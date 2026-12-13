@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL(TM) 20 <01.00>`.
+
 ## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
 
 - **Resolution choice.** The start program takes `-Resolution 720p|900p|1080p|1440p` (900p, NHL 20's own
