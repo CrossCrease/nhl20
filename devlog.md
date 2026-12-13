@@ -326,3 +326,39 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   resumed in the same millisecond, so the hold-up was outside the game.
 - NHL 20 peer traffic is plain UDP on game port 3659 (socket bound to `SHADPS4_LOCAL_IP`), not the
   runtime's NP P2P layer; telemetry POSTs to https://<server>:443 fail at once when nothing listens.
+## 2026-12-13 — crash report #42: game memory overwritten by a readback snapshot
+
+- **Report:** first NHL 20 crash from the launcher (runtime 0.1.1, offline Play Now, RTX 3060 Ti):
+  the game closed when resuming from the pause menu after the 1st period. `kind=exception
+  code=0xc0000005 address=0x80c4002`. No NHL 20 online game existed on the server, so offline.
+- **Where:** eboot base 0x5800000 (stack-return matching as in server20
+  `Research/NHL20-CRASHES.md`), fault **vaddr 0x28c4002**, `mov (%rdi),%rcx` with rdi = -1. The function
+  at 0x28c3fd0 is a wrapper allocator's free: it reads an 8-byte tag stored right after the block
+  (`ptr + size`, aligned to 8) that names the inner allocator, then calls its vtable +0x20. Caller
+  0x488c650 (from 0x488b800) walks a list of per-frame GPU resources (0x58-byte entries, fence check
+  through vtable +0x38) and frees up to four buffers each; here a 1 MiB block whose tag read
+  0xffffffffffffffff. So something wrote over the tag after the block.
+- **Not reproduced on this PC directly:** released 0.1.1 with the launcher's settings (readbacks
+  Relaxed, linear image readback on, `SHADPS4_BUFFER_READBACK_KIB=128`), CPU-vs-CPU Play Now,
+  1st intermission pause menu → Resume, and about 50 more pause/resume cycles: no crash (RTX 5090).
+- **Found with a detector** (diagnostic build, local branch `crash42-diagnostic`, not pushed):
+  `SHADPS4_DEBUG_WRITEBACK_RACE=1` copied the guest bytes when a readback was scheduled and compared
+  them before the GPU data was written. Only the readback-snapshot path fired, hundreds of times in
+  the menus alone: the CPU had changed a value after the snapshot was picked (for example
+  0x4501 → 0), and the snapshot then wrote the old GPU value back. Cause: `PrepareSnapshotRead` picks
+  the pages on the GPU thread, but `WriteSnapshotRead` wrote them on the faulting guest thread outside
+  any lock. Meanwhile another fault on the same page (or another page of the 128 KiB window) was
+  served and committed, the page became writable, the guest wrote it, and then the late write put old
+  GPU bytes over it. A per-frame allocator tag is exactly such a write; all ones is typical old GPU data.
+- **Also ruled out:** texture-cache GC writebacks (`SHADPS4_DEBUG_VRAM_BUDGET_MB=8192` to act like an
+  8 GB card: no GC download at all in a match); the exact (non-snapshot) readback path and image
+  downloads never fired the detector.
+- **Fix (main):** `WriteSnapshotRead` became `WaitSnapshotRead` (wait only); `CommitSnapshotRead` on the
+  GPU thread, where faults are served one at a time, writes each page's snapshot only if the page is
+  still GPU modified with the same snapshot tick, taking the current GPU-modified ranges. A page
+  another fault already served is skipped.
+- **Verified on 1.00:** with the fix and the detector, 0 hits through the menus, a Play Now 1st period,
+  the intermission and into the 2nd with pause/resume every 30 s (unfixed: hundreds before the match).
+  The clean fix build played a match with pause/resume. The crash itself was never seen here, so the
+  link to report #42 rests on the fault (a tag overwritten after its block) matching the race the
+  detector shows. NHL 17 has the same snapshot code (inherited); not changed here.

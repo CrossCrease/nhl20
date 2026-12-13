@@ -10,6 +10,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 - The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL™ 20 <01.00>`.
 - The taskbar shows the game's own icon instead of the shadPS4 logo.
+- Fixed a crash that could close the game during a match, for example when resuming from the pause menu (report #42). A memory readback could write old GPU data over memory the game had just written (seen as an allocator tag overwritten with all ones); readback snapshots are now written on the GPU thread, and only to pages no other fault has served.
 
 ## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
 
