@@ -142,6 +142,8 @@ private:
         u64 latency_serial;
         bool presented;
         std::chrono::steady_clock::time_point ready_time;
+        // When the present thread first saw the host GPU finished drawing the frame.
+        std::chrono::steady_clock::time_point drawn_time{};
 
         operator bool() const noexcept {
             return frame != nullptr;

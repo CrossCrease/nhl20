@@ -388,7 +388,9 @@ bool ParsePresentTiming(std::string_view name, PresentTiming& timing) {
 }
 
 // How long after the vblank a frame is presented in Paced timing: just after the time by which
-// 95 % of recent frames were ready, so frames reach the screen at an even rhythm.
+// the host GPU had finished drawing 95 % of recent frames, so frames reach the screen at an even
+// rhythm. GPU-done times are used, not the flip's ready time: the guest's EOP arrives once the
+// frame is recorded, and the host GPU may still draw it for several milliseconds (NHL 20).
 std::chrono::nanoseconds VideoOutDriver::PacedPresentOffset() const {
     if (ready_offset_count < 30) {
         return std::chrono::nanoseconds::zero();
@@ -419,15 +421,22 @@ void VideoOutDriver::PresentReadyFrames(PresentTiming timing) {
         if (request == nullptr) {
             return;
         }
-        const bool ready_this_interval = request->ready_time >= last_vblank;
-        if (timing == PresentTiming::Paced && ready_this_interval &&
-            std::chrono::steady_clock::now() < last_vblank + PacedPresentOffset()) {
-            return;
-        }
-        if (ready_this_interval) {
-            ready_offsets[ready_offset_next] = request->ready_time - last_vblank;
-            ready_offset_next = (ready_offset_next + 1) % ready_offsets.size();
-            ready_offset_count = std::min(ready_offset_count + 1, ready_offsets.size());
+        if (timing == PresentTiming::Paced) {
+            const auto now = std::chrono::steady_clock::now();
+            if (request->drawn_time == std::chrono::steady_clock::time_point{}) {
+                if (!presenter->IsFrameDrawn(request->frame)) {
+                    return;
+                }
+                request->drawn_time = now;
+                if (request->drawn_time >= last_vblank) {
+                    ready_offsets[ready_offset_next] = request->drawn_time - last_vblank;
+                    ready_offset_next = (ready_offset_next + 1) % ready_offsets.size();
+                    ready_offset_count = std::min(ready_offset_count + 1, ready_offsets.size());
+                }
+            }
+            if (request->drawn_time >= last_vblank && now < last_vblank + PacedPresentOffset()) {
+                return;
+            }
         }
         presenter->SetHDR(request->port->is_hdr);
         presenter->Present(request->frame);
