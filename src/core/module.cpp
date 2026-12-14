@@ -229,7 +229,9 @@ void Module::LoadModuleToMemory(u32& max_tls_index) {
     // useful because Windows uses it for guest red-zone protection, and macOS to apply its CPU
     // patches, but now used on all OSes to patch 4-byte instructions
 #if defined(_WIN32)
-    const bool use_static_patching = WindowsGuestRedZoneProtection::IsStaticPatchingEnabled();
+    // Without red-zone protection Windows still runs a static pass, limited to the approximate
+    // reciprocal instructions: they never fault, so the lazy path would never replace them.
+    const bool use_static_patching = true;
 #else
     constexpr bool use_static_patching = true;
 #endif
@@ -433,8 +435,28 @@ void Module::LoadModuleToMemory(u32& max_tls_index) {
             total +=
                 red_zone_protection
                     ? PatchRedZoneMemoryInstructions(segment_addr, segment_size, function_starts)
+#if defined(_WIN32)
+                    : PatchReciprocalInstructionsStatically(segment_addr, segment_size,
+                                                            function_starts);
+#else
                     : PatchCpuInstructionsStatically(segment_addr, segment_size, function_starts);
+#endif
         }
+#if defined(_WIN32)
+        if (!red_zone_protection && total.function_count != 0) {
+            const u64 found =
+                total.inplace_cpu_patch_instruction_count + total.cpu_patch_instruction_count;
+            if (found != 0) {
+                LOG_WARNING(Core_Linker,
+                            "Approximate reciprocals in {}: {} found, {} replaced with the "
+                            "CrossCrease reference table ({} could not be replaced)",
+                            name, found,
+                            total.inplace_cpu_patch_instruction_count +
+                                total.patched_cpu_patch_instruction_count,
+                            total.unsupported_cpu_patch_instruction_count);
+            }
+        }
+#endif
         if (total.function_count == 0) {
             if (!executable_segments.empty()) {
                 LOG_WARNING(Core_Linker,

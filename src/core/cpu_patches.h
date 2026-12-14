@@ -90,4 +90,9 @@ RedZonePatchResult PatchRedZoneMemoryInstructions(u64 segment_addr, u64 segment_
 RedZonePatchResult PatchCpuInstructionsStatically(u64 segment_addr, u64 segment_size,
                                                   std::span<const uintptr_t> function_starts);
 
+/// Replaces only the approximate reciprocal instructions (RCPPS, RSQRTPS and AVX forms) with the
+/// CrossCrease reference table, for Windows without red-zone protection. See cpu_patches.cpp.
+RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
+                                                        std::span<const uintptr_t> function_starts);
+
 } // namespace Core

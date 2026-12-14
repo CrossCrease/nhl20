@@ -6,6 +6,7 @@
 #include <atomic>
 #include <bitset>
 #include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -28,6 +29,10 @@
 #include "common/types.h"
 #include "core/signals.h"
 #include "core/tls.h"
+#include "rcp_reference_tables.h"
+#define RCP_MODEL_RCP_TABLE Core::RcpReferenceMantissa
+#define RCP_MODEL_RSQRT_TABLE Core::RsqrtReferenceMantissa
+#include "rcp_model.h"
 #include "cpu_patches.h"
 
 #ifdef _WIN32
@@ -46,44 +51,32 @@ using namespace Xbyak::util;
 
 namespace Core {
 
-constexpr static u64 rcp_index_table_size = 1u << 21;
-static bool rcp_index_tables_initialized = false;
-// VGATHER used in our RCP packing reads 32-bit elements, as there's no 8-bit read alternative
-// To ensure that the page right after rcp_index_table is readable and won't fault, we add 3 bytes
-// to the array size
-static std::array<u8, rcp_index_table_size + 3> rcp_index_table{};
-static std::array<u8, rcp_index_table_size + 3> rsqrt_index_table{};
-constexpr static std::array rcp_xor_values = {
-    0x00000000, 0x00001000, 0x00000800, 0x00001800, 0x00003000, 0x00007000,
-    0x00003800, 0x00007800, 0x0000f800, 0x0000f000, 0x0007f800, 0x0003f800,
-    0x000ff000, 0x0001f000, 0x001ff800, 0x0001f800, 0x000ff800};
-constexpr static std::array rsqrt_xor_values = {
-    0x00000000, 0x00000800, 0x00001800, 0x00001000, 0x00007000, 0x00003000, 0x0000f000, 0x00003800,
-    0x00007800, 0x0003f800, 0x0000f800, 0x0001f800, 0x0001f000, 0x0007f000, 0x0003f000, 0x000ff000,
-    0x000ff800, 0x0007f800, 0x001ff800, 0x003ff800, 0x001ff000, 0x007ff800};
+// Approximate reciprocals (RCPPS, RSQRTPS and their AVX forms) are only specified to about 12
+// bits, and different CPU designs return different values. A PS4 game may rely on them in
+// lockstep peer-to-peer code (all PS4s share one CPU); on PCs two different CPUs then compute
+// different game states and an NHL 20 Online Versus match resets to the faceoff again and again.
+// Every such instruction is therefore replaced by a lookup in one fixed reference table, so all
+// PCs compute the same bits. The table is built from rcp_reference_tables.h (recorded on the
+// reference CPU by tools/rcp_tables) with the model in rcp_model.h, which that tool checks against
+// the reference CPU for every 32-bit input. The result depends only on the top 21 input bits.
+constexpr static u64 reference_table_size = 1u << 21;
+static std::array<u32, reference_table_size> rcp_reference_table{};
+static std::array<u32, reference_table_size> rsqrt_reference_table{};
+static std::once_flag reference_tables_flag;
 
-static bool InitializeIndexTables() {
-    if (rcp_index_tables_initialized) {
-        return true;
-    }
-    const auto rcp_file =
-        cmrc::res::get_filesystem().open("src/resources/amd_rcp_index_table.bin.zstd");
-    const size_t rcp_size = ZSTD_decompress(rcp_index_table.data(), rcp_index_table_size,
-                                            rcp_file.begin(), rcp_file.size());
-    if (ZSTD_isError(rcp_size) || rcp_size != rcp_index_table_size) {
-        LOG_WARNING(Core, "Failed to decompress AMD RCP index table");
-        return false;
-    }
-    const auto rsqrt_file =
-        cmrc::res::get_filesystem().open("src/resources/amd_rsqrt_index_table.bin.zstd");
-    const size_t rsqrt_size = ZSTD_decompress(rsqrt_index_table.data(), rcp_index_table_size,
-                                              rsqrt_file.begin(), rsqrt_file.size());
-    if (ZSTD_isError(rsqrt_size) || rsqrt_size != rcp_index_table_size) {
-        LOG_WARNING(Core, "Failed to decompress AMD RSQRT index table");
-        return false;
-    }
-    rcp_index_tables_initialized = true;
-    return true;
+static void InitializeReferenceTables() {
+    std::call_once(reference_tables_flag, [] {
+        // Test knob: CROSSCREASE_RCP_PERTURB=1 flips the lowest result bit, to imitate a CPU with
+        // a different approximation (two local clients, one perturbed, show the online desync).
+        const char* perturb_env = std::getenv("CROSSCREASE_RCP_PERTURB");
+        const u32 perturb = perturb_env && perturb_env[0] == '1' ? 1u : 0u;
+        for (u32 prefix = 0; prefix < reference_table_size; prefix++) {
+            rcp_reference_table[prefix] = ModelRcp(prefix << 11) ^ perturb;
+            rsqrt_reference_table[prefix] = ModelRsqrt(prefix << 11) ^ perturb;
+        }
+        LOG_INFO(Core, "Approximate reciprocals use the CrossCrease reference table{}",
+                 perturb ? " (perturbed for testing)" : "");
+    });
 }
 
 static Xbyak::Reg ZydisToXbyakRegister(const ZydisRegister reg) {
@@ -264,22 +257,16 @@ static bool FilterNoSSE4a(const ZydisDecodedOperand*) {
     return !cpu.has(Cpu::tSSE4a);
 }
 
-static bool FilterIntelCPU(const ZydisDecodedOperand*) {
-#if defined(__APPLE__)
-    // Rosetta seems to emulate the reciprocal instructions with exact Intel results
-    // so we enable our reciprocal translation there too
-    return true;
-#endif
-
+static bool FilterReciprocal(const ZydisDecodedOperand*) {
+    // The lookup uses AVX2 gathers. Without AVX2 the host instruction runs unchanged.
     Cpu cpu;
-    return cpu.has(Cpu::tINTEL);
+    return cpu.has(Cpu::tAVX2);
 }
 
 static void GenerateReciprocalInstruction(void* address, const ZydisDecodedInstruction& instruction,
                                           const ZydisDecodedOperand* operands,
                                           Xbyak::CodeGenerator& c, bool rsqrt, bool vex) {
-    bool table_loaded = InitializeIndexTables();
-    ASSERT_MSG(table_loaded, "Failed to load RCP index table");
+    InitializeReferenceTables();
 
     ASSERT_MSG(operands[0].type == ZYDIS_OPERAND_TYPE_REGISTER, "operand 0 must be a register");
 
@@ -345,41 +332,22 @@ static void GenerateReciprocalInstruction(void* address, const ZydisDecodedInstr
         }
         src_reg = src_storage;
     }
-    void* index_table = rsqrt ? rsqrt_index_table.data() : rcp_index_table.data();
-    const int* xor_table = rsqrt ? rsqrt_xor_values.data() : rcp_xor_values.data();
-    c.mov(scratch1, reinterpret_cast<u64>(index_table));
-    c.mov(scratch2, reinterpret_cast<u64>(xor_table));
-    // Find NaNs in source
-    // In non-VEX forms this will zero the top elements which will make the vblendvps
-    // pick from dst_reg, thus preserving the top bits
+    const u32* table = rsqrt ? rsqrt_reference_table.data() : rcp_reference_table.data();
+    c.mov(scratch1, reinterpret_cast<u64>(table));
+    // NaN inputs pass through unchanged, as before.
     c.vcmpunordps(nan_mask, src_reg, src_reg);
-    // Set mask to all ones for the elements we'll load
-    c.vpcmpeqd(xmm_scratch2, xmm_scratch2, xmm_scratch2);
-    // Load indices for active elements from table
+    // result = table[input >> 11] for every element
     c.vpsrld(xmm_scratch3, src_reg, 11);
-    c.vgatherdps(xmm_scratch1, ptr[scratch1 + xmm_scratch3], xmm_scratch2);
-    c.vpslld(xmm_scratch1, xmm_scratch1, 24);
-    c.vpsrld(xmm_scratch1, xmm_scratch1, 24);
-    // Load XOR values using those indices
-    c.vpcmpeqd(xmm_scratch2, xmm_scratch2, xmm_scratch2); // vgather sets to zero
-    c.vgatherdps(xmm_scratch3, ptr[scratch2 + xmm_scratch1 * 4], xmm_scratch2);
-    if (dst_reg == src_reg) {
-        // The RCP would modify our source reg so we wouldn't be able to use it for NaN merging
-        c.vmovaps(xmm_scratch1, src_reg);
-        src_reg = xmm_scratch1;
-    }
+    c.vpcmpeqd(xmm_scratch2, xmm_scratch2, xmm_scratch2);
+    c.vgatherdps(xmm_scratch1, ptr[scratch1 + xmm_scratch3 * 4], xmm_scratch2);
     if (vex) {
-        auto func = rsqrt ? &Xbyak::CodeGenerator::vrsqrtps : &Xbyak::CodeGenerator::vrcpps;
-        (c.*func)(dst_reg, src_reg);
-        c.vxorps(dst_reg, dst_reg, xmm_scratch3);
+        // VEX forms zero the upper YMM bits of a 128-bit destination, like vblendvps does.
+        c.vblendvps(dst_reg, xmm_scratch1, src_reg, nan_mask);
     } else {
-        // Preserve top bits
-        auto func = rsqrt ? &Xbyak::CodeGenerator::rsqrtps : &Xbyak::CodeGenerator::rcpps;
-        (c.*func)(dst_reg, src_reg);
-        c.xorps(dst_reg, xmm_scratch3);
+        c.vblendvps(xmm_scratch1, xmm_scratch1, src_reg, nan_mask);
+        // Legacy SSE forms keep the destination's upper YMM bits; so does legacy movaps.
+        c.movaps(dst_reg, xmm_scratch1);
     }
-    // Merge NaNs back into dst
-    c.vblendvps(dst_reg.cvt256(), dst_reg.cvt256(), src_reg.cvt256(), nan_mask);
 
     c.pop(scratch2);
     c.pop(scratch1);
@@ -943,10 +911,10 @@ static const std::unordered_map<ZydisMnemonic, std::vector<PatchInfo>> Patches =
     {ZYDIS_MNEMONIC_INSERTQ, {{FilterNoSSE4a, GenerateINSERTQ, true}}},
     {ZYDIS_MNEMONIC_MOVNTSS, {{FilterNoSSE4a, ReplaceMOVNTSS, false}}},
     {ZYDIS_MNEMONIC_MOVNTSD, {{FilterNoSSE4a, ReplaceMOVNTSD, false}}},
-    {ZYDIS_MNEMONIC_RSQRTPS, {{FilterIntelCPU, GenerateRSQRTPS, true}}},
-    {ZYDIS_MNEMONIC_VRSQRTPS, {{FilterIntelCPU, GenerateVRSQRTPS, true}}},
-    {ZYDIS_MNEMONIC_RCPPS, {{FilterIntelCPU, GenerateRCPPS, true}}},
-    {ZYDIS_MNEMONIC_VRCPPS, {{FilterIntelCPU, GenerateVRCPPS, true}}},
+    {ZYDIS_MNEMONIC_RSQRTPS, {{FilterReciprocal, GenerateRSQRTPS, true}}},
+    {ZYDIS_MNEMONIC_VRSQRTPS, {{FilterReciprocal, GenerateVRSQRTPS, true}}},
+    {ZYDIS_MNEMONIC_RCPPS, {{FilterReciprocal, GenerateRCPPS, true}}},
+    {ZYDIS_MNEMONIC_VRCPPS, {{FilterReciprocal, GenerateVRCPPS, true}}},
 
 #if defined(__APPLE__)
     // Rosetta 2
@@ -1022,6 +990,15 @@ static PatchModule* GetContainingModule(const void* ptr) {
 
 /// Returns a boolean indicating whether the instruction was patched, and the offset to advance past
 /// whatever is at the current code pointer.
+// Set while PatchReciprocalInstructionsStatically runs: only the approximate reciprocal patches
+// apply, every other patch keeps its usual (lazy, fault-driven) path on Windows.
+static bool static_pass_reciprocal_only = false;
+
+static bool IsReciprocalMnemonic(ZydisMnemonic mnemonic) {
+    return mnemonic == ZYDIS_MNEMONIC_RCPPS || mnemonic == ZYDIS_MNEMONIC_VRCPPS ||
+           mnemonic == ZYDIS_MNEMONIC_RSQRTPS || mnemonic == ZYDIS_MNEMONIC_VRSQRTPS;
+}
+
 static std::pair<bool, u64> TryPatch(u8* code, PatchModule* module, bool allow_trampoline = true) {
     ZydisDecodedInstruction instruction;
     ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
@@ -1031,7 +1008,8 @@ static std::pair<bool, u64> TryPatch(u8* code, PatchModule* module, bool allow_t
         return std::make_pair(false, 1);
     }
 
-    if (Patches.contains(instruction.mnemonic)) {
+    if (Patches.contains(instruction.mnemonic) &&
+        (!static_pass_reciprocal_only || IsReciprocalMnemonic(instruction.mnemonic))) {
         const auto& patches = Patches.at(instruction.mnemonic);
         for (const auto& patch_info : patches) {
             bool needs_trampoline = patch_info.trampoline;
@@ -1993,7 +1971,8 @@ bool IsInPlaceMemoryPatch(ZydisMnemonic mnemonic) {
 
 const PatchInfo* FindMatchingPatch(const DecodedCodeInstruction& decoded) {
     const auto patches = Patches.find(decoded.instruction.mnemonic);
-    if (patches == Patches.end()) {
+    if (patches == Patches.end() ||
+        (static_pass_reciprocal_only && !IsReciprocalMnemonic(decoded.instruction.mnemonic))) {
         return nullptr;
     }
     const auto patch =
@@ -2641,6 +2620,18 @@ RedZonePatchResult PatchCpuInstructionsStatically(u64 segment_addr, u64 segment_
         PatchSegmentStatically(segment_addr, segment_size, function_starts, false, &covered_ranges);
     // The EH frame search table does not list every function of every module.
     PatchUncoveredCpuInstructions(segment_addr, covered_ranges, result);
+    return result;
+}
+
+RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
+                                                        std::span<const uintptr_t> function_starts) {
+    // Approximate reciprocals never fault, so on Windows (where patches are otherwise applied on
+    // a fault) they are only replaced by a static pass. Modules load one at a time.
+    static_pass_reciprocal_only = true;
+    AddressRanges covered_ranges;
+    auto result =
+        PatchSegmentStatically(segment_addr, segment_size, function_starts, false, &covered_ranges);
+    static_pass_reciprocal_only = false;
     return result;
 }
 
