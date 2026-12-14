@@ -163,9 +163,21 @@ private:
     std::jthread present_thread;
     std::deque<Request> requests;
     std::chrono::steady_clock::time_point last_vblank{};
-    std::array<std::chrono::nanoseconds, 120> ready_offsets{};
-    size_t ready_offset_count = 0;
-    size_t ready_offset_next = 0;
+    // The last 120 offsets after the vblank of some per-frame event.
+    struct OffsetWindow {
+        std::array<std::chrono::nanoseconds, 120> values{};
+        size_t count = 0;
+        size_t next = 0;
+
+        void Add(std::chrono::nanoseconds value) {
+            values[next] = value;
+            next = (next + 1) % values.size();
+            count = std::min(count + 1, values.size());
+        }
+        std::chrono::nanoseconds Percentile(size_t percent) const;
+    };
+    OffsetWindow drawn_offsets;   // host GPU finished drawing the frame
+    OffsetWindow handover_offsets; // guest handed the frame over (EOP)
 };
 
 } // namespace Libraries::VideoOut
