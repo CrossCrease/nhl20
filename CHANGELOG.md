@@ -8,6 +8,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.1-rc.1 - Test build: Online Versus faceoff loop between different CPUs
+
+Pre-release for testers only; the launcher offers it only with a feed override.
+
+- Online Versus between two different PCs no longer keeps going back to the faceoff: approximate math instructions now give the same result on every CPU.
+
 ## 0.2.0 — Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
 
 - **Live rink.** While an online match runs, the runtime reads the puck, every player including both goalies, the clock, the period, goals and the team stats (score, shots, hits, blocked shots, faceoffs, and any other stat the game's scoreboard names) from NHL 20 1.00's memory, and reports them twice a second over the player's existing sign-in connection, so crosscrease.com and the launcher can show the match live. The server shows only online matches. Addresses and how they were found: `documents/live-rink.md`.
