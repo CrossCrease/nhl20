@@ -8,6 +8,10 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.1-rc.1 - Test build: Online Versus faceoff loop between different CPUs
+
+Pre-release for testers only; the launcher offers it only with a feed override.
+
 - Online Versus between two different PCs no longer keeps going back to the faceoff: approximate math instructions now give the same result on every CPU.
 
 ## 0.2.0 — Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
