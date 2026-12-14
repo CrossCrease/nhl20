@@ -572,3 +572,16 @@ Open: two-PC test with the test build (Zen 3 + Zen 5 players); fingerprint from 
 Owner (Ryzen 7 9800X3D) against the 9700X player, both on runtime 0.2.0 without the fix, Online Versus on nhl20.crosscrease.com, 18:01:41-18:35:45 UTC: full match, three periods, final 8:5, result report (28/1) from both PCs, normal leave afterwards. Same pair of players who looped with the Zen 3 player before. Matches the reciprocal cause: same CPU generation, same results. The players thought the 2nd period might have started twice; the server has no clock history from before 18:19, so this is not confirmed (goal times: 1st-period goal 18:03:36, next goal 18:16:37 at 4:29 of the 2nd).
 
 Side finding: the live rink put the names on the wrong teams. server20 public_stats orders sides host first and treats the host as home; here the host played away. Fix idea: the runtime sends which team the local player controls.
+
+### 2026-12-14 evening: deterministic reciprocals released as 0.2.1
+
+- Pre-release `v0.2.1-rc.1` (lightweight tag on `deterministic-rcp`, not "latest") first, for testers through
+  `%LOCALAPPDATA%\CrossCrease\feeds.json` (`{"nhl20": "<rc feed url>"}`); the owner then chose a normal release.
+- `deterministic-rcp` merged into `main` (`--no-ff`), `Release 0.2.1`, annotated tag `v0.2.1`, published as latest
+  with launcher 0.18.3 attached. Boot check of the release exe: window title `v.0.2.1`, reciprocals in eboot.bin
+  2423 found, 2257 table, 166 fault fallback, 0 not replaced.
+- Lesson: the window title comes from `git describe` at CMake configure time, and `git describe` ignores
+  lightweight tags. Tag releases with `git tag -a`, then touch `CMakeLists.txt` (or reconfigure) before building,
+  and check `build/src/common/scm_rev.cpp` says `v<version>-0-g…`.
+- Not yet seen: a full Online Versus match between two different CPU generations on 0.2.1, and the cost of the
+  166 fallback sites on a Zen 3.
