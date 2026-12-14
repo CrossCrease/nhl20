@@ -566,3 +566,9 @@ Fix (branch deterministic-rcp, 630b5c77 + c4036c59):
 - tools/cpu_fingerprint prints a CPU's fingerprint of all four instructions (9800X3D: rcp e22a327615ad6a25, rsqrt b2e30c2f802e0218).
 
 Open: two-PC test with the test build (Zen 3 + Zen 5 players); fingerprint from a Zen 3; NHL 17 P2P modes may have the same problem.
+
+### 2026-12-14 evening: Zen 5 vs Zen 5 on the released 0.2.0 plays through
+
+Owner (Ryzen 7 9800X3D) against the 9700X player, both on runtime 0.2.0 without the fix, Online Versus on nhl20.crosscrease.com, 18:01:41-18:35:45 UTC: full match, three periods, final 8:5, result report (28/1) from both PCs, normal leave afterwards. Same pair of players who looped with the Zen 3 player before. Matches the reciprocal cause: same CPU generation, same results. The players thought the 2nd period might have started twice; the server has no clock history from before 18:19, so this is not confirmed (goal times: 1st-period goal 18:03:36, next goal 18:16:37 at 4:29 of the 2nd).
+
+Side finding: the live rink put the names on the wrong teams. server20 public_stats orders sides host first and treats the host as home; here the host played away. Fix idea: the runtime sends which team the local player controls.
