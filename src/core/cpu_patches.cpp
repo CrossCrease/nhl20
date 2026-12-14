@@ -13,6 +13,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <shared_mutex>
 #include <unordered_set>
 #include <vector>
 #include <Zydis/Zydis.h>
@@ -77,6 +78,168 @@ static void InitializeReferenceTables() {
         LOG_INFO(Core, "Approximate reciprocals use the CrossCrease reference table{}",
                  perturb ? " (perturbed for testing)" : "");
     });
+}
+
+// Fallback for reciprocal sites the static pass cannot relocate (short instructions next to
+// branch targets, functions with indirect branches, functions missing from the unwind table):
+// the instruction is replaced by UD2 and the illegal-instruction handler computes the same
+// table result, then continues after it. Every site in NHL 20 is an XMM (128-bit) form.
+static void* GetXmmPointer(void* ctx, u8 index);
+static void IncrementRip(void* ctx, u64 length);
+
+struct ReciprocalTrap {
+    u8 length;
+    bool rsqrt;
+    bool vex;
+    u8 dst;     // XMM register index
+    s8 src;     // XMM register index, or -1 for a memory operand
+    std::array<u8, 15> bytes; // the original instruction, decoded again for memory operands
+    std::shared_ptr<std::atomic<u64>> hits = std::make_shared<std::atomic<u64>>(0);
+};
+static std::unordered_map<u64, ReciprocalTrap> reciprocal_traps;
+static std::shared_mutex reciprocal_traps_mutex;
+static std::atomic<u64> reciprocal_trap_hits{0};
+
+static int XmmIndex(ZydisRegister reg) {
+    if (reg >= ZYDIS_REGISTER_XMM0 && reg <= ZYDIS_REGISTER_XMM15) {
+        return reg - ZYDIS_REGISTER_XMM0;
+    }
+    return -1;
+}
+
+static bool InstallReciprocalTrap(uintptr_t address, const ZydisDecodedInstruction& instruction,
+                                  const ZydisDecodedOperand* operands) {
+    if (instruction.length < 2 || operands[0].type != ZYDIS_OPERAND_TYPE_REGISTER) {
+        return false;
+    }
+    const int dst = XmmIndex(operands[0].reg.value);
+    int src = -1;
+    if (operands[1].type == ZYDIS_OPERAND_TYPE_REGISTER) {
+        src = XmmIndex(operands[1].reg.value);
+        if (src < 0) {
+            return false;
+        }
+    } else if (operands[1].type != ZYDIS_OPERAND_TYPE_MEMORY) {
+        return false;
+    }
+#if !defined(_WIN32)
+    if (src < 0) {
+        return false; // memory operands need the guest registers, only read on Windows
+    }
+#endif
+    if (dst < 0) {
+        return false;
+    }
+    InitializeReferenceTables();
+    ReciprocalTrap trap{
+        .length = instruction.length,
+        .rsqrt = instruction.mnemonic == ZYDIS_MNEMONIC_RSQRTPS ||
+                 instruction.mnemonic == ZYDIS_MNEMONIC_VRSQRTPS,
+        .vex = instruction.mnemonic == ZYDIS_MNEMONIC_VRCPPS ||
+               instruction.mnemonic == ZYDIS_MNEMONIC_VRSQRTPS,
+        .dst = static_cast<u8>(dst),
+        .src = static_cast<s8>(src),
+        .bytes = {},
+    };
+    auto* code = reinterpret_cast<u8*>(address);
+    std::memcpy(trap.bytes.data(), code, instruction.length);
+    {
+        std::unique_lock lock{reciprocal_traps_mutex};
+        reciprocal_traps.insert_or_assign(address, trap);
+    }
+    code[0] = 0x0F; // UD2
+    code[1] = 0x0B;
+    std::memset(code + 2, 0x90, instruction.length - 2);
+    return true;
+}
+
+static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
+    ReciprocalTrap trap;
+    {
+        std::shared_lock lock{reciprocal_traps_mutex};
+        const auto it = reciprocal_traps.find(reinterpret_cast<u64>(code_address));
+        if (it == reciprocal_traps.end()) {
+            return false;
+        }
+        trap = it->second;
+    }
+    ++*trap.hits;
+    const u64 hits = ++reciprocal_trap_hits;
+    if ((hits & (hits - 1)) == 0 && hits >= 1024) {
+        LOG_WARNING(Core, "Approximate reciprocal fallback has run {} times", hits);
+        if (hits >= (1u << 20)) {
+            std::vector<std::pair<u64, u64>> top;
+            {
+                std::shared_lock lock{reciprocal_traps_mutex};
+                for (const auto& [address, entry] : reciprocal_traps) {
+                    top.emplace_back(entry.hits->load(), address);
+                }
+            }
+            std::ranges::sort(top, std::greater{});
+            for (size_t i = 0; i < std::min<size_t>(top.size(), 8); ++i) {
+                LOG_WARNING(Core, "  fallback site {:#x}: {} runs", top[i].second, top[i].first);
+            }
+        }
+    }
+
+    u32 in[4];
+    if (trap.src >= 0) {
+        std::memcpy(in, GetXmmPointer(ctx, trap.src), sizeof(in));
+    } else {
+#if defined(_WIN32)
+        ZydisDecodedInstruction instruction;
+        ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
+        if (!ZYAN_SUCCESS(Common::Decoder::Instance()->decodeInstruction(
+                instruction, operands, trap.bytes.data(), trap.length))) {
+            return false;
+        }
+        const CONTEXT& c = *static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
+        ZydisRegisterContext regs{};
+        const std::pair<ZydisRegister, u64> gprs[] = {
+            {ZYDIS_REGISTER_RAX, c.Rax}, {ZYDIS_REGISTER_RCX, c.Rcx}, {ZYDIS_REGISTER_RDX, c.Rdx},
+            {ZYDIS_REGISTER_RBX, c.Rbx}, {ZYDIS_REGISTER_RSP, c.Rsp}, {ZYDIS_REGISTER_RBP, c.Rbp},
+            {ZYDIS_REGISTER_RSI, c.Rsi}, {ZYDIS_REGISTER_RDI, c.Rdi}, {ZYDIS_REGISTER_R8, c.R8},
+            {ZYDIS_REGISTER_R9, c.R9},   {ZYDIS_REGISTER_R10, c.R10}, {ZYDIS_REGISTER_R11, c.R11},
+            {ZYDIS_REGISTER_R12, c.R12}, {ZYDIS_REGISTER_R13, c.R13}, {ZYDIS_REGISTER_R14, c.R14},
+            {ZYDIS_REGISTER_R15, c.R15}};
+        for (const auto& [reg, value] : gprs) {
+            regs.values[reg] = value;
+        }
+        u64 memory = 0;
+        if (!ZYAN_SUCCESS(ZydisCalcAbsoluteAddressEx(&instruction, &operands[1],
+                                                     reinterpret_cast<u64>(code_address), &regs,
+                                                     &memory))) {
+            return false;
+        }
+        std::memcpy(in, reinterpret_cast<const void*>(memory), sizeof(in));
+#else
+        return false;
+#endif
+    }
+
+    const auto& table = trap.rsqrt ? rsqrt_reference_table : rcp_reference_table;
+    u32 out[4];
+    for (int i = 0; i < 4; i++) {
+        const bool nan = (in[i] & 0x7f800000u) == 0x7f800000u && (in[i] & 0x7fffffu) != 0;
+        out[i] = nan ? in[i] : table[in[i] >> 11];
+    }
+    std::memcpy(GetXmmPointer(ctx, trap.dst), out, sizeof(out));
+#if defined(_WIN32)
+    if (trap.vex) {
+        // VEX.128 forms clear the upper half of the YMM register.
+        CONTEXT* context = static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
+        DWORD64 features = 0;
+        if (GetXStateFeaturesMask(context, &features) && (features & XSTATE_MASK_AVX)) {
+            DWORD length = 0;
+            auto* upper = static_cast<u8*>(LocateXStateFeature(context, XSTATE_AVX, &length));
+            if (upper != nullptr && length >= (trap.dst + 1u) * 16u) {
+                std::memset(upper + trap.dst * 16u, 0, 16);
+            }
+        }
+    }
+#endif
+    IncrementRip(ctx, trap.length);
+    return true;
 }
 
 static Xbyak::Reg ZydisToXbyakRegister(const ZydisRegister reg) {
@@ -2171,6 +2334,7 @@ static RedZonePatchResult PatchSegmentStatically(u64 segment_addr, u64 segment_s
         std::vector<uintptr_t> relay_slots;
         std::vector<uintptr_t> short_relay_slots;
         std::vector<uintptr_t> unresolved_sites;
+        std::vector<uintptr_t> pending_reciprocal_traps;
         uintptr_t covered_until{};
         for (auto site_it = rewrite_sites.begin(); site_it != rewrite_sites.end(); ++site_it) {
             const uintptr_t site = site_it->first;
@@ -2281,7 +2445,13 @@ static RedZonePatchResult PatchSegmentStatically(u64 segment_addr, u64 segment_s
         const auto record_unsupported = [&](uintptr_t site) {
             const auto& rewrite = rewrite_sites.at(site);
             if (rewrite.cpu_patch != nullptr) {
-                ++result.unsupported_cpu_patch_instruction_count;
+                const auto& decoded = function.instructions.at(site);
+                if (IsReciprocalMnemonic(decoded.instruction.mnemonic)) {
+                    // Installed after the last span of this function is written (see below).
+                    pending_reciprocal_traps.push_back(site);
+                } else {
+                    ++result.unsupported_cpu_patch_instruction_count;
+                }
             }
             if (rewrite.protect_red_zone) {
                 ++result.unrelocatable_memory_instruction_count;
@@ -2522,6 +2692,22 @@ static RedZonePatchResult PatchSegmentStatically(u64 segment_addr, u64 segment_s
             record_rewrites(site_span);
             patched_spans.emplace_back(site_span.patch_start, site_span.continuation);
         }
+
+        // UD2 for the reciprocals no span could take. A site that a later span covered was
+        // relocated with the table patch already; writing UD2 there would break that span.
+        for (const uintptr_t site : pending_reciprocal_traps) {
+            const auto& decoded = function.instructions.at(site);
+            const uintptr_t end = site + decoded.instruction.length;
+            if (overlaps_patched_span(site, end)) {
+                ++result.patched_cpu_patch_instruction_count;
+                continue;
+            }
+            if (InstallReciprocalTrap(site, decoded.instruction, decoded.operands.data())) {
+                ++result.trapped_cpu_patch_instruction_count;
+            } else {
+                ++result.unsupported_cpu_patch_instruction_count;
+            }
+        }
     }
     return result;
 }
@@ -2623,6 +2809,120 @@ RedZonePatchResult PatchCpuInstructionsStatically(u64 segment_addr, u64 segment_
     return result;
 }
 
+/// Replaces the approximate reciprocals that lie outside the functions the unwind table lists.
+/// Gaps also hold data (jump tables, constants), so they are not swept linearly: code there is
+/// found by following the direct calls and jumps of the listed functions into the gaps, then
+/// every branch from there (recursive descent). Only reciprocals reached that way are touched.
+static void PatchUncoveredReciprocals(u64 segment_addr, u64 segment_size,
+                                      AddressRanges covered_ranges, RedZonePatchResult& result) {
+    std::ranges::sort(covered_ranges);
+    auto* module = GetContainingModule(reinterpret_cast<void*>(segment_addr));
+    if (module == nullptr) {
+        return;
+    }
+    const uintptr_t segment_end = segment_addr + segment_size;
+    const auto is_covered = [&](uintptr_t address) {
+        auto it = std::upper_bound(covered_ranges.begin(), covered_ranges.end(), address,
+                                   [](uintptr_t value, const auto& range) {
+                                       return value < range.first;
+                                   });
+        if (it == covered_ranges.begin()) {
+            return false;
+        }
+        --it;
+        return address < it->second;
+    };
+    const auto branch_target = [](const DecodedCodeInstruction& decoded) -> std::optional<u64> {
+        for (u8 i = 0; i < decoded.instruction.operand_count_visible; ++i) {
+            const auto& operand = decoded.operands[i];
+            if (operand.type == ZYDIS_OPERAND_TYPE_IMMEDIATE && operand.imm.is_relative) {
+                u64 target = 0;
+                if (ZYAN_SUCCESS(ZydisCalcAbsoluteAddress(&decoded.instruction, &operand,
+                                                          decoded.address, &target))) {
+                    return target;
+                }
+            }
+        }
+        return std::nullopt;
+    };
+    const auto is_branch = [](const ZydisDecodedInstruction& instruction) {
+        switch (instruction.meta.category) {
+        case ZYDIS_CATEGORY_CALL:
+        case ZYDIS_CATEGORY_COND_BR:
+        case ZYDIS_CATEGORY_UNCOND_BR:
+            return true;
+        default:
+            return false;
+        }
+    };
+
+    // Seeds: direct branch targets in the listed functions that land in a gap.
+    std::vector<uintptr_t> work;
+    for (const auto& [range_start, range_end] : covered_ranges) {
+        uintptr_t address = range_start;
+        while (address < range_end) {
+            const auto decoded = DecodeCodeInstruction(address, range_end);
+            if (decoded.instruction.length == 0) {
+                ++address;
+                continue;
+            }
+            address += decoded.instruction.length;
+            if (!is_branch(decoded.instruction)) {
+                continue;
+            }
+            const auto target = branch_target(decoded);
+            if (target && *target >= segment_addr && *target < segment_end &&
+                !is_covered(*target)) {
+                work.push_back(*target);
+            }
+        }
+    }
+
+    std::unordered_set<uintptr_t> visited;
+    std::vector<DecodedCodeInstruction> found;
+    while (!work.empty()) {
+        uintptr_t address = work.back();
+        work.pop_back();
+        while (address >= segment_addr && address < segment_end && !is_covered(address) &&
+               visited.insert(address).second) {
+            const auto decoded = DecodeCodeInstruction(address, segment_end);
+            if (decoded.instruction.length == 0) {
+                break;
+            }
+            if (IsReciprocalMnemonic(decoded.instruction.mnemonic)) {
+                found.push_back(decoded);
+            }
+            const auto category = decoded.instruction.meta.category;
+            if (is_branch(decoded.instruction)) {
+                if (const auto target = branch_target(decoded)) {
+                    work.push_back(*target);
+                }
+            }
+            if (category == ZYDIS_CATEGORY_UNCOND_BR || category == ZYDIS_CATEGORY_RET ||
+                category == ZYDIS_CATEGORY_INTERRUPT ||
+                decoded.instruction.mnemonic == ZYDIS_MNEMONIC_UD2 ||
+                decoded.instruction.mnemonic == ZYDIS_MNEMONIC_HLT) {
+                break;
+            }
+            address += decoded.instruction.length;
+        }
+    }
+
+    std::unique_lock lock{module->mutex};
+    for (const auto& decoded : found) {
+        u8* start = reinterpret_cast<u8*>(decoded.address);
+        if (module->patched.contains(start)) {
+            continue;
+        }
+        ++result.uncovered_reciprocal_instruction_count;
+        if (InstallReciprocalTrap(decoded.address, decoded.instruction, decoded.operands.data())) {
+            ++result.trapped_cpu_patch_instruction_count;
+        } else {
+            ++result.unsupported_cpu_patch_instruction_count;
+        }
+    }
+}
+
 RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
                                                         std::span<const uintptr_t> function_starts) {
     // Approximate reciprocals never fault, so on Windows (where patches are otherwise applied on
@@ -2632,6 +2932,7 @@ RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 s
     auto result =
         PatchSegmentStatically(segment_addr, segment_size, function_starts, false, &covered_ranges);
     static_pass_reciprocal_only = false;
+    PatchUncoveredReciprocals(segment_addr, segment_size, covered_ranges, result);
     return result;
 }
 
@@ -2645,6 +2946,9 @@ static bool PatchesAccessViolationHandler(void* context, void* /* fault_address 
 
 static bool PatchesIllegalInstructionHandler(void* context) {
     void* code_address = Common::GetRip(context);
+    if (TryExecuteReciprocalTrap(context, code_address)) {
+        return true;
+    }
 #if defined(_WIN32)
     // Windows static guest red-zone protection
     const bool inspect_short_cpu_patch =

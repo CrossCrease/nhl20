@@ -444,16 +444,18 @@ void Module::LoadModuleToMemory(u32& max_tls_index) {
         }
 #if defined(_WIN32)
         if (!red_zone_protection && total.function_count != 0) {
-            const u64 found =
-                total.inplace_cpu_patch_instruction_count + total.cpu_patch_instruction_count;
+            const u64 replaced = total.inplace_cpu_patch_instruction_count +
+                                 total.patched_cpu_patch_instruction_count;
+            const u64 found = replaced + total.trapped_cpu_patch_instruction_count +
+                              total.unsupported_cpu_patch_instruction_count;
             if (found != 0) {
                 LOG_WARNING(Core_Linker,
-                            "Approximate reciprocals in {}: {} found, {} replaced with the "
-                            "CrossCrease reference table ({} could not be replaced)",
-                            name, found,
-                            total.inplace_cpu_patch_instruction_count +
-                                total.patched_cpu_patch_instruction_count,
-                            total.unsupported_cpu_patch_instruction_count);
+                            "Approximate reciprocals in {}: {} found ({} outside listed "
+                            "functions), {} replaced with the CrossCrease reference table, {} "
+                            "through the fault fallback, {} not replaced (base {:#x})",
+                            name, found, total.uncovered_reciprocal_instruction_count, replaced,
+                            total.trapped_cpu_patch_instruction_count,
+                            total.unsupported_cpu_patch_instruction_count, base_virtual_addr);
             }
         }
 #endif
