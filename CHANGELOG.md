@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
+
 - **F3 panel: looking for a match and chat with anyone.** The CrossCreaseNet panel (0.2.0 plus a fix) can post that you are looking for an Online Versus match (any mode, Competitive or Casual) and shows other NHL 20 players' posts with a Play button that sends them a challenge. You can write to players who are not your friends (click them in NHL 20 players); their chats appear under Messages. The account page has "Players who are not my friends can message me" (on by default). Also fixes the game closing when "Make a sign-in code" or "Disconnect Discord" was pressed in the panel.
 - **Live rink: all team stats.** The live rink now gets every stat in the game's own stats screen: passing, time on attack, penalty minutes, power plays and shorthanded goals join shots, hits, blocked shots and faceoffs. The runtime finds them by the game's own variable names instead of through the scoreboard, which only carried the stats on screen.
 - **Live rink: delayed penalties.** While the referee's arm is up for a delayed penalty, the runtime reports which team will be penalized (`delayed`), so the website can show it.
