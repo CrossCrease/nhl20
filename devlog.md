@@ -636,3 +636,6 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   `components/Identity/live_rink.py` + test + CHANGELOG copied, unit test OK on the server, both services active.
   Backup `/opt/crosscrease/backups/nhl20-before-live-rink-stats-20261214-222441`.
 - Not published yet: GitHub release, launcher attach, website changelog entry (built locally).
+- Published 2026-12-14 ~22:35 UTC (owner: "Yes, publish"): tag `v0.2.2` pushed, GitHub release `v0.2.2` (latest,
+  not prerelease) with the three files, launcher 0.19.0 attached. `releases/latest` feed says 0.2.2 with the
+  package's SHA-256. Website changelog entry `2026-12-14-nhl20-runtime-look-chat-rink-stats` live.
