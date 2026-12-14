@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <SDL3/SDL.h>
 #include <common/logging/log.h>
@@ -78,26 +80,37 @@ public:
     }
 
     int Read(void* out_buffer) override {
-        const int bytesToRead = port.samples_num * port.sample_size * port.channels_num;
+        const int frameBytes = port.sample_size * port.channels_num;
+        const int bytesToRead = port.samples_num * frameBytes;
 
         if (stream) {
-            // Read from actual audio device
-            int attempts = 0;
-            while (SDL_GetAudioStreamAvailable(stream) < bytesToRead) {
+            // A PS4 delivers one grain per call, paced by the device. Wait at most about one
+            // grain (plus a little) for it; whatever the microphone has not delivered by then is
+            // silence. Without the limit a silent or sleeping microphone (a wireless headset that
+            // is switched off) kept the caller here for a second at a time while it held the
+            // port, and the game's voice chat thread queued behind it.
+            const auto grain = std::chrono::microseconds(
+                port.freq ? (1000000ull * port.samples_num) / port.freq : 16000);
+            const auto deadline = std::chrono::steady_clock::now() + grain + grain / 2;
+            while (SDL_GetAudioStreamAvailable(stream) < bytesToRead &&
+                   std::chrono::steady_clock::now() < deadline) {
                 SDL_Delay(1);
-                if (++attempts > 1000) {
-                    return 0;
+            }
+
+            const int available = SDL_GetAudioStreamAvailable(stream);
+            const int wanted = std::min(bytesToRead, std::max(available, 0) / frameBytes * frameBytes);
+            int bytesRead = 0;
+            if (wanted > 0) {
+                bytesRead = SDL_GetAudioStreamData(stream, out_buffer, wanted);
+                if (bytesRead < 0) {
+                    LOG_ERROR(Lib_AudioIn, "Audio input read error: {}", SDL_GetError());
+                    bytesRead = 0;
                 }
             }
-
-            const int bytesRead = SDL_GetAudioStreamData(stream, out_buffer, bytesToRead);
-            if (bytesRead < 0) {
-                LOG_ERROR(Lib_AudioIn, "Audio input read error: {}", SDL_GetError());
-                return 0;
+            if (bytesRead < bytesToRead) {
+                std::memset(static_cast<u8*>(out_buffer) + bytesRead, 0, bytesToRead - bytesRead);
             }
-
-            const int framesRead = bytesRead / (port.sample_size * port.channels_num);
-            return framesRead;
+            return port.samples_num;
         } else if (internal_buffer) {
             // Return silence from null device buffer
             std::memcpy(out_buffer, internal_buffer, bytesToRead);

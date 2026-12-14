@@ -1,5 +1,23 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-13 — live rink
+
+Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the
+live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, method and evidence:
+`documents/live-rink.md`.
+
+- Clock ticks, period, puck, 12 skater slots (0x1870 apart, position at +0xf80, team at +0x1c) and
+  the two goalies, all checked against screenshots across three periods (ends swap each period).
+- Team 1 in the skater slots is the home team: every home shot followed a team-1 skater carrying
+  the puck (160 s watch of the shot counter).
+- Scoreboard bindings: vtable 0x56ae620, value record vtable 0x5795530. Score, shots, hits, blocked
+  shots and faceoffs matched the pause screen; time on attack, passing, penalty minutes and power
+  plays are not bound by name in NHL 20 (time on attack has an unnamed value record).
+- Offline check with the new build: "started (NHL 20 1.00)", "match found", "team stats found",
+  60 FPS in play, no match reported in the menus.
+- Reports use the signed-in shadNet connection (command 51); no new connection is opened, and the
+  pace slows to every 5 s when the server says the match is not online.
+
 ## 2026-12-09
 
 - Project started. The launcher (0.16.0 pre-release) has NHL 20 in place of NHL 15: **Set up**
@@ -482,3 +500,51 @@ change, game memory read with ReadProcessMemory, jerseys switched through the pa
   stays, because GCN culls NaN positions.
 - NHL 17 also runs Relaxed (nhl17 `tools/release/defaults/user/config.json`); its open head streaks
   may have the same cause. Not checked on NHL 17 yet (cross-project rule).
+
+## 2026-12-14 — Online Versus stuck before matchmaking: the microphone read held the voice lock
+
+**Symptom.** Two local clients (and sometimes one alone) stuck after "Play Online Versus": 45–70 s
+on a dark screen before Game Setup, then FINDING OPPONENT forever. It worked earlier the same
+evening and in 9 of 10 runs on 2026-12-13, then failed every time for hours. The same happened
+with the runtime that passed on 2026-12-13 and with older and newer server builds, so neither the
+server nor the live-rink code was the cause.
+
+**How it was found.**
+- Server Blaze captures (`components/Blaze/.runtime/captures`): good run = 4/45 reply + 4/20, then
+  4/65, 4/15, 4/177 … within 5 s. Stuck run: the same 4/20 (byte-identical apart from ids), then the
+  client sends nothing. The runtime's net capture (`NHL20_NET_CAPTURE=1`, events.tsv) confirmed the
+  client really sent nothing (not a relay delay).
+- `online.stdout.log`: SimThread's last line is `sceNpPollAsync req 0x20000001`; in good runs the
+  next lines are the `DS socket` creation and bind on 3659. So SimThread blocked in between.
+- Thread stacks without a debugger (lldb attach killed the client): a PowerShell helper suspends one
+  thread for a moment, reads RIP/RSP and the stack, and marks values inside shadPS4.exe and the
+  eboot (eboot base = the address where `Game_Clock` sits minus 0x4e23e26; this ELF's vaddr starts
+  at 0, `artifacts/eboot.elf`). Return addresses checked against the call before them (capstone).
+- SimThread: 0x34d1600 area (`"voipgroup manager crit"`) → 0xda5a0 → lock wrapper 0x29285b0 →
+  import → host wait. It waits for the VoIP critical section at `[0x63a40f8]+0x180`.
+- VoIP thread: holds that section and calls an AudioIn import (0x38accae, `sceAudioInGetSilentState`)
+  → host waits on a mutex.
+- VoIPAudioIn thread: in `sceAudioInInput` → `SDLInPortBackend::Read`, which waited up to 1000 ×
+  `SDL_Delay(1)` (about 1–15 s) for microphone data **while holding `port->mutex`**, returned 0, and
+  was called again at once. `sceAudioInGetSilentState` takes the same mutex, so it practically never
+  got it while the microphone delivered nothing.
+- The owner's default microphone is a wireless headset (Astro A50); asleep or off it delivers no
+  data. That explains "works sometimes": the stall depended on the headset, not on the code.
+
+**Fix (`src/core/libraries/audio/`).**
+- `sceAudioInGetSilentState` no longer locks the port: `IsAvailable()` only reads what was fixed
+  when the port opened.
+- `Read` waits at most about one grain (samples/freq, +50 %), then returns a full grain with silence
+  for whatever the device has not delivered, like a PS4 input port.
+
+**Checked (two NHL 20 1.00 clients on one PC, headset still silent, runtime live-rink 5fd3537d):**
+both reached Game Setup about 10 s after Play Online Versus; paired; puck drop 45 s after Start
+Game; full match at 60 FPS in play (34–42 FPS in close-up cutscenes, two clients on one GPU),
+intermissions resumed by themselves, the same 0–1 end screen on both, no lost connection; the
+server stored the result (match 2, type 22) and ratings 1000→1016 / 984; both hubs showed the new
+record. A second match on the next build started the same way.
+
+**Live rink goals.** In that match the game's score went 0–0 → 1–0, but the puck-inside-the-net
+check never fired, so the live file had no goals. Goals now come from the score the runtime already
+reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
+defends (`homeDefends`).

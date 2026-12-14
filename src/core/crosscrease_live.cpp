@@ -37,41 +37,44 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using Json = nlohmann::json;
 
-// Static data of one NHL 17 executable, as offsets from its load base (ELF vaddr). Found on a
+// Static data of one NHL 20 executable, as offsets from its load base (ELF vaddr). Found on a
 // running game (research notes: documents/live-rink.md).
 struct Layout {
     const char* version;
-    u64 check;      // the text "Game_Clock" (the executable is this version)
-    u64 rink_half;  // float 12.954: half the rink's width in metres
-    u64 ticks;      // int32: clock ticks left in the period, 30 per displayed second
-    u64 period;     // int32: period, counted from 0
-    u64 puck;       // float X, Y, Z: puck position (metres)
-    u64 slots;      // 14 players x 0x720: float X, Y, Z first; int32 active at -0x130, team at -0x12c
-    u64 binding;    // vtable of the scoreboard's name -> value bindings
-    u64 value;      // vtable of a value record (at record - 0x20)
+    u64 check;        // the text "Game_Clock" (the executable is this version)
+    u64 rink_half;    // float 12.954: half the rink's width in metres
+    u64 ticks;        // int32: clock ticks left in the period, 30 per displayed second
+    u64 period;       // int32: period, counted from 0
+    u64 puck;         // float X, Y, Z: puck position (metres)
+    u64 skaters;      // SKATER_SLOTS x SKATER_SIZE, see below
+    u64 home_goalie;  // float X, Y, Z: the home team's goalie
+    u64 away_goalie;  // float X, Y, Z: the away team's goalie
+    u64 binding;      // vtable of the scoreboard's name -> value bindings
+    u64 value;        // vtable of a value record (at record - 0x20)
 };
-constexpr std::array<Layout, 2> LAYOUTS{{
-    {"1.08", 0x33476eb, 0x4757a4c, 0x4757a70, 0x46acd70, 0x4787590, 0x472f2e0, 0x3e0a5f0,
-     0x3ef9bf8},
-    {"1.00", 0x32acb0b, 0x46a7bac, 0x46a7bd0, 0x45fe890, 0x46d7540, 0x467f5f0, 0x3d64850,
-     0x3e52d08},
+constexpr std::array<Layout, 1> LAYOUTS{{
+    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x6183be0, 0x6228730, 0x62080a0,
+     0x620b3d0, 0x56ae620, 0x5795530},
 }};
-constexpr int SLOT_COUNT = 14;
-constexpr u64 SLOT_SIZE = 0x720;
-constexpr u64 SLOT_ACTIVE = 0x130; // before the position
-constexpr u64 SLOT_TEAM = 0x12c;
+// Skater slots: six a team (away 0-5, home 6-11), the last of each team unused. A slot in use starts
+// with a non-zero pointer; int32 team at +0x1c (0 away, 1 home); float X, Y, Z at +0xf80.
+constexpr int SKATER_SLOTS = 12;
+constexpr u64 SKATER_SIZE = 0x1870;
+constexpr u64 SKATER_TEAM = 0x1c;
+// The z of the player's own goal line (about +-27.2); it changes sides every period.
+constexpr u64 SKATER_OWN_GOAL = 0x28;
+constexpr u64 SKATER_POS = 0xf80;
+constexpr s32 HOME_TEAM = 1;
 
 constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(16);
-constexpr s64 STOPPED_MS = 1500; // clock still this long: a stoppage (the next tick is a faceoff drop)
 constexpr s64 STILL_FRAME_MS = 250;
 constexpr s64 MIN_FRAME_MS = 30;   // about 30 frames a second, as the website plays them back
 constexpr auto SEND_EVERY = std::chrono::milliseconds(500);
 constexpr size_t MAX_FRAMES = 120;
 
-// A goal: the puck inside a net (behind a goal line at +-27.13 m, between the posts at +-0.915 m,
-// less than the net's 1.12 m depth) while the clock runs, and the clock stops soon after.
-constexpr float GOAL_LINE = 27.13f, NET_DEPTH = 1.12f, NET_HALF_WIDTH = 0.95f;
-constexpr s64 GOAL_STOP_MS = 2000, GOAL_STILL_MS = 600;
+// Goals come from the game's own score (Team_Score, [home, away]): when a team's score goes up,
+// the goal is in the net the other team defends. Watching for the puck inside a net missed goals
+// in a test match (2026-12-14), the score never does.
 
 // Team stats: the scoreboard binds stat names (FNV-1 32-bit hash) to value records; a record holds
 // the [home, away] int32 pair. Found by scanning the guest heap.
@@ -159,56 +162,58 @@ bool ReadSample(u64 base, const Layout& l, Sample* sample) {
     return true;
 }
 
-// Active players (goalies included) as [x, z, ...] in decimetres per team, plus each team's mean Z
+// Active players as [x, z, ...] in decimetres per team, the goalie first, plus each team's mean Z
 // in metres of its skaters (goalies left out).
 bool ReadPlayers(u64 base, const Layout& l, Json* home, Json* away, float* home_z, float* away_z,
-                 int* home_n, int* away_n) {
+                 int* home_n, int* away_n, float* home_goal) {
+    *home_goal = 0.0f;
     *home = Json::array();
     *away = Json::array();
     float sum[2]{};
-    int count[2]{}, players[2]{};
-    for (int slot = 0; slot < SLOT_COUNT; slot++) {
-        const u64 at = base + l.slots + slot * SLOT_SIZE;
-        s32 head[2]{};
+    int count[2]{};
+    Json* lists[2]{home, away}; // index 0 home, 1 away
+    const u64 goalies[2]{l.home_goalie, l.away_goalie};
+    for (int side = 0; side < 2; side++) {
         float pos[3]{};
-        if (!ReadGuest(at - SLOT_ACTIVE, head, sizeof(head)) || !ReadGuest(at, pos, sizeof(pos))) {
+        if (!ReadGuest(base + goalies[side], pos, sizeof(pos))) {
             return false;
         }
-        if (head[0] != 1 || (head[1] != 0 && head[1] != 1) || !Plausible(pos[0], pos[2])) {
+        if (Plausible(pos[0], pos[2])) {
+            lists[side]->push_back(Decimetres(pos[0]));
+            lists[side]->push_back(Decimetres(pos[2]));
+        }
+    }
+    for (int slot = 0; slot < SKATER_SLOTS; slot++) {
+        const u64 at = base + l.skaters + slot * SKATER_SIZE;
+        u64 head = 0;
+        s32 team = -1;
+        float pos[3]{};
+        if (!ReadGuest(at, &head, sizeof(head)) || !ReadGuest(at + SKATER_TEAM, &team, 4) ||
+            !ReadGuest(at + SKATER_POS, pos, sizeof(pos))) {
+            return false;
+        }
+        if (head == 0 || (team != 0 && team != 1) || !Plausible(pos[0], pos[2])) {
             continue;
         }
-        const int team = head[1];
-        if (players[team] >= 7) {
+        const int side = team == HOME_TEAM ? 0 : 1;
+        float own_goal = 0.0f;
+        if (side == 0 && *home_goal == 0.0f && ReadGuest(at + SKATER_OWN_GOAL, &own_goal, 4) &&
+            std::fabs(own_goal) > 20.0f && std::fabs(own_goal) < 35.0f) {
+            *home_goal = own_goal;
+        }
+        if (lists[side]->size() >= 14) { // seven players
             continue;
         }
-        Json& list = team == 0 ? *home : *away;
-        list.push_back(Decimetres(pos[0]));
-        list.push_back(Decimetres(pos[2]));
-        players[team]++;
-        if (slot % 7 != 0) { // the first slot of each team is its goalie
-            sum[team] += pos[2];
-            count[team]++;
-        }
+        lists[side]->push_back(Decimetres(pos[0]));
+        lists[side]->push_back(Decimetres(pos[2]));
+        sum[side] += pos[2];
+        count[side]++;
     }
     *home_n = count[0];
     *away_n = count[1];
     *home_z = count[0] > 0 ? sum[0] / static_cast<float>(count[0]) : 0.0f;
     *away_z = count[1] > 0 ? sum[1] / static_cast<float>(count[1]) : 0.0f;
     return true;
-}
-
-// At a faceoff drop the teams stand in a known way. Centre ice: each team in its own half. End-zone
-// dot: the defending team stands deeper towards its own goal.
-std::string HomeDefendsFromDrop(float puck_x, float puck_z, float home_z, float away_z) {
-    if (std::fabs(puck_x) < 1.5f && std::fabs(puck_z) < 1.5f) {
-        return home_z > away_z ? "+z" : "-z";
-    }
-    if (std::fabs(puck_z) > 15.0f) {
-        const float end = puck_z > 0 ? 1.0f : -1.0f;
-        const bool home_deeper = end * (home_z - away_z) > 0;
-        return (home_deeper == (end > 0)) ? "+z" : "-z";
-    }
-    return {};
 }
 
 void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
@@ -219,10 +224,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
     std::string home_defends;
     Json last_frame;
     s64 last_kept = 0;
-    s64 net_ms = -1;
-    int net_end = 0;
-    s32 net_ticks = 0;
-    bool goal_sent = false;
     u32 matches = 0;
     auto next = Clock::now();
     for (;;) {
@@ -234,10 +235,10 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         std::this_thread::sleep_until(next);
         Sample sample;
         Json home, away;
-        float home_z = 0, away_z = 0;
+        float home_z = 0, away_z = 0, home_goal = 0;
         int home_n = 0, away_n = 0;
         const bool ok = ReadSample(base, l, &sample) &&
-                        ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n) &&
+                        ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n, &home_goal) &&
                         home.size() >= 6 && away.size() >= 6; // a match: three players a side
         if (!ok) {
             if (in_match) {
@@ -249,13 +250,12 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             }
             last_ticks = -1;
             last_frame = Json();
-            net_ms = -1;
             continue;
         }
         if (!in_match) {
             in_match = true;
             g_match.store(++matches);
-            LOG_INFO(NpHandler, "CrossCrease live: match found (NHL 17 {})", l.version);
+            LOG_INFO(NpHandler, "CrossCrease live: match found (NHL 20 {})", l.version);
         }
         const s64 ms =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
@@ -264,40 +264,14 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             home_defends.clear(); // Ends swap every period.
         }
         const bool moving = last_ticks >= 0 && sample.ticks != last_ticks;
-        const bool dropped = moving && ms - tick_ms >= STOPPED_MS;
-        if (dropped && home_n >= 3 && away_n >= 3) {
-            const auto side = HomeDefendsFromDrop(sample.puck_x, sample.puck_z, home_z, away_z);
-            if (!side.empty()) {
-                home_defends = side;
-            }
+        if (home_goal != 0.0f) { // the end the home skaters defend, as the game stores it
+            home_defends = home_goal > 0 ? "+z" : "-z";
         }
         // The clock shows whole seconds: it moves 1-5 times a second while it runs.
         if (moving || last_ticks < 0) {
             tick_ms = ms;
         }
         last_ticks = sample.ticks;
-
-        const float depth = std::fabs(sample.puck_z) - GOAL_LINE;
-        if (ms - tick_ms < 1100 && depth > 0.0f && depth < NET_DEPTH &&
-            std::fabs(sample.puck_x) < NET_HALF_WIDTH) {
-            if (net_ms < 0 || ms - net_ms > GOAL_STOP_MS) {
-                goal_sent = false;
-            }
-            net_ms = ms;
-            net_end = sample.puck_z > 0 ? 1 : -1;
-            net_ticks = sample.ticks;
-        }
-        Json goal;
-        if (net_ms >= 0 && !goal_sent && ms - net_ms <= GOAL_STOP_MS + 1100 &&
-            ms - tick_ms >= 1100 + GOAL_STILL_MS) {
-            goal_sent = true;
-            goal = Json::array({net_ms, sample.period, net_ticks, net_end > 0 ? "+z" : "-z"});
-            LOG_INFO(NpHandler, "CrossCrease live: goal in the {} net",
-                     net_end > 0 ? "+z" : "-z");
-        }
-        if (net_ms >= 0 && ms - net_ms > GOAL_STOP_MS + 1100) {
-            net_ms = -1;
-        }
 
         Json frame = Json::array({sample.ticks, Decimetres(sample.puck_x),
                                   Decimetres(sample.puck_z), home, away});
@@ -306,9 +280,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         g_batch.period = sample.period;
         g_batch.ticks = sample.ticks;
         g_batch.home_defends = home_defends;
-        if (!goal.is_null()) {
-            g_batch.goals.push_back(std::move(goal));
-        }
         if (ms - last_kept < MIN_FRAME_MS || (!moved && ms - last_kept < STILL_FRAME_MS)) {
             continue;
         }
@@ -417,6 +388,8 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
     u32 found_for = 0;
     Clock::time_point next_scan = Clock::now();
     Json last;
+    s32 score[2]{-1, -1};
+    u32 score_for = 0;
     for (;;) {
         std::this_thread::sleep_for(STATS_EVERY);
         const u32 match = g_match.load();
@@ -425,6 +398,10 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             records = {};
             last = Json();
             continue;
+        }
+        if (score_for != match) {
+            score_for = match;
+            score[0] = score[1] = -1;
         }
         Json values;
         const bool complete = std::all_of(records.begin(), records.end(), [](u64 r) { return r; });
@@ -455,6 +432,24 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
         const s64 ms =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
         std::lock_guard lock(g_mutex);
+        if (values.contains("score")) {
+            const Json& now_score = values["score"];
+            for (int side = 0; side < 2; side++) {
+                const s32 value = now_score[side].get<s32>();
+                const std::string& home_defends = g_batch.home_defends;
+                if (score[side] >= 0 && value > score[side] && !home_defends.empty() &&
+                    g_batch.period >= 0) {
+                    // Home scores into the net away defends (the other end), away into home's.
+                    const bool home_end = side == 1;
+                    const bool plus = (home_defends == "+z") == home_end;
+                    g_batch.goals.push_back(
+                        Json::array({ms, g_batch.period, g_batch.ticks, plus ? "+z" : "-z"}));
+                    LOG_INFO(NpHandler, "CrossCrease live: goal for the {} team",
+                             side == 0 ? "home" : "away");
+                }
+                score[side] = value;
+            }
+        }
         g_batch.stats.push_back(Json::array({ms, values}));
         if (g_batch.stats.size() > 20) {
             g_batch.stats.erase(g_batch.stats.begin());
@@ -567,7 +562,7 @@ void Start(u64 eboot_base) {
     std::thread(SampleLoop, eboot_base, layout, start).detach();
     std::thread(StatsLoop, eboot_base, layout, start).detach();
     std::thread(SendLoop, start).detach();
-    LOG_INFO(NpHandler, "CrossCrease live: started (NHL 17 {})", layout->version);
+    LOG_INFO(NpHandler, "CrossCrease live: started (NHL 20 {})", layout->version);
 }
 
 } // namespace CrossCreaseLive
