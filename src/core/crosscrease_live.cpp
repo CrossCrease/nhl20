@@ -72,10 +72,9 @@ constexpr s64 MIN_FRAME_MS = 30;   // about 30 frames a second, as the website p
 constexpr auto SEND_EVERY = std::chrono::milliseconds(500);
 constexpr size_t MAX_FRAMES = 120;
 
-// A goal: the puck inside a net (behind a goal line at +-27.13 m, between the posts at +-0.915 m,
-// less than the net's 1.12 m depth) while the clock runs, and the clock stops soon after.
-constexpr float GOAL_LINE = 27.13f, NET_DEPTH = 1.12f, NET_HALF_WIDTH = 0.95f;
-constexpr s64 GOAL_STOP_MS = 2000, GOAL_STILL_MS = 600;
+// Goals come from the game's own score (Team_Score, [home, away]): when a team's score goes up,
+// the goal is in the net the other team defends. Watching for the puck inside a net missed goals
+// in a test match (2026-12-14), the score never does.
 
 // Team stats: the scoreboard binds stat names (FNV-1 32-bit hash) to value records; a record holds
 // the [home, away] int32 pair. Found by scanning the guest heap.
@@ -225,10 +224,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
     std::string home_defends;
     Json last_frame;
     s64 last_kept = 0;
-    s64 net_ms = -1;
-    int net_end = 0;
-    s32 net_ticks = 0;
-    bool goal_sent = false;
     u32 matches = 0;
     auto next = Clock::now();
     for (;;) {
@@ -255,7 +250,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             }
             last_ticks = -1;
             last_frame = Json();
-            net_ms = -1;
             continue;
         }
         if (!in_match) {
@@ -279,28 +273,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         }
         last_ticks = sample.ticks;
 
-        const float depth = std::fabs(sample.puck_z) - GOAL_LINE;
-        if (ms - tick_ms < 1100 && depth > 0.0f && depth < NET_DEPTH &&
-            std::fabs(sample.puck_x) < NET_HALF_WIDTH) {
-            if (net_ms < 0 || ms - net_ms > GOAL_STOP_MS) {
-                goal_sent = false;
-            }
-            net_ms = ms;
-            net_end = sample.puck_z > 0 ? 1 : -1;
-            net_ticks = sample.ticks;
-        }
-        Json goal;
-        if (net_ms >= 0 && !goal_sent && ms - net_ms <= GOAL_STOP_MS + 1100 &&
-            ms - tick_ms >= 1100 + GOAL_STILL_MS) {
-            goal_sent = true;
-            goal = Json::array({net_ms, sample.period, net_ticks, net_end > 0 ? "+z" : "-z"});
-            LOG_INFO(NpHandler, "CrossCrease live: goal in the {} net",
-                     net_end > 0 ? "+z" : "-z");
-        }
-        if (net_ms >= 0 && ms - net_ms > GOAL_STOP_MS + 1100) {
-            net_ms = -1;
-        }
-
         Json frame = Json::array({sample.ticks, Decimetres(sample.puck_x),
                                   Decimetres(sample.puck_z), home, away});
         const bool moved = frame != last_frame;
@@ -308,9 +280,6 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         g_batch.period = sample.period;
         g_batch.ticks = sample.ticks;
         g_batch.home_defends = home_defends;
-        if (!goal.is_null()) {
-            g_batch.goals.push_back(std::move(goal));
-        }
         if (ms - last_kept < MIN_FRAME_MS || (!moved && ms - last_kept < STILL_FRAME_MS)) {
             continue;
         }
@@ -419,6 +388,8 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
     u32 found_for = 0;
     Clock::time_point next_scan = Clock::now();
     Json last;
+    s32 score[2]{-1, -1};
+    u32 score_for = 0;
     for (;;) {
         std::this_thread::sleep_for(STATS_EVERY);
         const u32 match = g_match.load();
@@ -427,6 +398,10 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             records = {};
             last = Json();
             continue;
+        }
+        if (score_for != match) {
+            score_for = match;
+            score[0] = score[1] = -1;
         }
         Json values;
         const bool complete = std::all_of(records.begin(), records.end(), [](u64 r) { return r; });
@@ -457,6 +432,24 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
         const s64 ms =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
         std::lock_guard lock(g_mutex);
+        if (values.contains("score")) {
+            const Json& now_score = values["score"];
+            for (int side = 0; side < 2; side++) {
+                const s32 value = now_score[side].get<s32>();
+                const std::string& home_defends = g_batch.home_defends;
+                if (score[side] >= 0 && value > score[side] && !home_defends.empty() &&
+                    g_batch.period >= 0) {
+                    // Home scores into the net away defends (the other end), away into home's.
+                    const bool home_end = side == 1;
+                    const bool plus = (home_defends == "+z") == home_end;
+                    g_batch.goals.push_back(
+                        Json::array({ms, g_batch.period, g_batch.ticks, plus ? "+z" : "-z"}));
+                    LOG_INFO(NpHandler, "CrossCrease live: goal for the {} team",
+                             side == 0 ? "home" : "away");
+                }
+                score[side] = value;
+            }
+        }
         g_batch.stats.push_back(Json::array({ms, values}));
         if (g_batch.stats.size() > 20) {
             g_batch.stats.erase(g_batch.stats.begin());

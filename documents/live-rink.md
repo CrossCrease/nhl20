@@ -65,6 +65,7 @@ ReadProcessMemory on the running emulator (scratch scripts, not kept).
 
 ## Goals
 
-A goal is detected when the puck is inside a net while the clock runs and the clock stops soon after.
-"Inside a net" means past the goal line at ±27.13 m, less than 1.12 m deep, and within 0.95 m of the
-middle. The game's own score comes from the Team_Score binding.
+A goal is reported when the game's own score (the Team_Score binding, [home, away]) goes up. The
+goal is drawn in the net the other team defends (`homeDefends`), at the clock and period of that moment.
+An earlier check for "puck inside the net" (past the goal line at ±27.13 m) missed a real goal in a
+two-player test on 2026-12-14, so the score is the only source.
