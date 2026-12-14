@@ -247,8 +247,11 @@ int PS4_SYSV_ABI sceAudioInGetSilentState(s32 handle) {
         return ORBIS_AUDIO_IN_ERROR_NOT_OPENED;
     }
 
+    // No port->mutex here: IsAvailable() only reads what was fixed when the port opened, and
+    // sceAudioInInput holds that mutex while it waits for microphone data. Games call this from
+    // their voice chat thread while holding their own voice lock (NHL 20 does), so waiting here
+    // stalled them for as long as the microphone delivered nothing.
     u32 silent_state = 0;
-    std::scoped_lock lock{port->mutex};
     if (!port->impl->IsAvailable()) { // if no mic exist or is not available
         silent_state |= ORBIS_AUDIO_IN_SILENT_STATE_DEVICE_NONE;
     }
