@@ -1,70 +1,71 @@
-# Live rink (CrossCrease live) for NHL 17
+# Live rink (NHL 20 1.00)
 
-The runtime reads where the puck and the players are while a match is played and sends it to the
-CrossCrease server the player is signed in to, so crosscrease.com can draw the game live ("Show
-Live Action" on the Matches page). Code: `src/core/crosscrease_live.cpp`. NHL 27 has the same
-feature in Faceoff; both servers write the same file format.
+While a match runs, the runtime (`src/core/crosscrease_live.cpp`) reads the puck, the players, the
+game clock, goals and the team stats from the game's memory. Every 500 ms it sends them to the
+CrossCrease server as shadNet command 51 (CrossCreaseLive, JSON), on the player's existing signed-in
+connection. No extra connection is opened.
 
-## How it works
+The server keeps a report only from a signed-in player who is in a running Online Versus match. It
+answers `live`, `busy` or not live, and the runtime then sends again after 0.5 s, 3 s or 5 s. Offline
+matches are read but never shown.
 
-- After the executable is loaded, `CrossCreaseLive::Start` checks the version by the text
-  `Game_Clock` at a known address. An unknown executable turns the feature off.
-- A sampler reads guest memory about 60 times a second (ReadProcessMemory / process_vm_readv, so a
-  bad address never crashes the game). A match counts when the rink width is set and at least
-  three players per team are active. Changed frames are kept at most every 30 ms (about 30 a
-  second); a still picture every 250 ms.
-- Goals: the puck inside a net (past the goal line 27.13 m, less than 1.12 m deep, within 0.95 m of
-  the middle) while the clock runs, then the clock stays still. `homeDefends` comes from the teams'
-  places at faceoff drops.
-- Team stats come from the scoreboard bindings (below), rescanned until found.
-- Every 500 ms the newest frames go to the server as ShadNet command 51 (`CrossCreaseLive`) with a
-  JSON body, on the already signed-in connection (no extra key needed). The server answers
-  `{"live": true}` while the player is in a running online game on that server, `{"busy": true}`
-  when reports come too fast, and the runtime slows down otherwise (5 s, 3 s, 60 s on errors).
-  Offline games are never stored: the server only accepts reports for a running online game.
+## Addresses (NHL 20 1.00, CUSA15447)
 
-## Addresses, NHL 17 1.08 (ELF vaddr; live = eboot base + vaddr)
+Offsets are from the executable's load base (ELF vaddr). In a running game, base + offset; the
+log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base.
 
-| What | vaddr | Notes |
+| What | Offset | Notes |
 | --- | --- | --- |
-| `Game_Clock` text | 0x33476eb | version check |
-| Rink half width | 0x4757a4c | float 12.954 (m) |
-| Clock ticks | 0x4757a70 | int32, 30 per displayed second, updated in whole seconds |
-| Period | 0x46acd70 | int32 from 0; read 2 in the third period. (0x4757a80 stays 1: it is not the period) |
-| Displayed clock seconds | 0x46acd64 | int32 |
-| Puck | 0x4787590 | float x, y, z (m); x across, z along the rink |
-| Player slots | 0x472f2e0 | 14 x 0x720; position floats at +0; int32 active at -0x130, team (0 home, 1 away) at -0x12c; slots 0 and 7 goalies, 6 and 13 unused extras |
-| Binding vtable | 0x3e0a5f0 | scoreboard bindings in the heap (0x7000000000-0x7100000000) |
-| Value record vtable | 0x3ef9bf8 | at record - 0x20 |
+| Version check | 0x4e23e26 | the text `Game_Clock` |
+| Rink half width | 0x6184450 | float 12.954 |
+| Clock ticks | 0x623aea0 | int32, ticks left in the period, 30 per displayed second (34590 at 19:13 of a 20:00 period) |
+| Period | 0x6182048 | int32 from 0; read 0, 1, 2 in periods 1-3 |
+| Puck | 0x6183be0 | float x, y, z in metres; x across, z along the rink; y 0.0127 on the ice |
+| Skater slots | 0x6228730 | 12 × 0x1870: away 0-5, home 6-11, slots 5 and 11 unused (all zero). A slot in use starts with a non-zero pointer. Team int32 at +0x1c (0 away, 1 home), position float x, y, z at +0xf80 |
+| Home goalie | 0x62080a0 | float x, y, z |
+| Away goalie | 0x620b3d0 | float x, y, z |
+| Scoreboard binding vtable | 0x56ae620 | binding = [hash (FNV-1 of the name, high word 0), vtable, value record, 1 << 32 while live] |
+| Value record vtable | 0x5795530 | at record - 0x20; the record holds the [home, away] int32 pair |
 
-Scoreboard binding entry: `[u64 FNV-1 hash of the name][u64 binding vtable][u64 record][u64 flags]`;
-live entries have flags `1 << 32`. The record holds `int32 [home, away]`. Always bound: score,
-shots, hits, blocked shots, faceoffs. Passing, time on attack, penalty minutes and power plays are
-bound only while the pause screen is open, so they show up after someone paused.
+The skater slot also holds the team's own goal line (+0x28, float ±27.2) and its attack direction
+(+0x38, ±1); both swap every period. The reader takes the end the home team defends
+(`homeDefends`) from a home skater's +0x28. A first version guessed it from where the teams stood at a
+faceoff; in a two-player Online Versus test (2026-12-13) that guessed +z while the home goalie stood
+at z -26.5 and the home skaters' +0x28 read -27.2, so the guess was dropped.
 
-Checked on a CPU vs CPU Play Now game: team 0 is home (score order and the net the away goal went
-into), the clock, the period in the third period, puck and player movement, team stats against the
-pause screen. End to end with a local server17: runtime reports, server answers `live`, the website
-draws the rink.
+## How they were found (2026-12-13)
 
-## NHL 17 1.00
+Play Now, Kings (away) at Penguins (home), CPU against CPU, 4-minute periods, base game 1.00.
+ReadProcessMemory on the running emulator (scratch scripts, not kept).
 
-Ported from 1.08 by matching the code that uses each address, then checked on a running 1.00 Play
-Now game (Pittsburgh home vs San Jose): clock ticks counting down with the displayed clock, period 0
-in the first period, the puck, all 12 players in the slots (team 0 home), the rink width, and 209
-live scoreboard bindings whose records carry the value vtable.
+- **Clock:** two snapshots paired with screenshots (19:12 and 18:40 shown). The ticks are int32
+  34590 → 33630, and the displayed seconds are at 0x618203c.
+- **Period:** int32 that was 0 in the first period, 1 in the second and 2 in the third. Of the 112
+  candidates, 0x6182048 and 0x618204c both qualified; the reader uses the first.
+- **Puck:** the moving triple at puck height (y 0.0127). It sat in the corner where the screenshot
+  showed the puck, and the nearest skater was within 0.6 m whenever a player carried it.
+- **Skaters:** the 12 slots were found from the 10 pointers to one shared game object, 0x1870
+  apart. Position at +0xf80; slots 5 and 11 stayed empty.
+- **Home and away:** the shot counter (Team_TotalShots record) was watched for 160 s. Every home
+  shot came right after a team-1 skater had the puck, and the away shot after a team-0 skater. So
+  team 1 is home (unlike the slot order), and the reader maps it that way.
+- **Goalies:** the two triples near ±26.6 m that swap ends every period. 0x62080a0 was in the net
+  at -z in periods 1 and 3 and at +z in period 2, with the Penguins (home) defending there.
+  0x620b3d0 is the Kings' goalie. Both have a copy 0x32e80 higher (0x623af20, 0x623db50).
+- **Team stats:** the guest heap (0x7000000000-0x7100000000) was scanned for bindings of the
+  scoreboard names.
+  - Five stats are bound by name: Team_Score, Team_TotalShots, Team_Hits, Team_BlockedShots and
+    Team_FaceoffsWon. They matched the pause screen (shots 7/6, hits 0/2, faceoffs 3/4 after the
+    first period; score 2/0 after the second), home first.
+  - Time on attack, passing, penalty minutes and power plays were never bound by name, in play or
+    on the pause screen. Time on attack has a value record (243/461 seconds matched the screen), but
+    nothing names it.
+  - The reader still asks for all eleven names every minute, so any stat the game binds later is
+    picked up.
 
-| What | 1.00 vaddr |
-| --- | --- |
-| `Game_Clock` text | 0x32acb0b |
-| Rink half width | 0x46a7bac |
-| Clock ticks | 0x46a7bd0 |
-| Period | 0x45fe890 |
-| Displayed clock seconds | 0x45fe884 |
-| Puck | 0x46d7540 |
-| Player slots | 0x467f5f0 |
-| Binding vtable | 0x3d64850 |
-| Value record vtable | 0x3e52d08 |
+## Goals
 
-The code-matching port got the clock and rink width wrong (0x46f15a0 / 0x46f157c read 0); they were
-found by value instead, 0x24 apart as in 1.08.
+A goal is reported when the game's own score (the Team_Score binding, [home, away]) goes up. The
+goal is drawn in the net the other team defends (`homeDefends`), at the clock and period of that moment.
+An earlier check for "puck inside the net" (past the goal line at ±27.13 m) missed a real goal in a
+two-player test on 2026-12-14, so the score is the only source.

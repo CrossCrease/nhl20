@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Game = (Join-Path $PSScriptRoot '..\game\eboot.bin'),
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label = 'nhl20',
     [switch]$Validation,
@@ -17,10 +17,11 @@
     [string]$DataDirectory = '',
     [switch]$AllowMultipleInstances,
     [switch]$BaseOnly,
-    # Render resolution: 900p is the game's own (1600x900 scaled to 1080p); 720p, 1080p and 1440p patch
-    # it (720p for slower graphics cards).
+    # Render resolution: 900p is NHL 20's own scene size (1600x900, scaled to 1920x1080); the others
+    # apply patches\resolution\nhl20-resolution-<choice>.xml (see patches\README.md).
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
-    # Emulated display refresh. 120 lets offline gameplay run at 120 fps; online matches stay near 60.
+    # Emulated display refresh. Players stay on 60: at 120 NHL 20's game clock runs at about half speed
+    # (devlog.md, "Frame rate 120"). 120 is kept only for research.
     [ValidateSet(60, 120)][int]$FrameRate = 60
 )
 $ErrorActionPreference = 'Stop'
@@ -73,6 +74,8 @@ if ($DataDirectory) {
 New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
 $configPath = Join-Path $userPath 'config.json'
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+# Precise readbacks, as the start program sets: Relaxed served the game stale GPU results (hair defects).
+$config.GPU.readbacks_mode = 2
 $config.GPU.readback_linear_images_enabled = $true
 $config.GPU.vblank_frequency = $FrameRate
 $config.Vulkan.vkvalidation_enabled = [bool]$Validation
@@ -82,14 +85,16 @@ $config.Log.filter = if ($LogFilter) { $LogFilter } elseif ($ProfileScopes) { '*
 $config | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configPath
 $arguments = '--show-fps -g "' + $gamePath + '"'
 if ($BaseOnly) { $arguments += ' --ignore-game-patch' }
-# shadPS4 takes one patch file. The CrossCrease compatibility patch and the resolution patch
-# (each with entries for 1.00 and 1.08; the runtime applies those matching the game version) are
-# combined with the requested patch file, for example the server trust patch.
-$patchFiles = @()
-$compatibilityPatch = Join-Path $PSScriptRoot '..\patches\nhl17-compat.xml'
-if (Test-Path -LiteralPath $compatibilityPatch) { $patchFiles += (Resolve-Path -LiteralPath $compatibilityPatch).Path }
+# shadPS4 takes one patch file. NHL 20's own patches (patches\nhl20-*.xml) are combined with the
+# requested patch file, for example the server trust patch. Never add NHL 17 patches here: the
+# runtime matches patches only by game version and file name, and both games have a 01.00, so
+# NHL 17's code patches would be written into NHL 20's code (they were until 2026-12-12).
+$patchFiles = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '..\patches') -Filter 'nhl20-*.xml' -File -ErrorAction SilentlyContinue |
+    Sort-Object Name | ForEach-Object { $_.FullName })
 if ($Resolution -ne '900p') {
-    $patchFiles += (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\patches\nhl17-resolution-$Resolution.xml")).Path
+    $resolutionPatch = Join-Path $PSScriptRoot "..\patches\resolution\nhl20-resolution-$Resolution.xml"
+    if (-not (Test-Path -LiteralPath $resolutionPatch)) { throw "The resolution patch is missing: $resolutionPatch" }
+    $patchFiles += (Resolve-Path -LiteralPath $resolutionPatch).Path
 }
 if ($PatchFile) { $patchFiles += (Resolve-Path -LiteralPath $PatchFile).Path }
 $resolvedPatchFile = ''

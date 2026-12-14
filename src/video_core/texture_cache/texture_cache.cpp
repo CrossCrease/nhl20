@@ -5,6 +5,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <limits>
+#include <mutex>
+#include <set>
+#include <tuple>
 #include <xxhash.h>
 
 #include "common/assert.h"
@@ -1024,6 +1027,24 @@ void TextureCache::RegisterImage(ImageId image_id) {
     image_lru_cache.Insert(image, gc_tick);
     const auto& info = image.info;
     ASSERT_MSG((info.guest_address & 0xff) == 0, "Trying to register an unaligned image");
+    {
+        // Developer aid: SHADPS4_LOG_RENDER_TARGETS=1 logs each new size and format of image at
+        // least 512 pixels wide once, to see which buffers a render resolution patch changes.
+        static const bool log_sizes = [] {
+            const char* v = std::getenv("SHADPS4_LOG_RENDER_TARGETS");
+            return v && v[0] == '1';
+        }();
+        if (log_sizes && info.size.width >= 512) {
+            static std::mutex seen_mutex;
+            static std::set<std::tuple<u32, u32, u32>> seen;
+            std::scoped_lock lock{seen_mutex};
+            if (seen.emplace(info.size.width, info.size.height, u32(info.pixel_format)).second) {
+                LOG_INFO(Render_Vulkan, "New image size {}x{} format {} depth={} tiled={}",
+                         info.size.width, info.size.height, vk::to_string(info.pixel_format),
+                         bool(info.props.is_depth), bool(info.props.is_tiled));
+            }
+        }
+    }
     ForEachPage(info.guest_address, info.guest_size, [this, image_id, info](u64 page) {
         page_table[page].entries.emplace_back(BucketEntry{
             .key = u32(info.guest_address >> 8),

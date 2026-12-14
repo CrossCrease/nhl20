@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<Patch>
+  <TitleID>
+    <ID>CUSA15447</ID>
+  </TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease redirector trust" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="bytes" Address="0x052ca9b0" Value="c0e047d3cfd0ff5557adf8c9c163eecffbf67bb8c3f3ed8bc6ae8fc87b05d9babba41185ab3a17384b14647b4800cf6004cc27e053c761e696f4337a770ab6d458353f7f19851d1aaf271d4871cb22780b101a7fb05c3ef2133958d78c254386b3a346fcb12f18c71907600549dfa30bc53f82afdad1511f64d8053a1da64a05"/>
+      <Line Type="bytes" Address="0x052caa30" Value="f144da5a0c8712af8c2ac9b2fdaba5f3d313673b4d00ce08f24847ffa567a6a82372186678a37bbed5dcfdb8fe527b3112c1974d6b0c17de31759322d534713cfbca70e0cfcd621b86f898a5310c2c5a47150323d5ad9a765ed0e49b71e943098a989d9a6dec561ca8f3ca97d730ee8de36473c6d1847cd02e254dca392940cd"/>
+    </PatchList>
+  </Metadata>
+</Patch>

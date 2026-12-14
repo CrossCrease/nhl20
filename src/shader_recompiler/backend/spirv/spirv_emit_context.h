@@ -264,6 +264,7 @@ public:
     Id helper_invocation{};
     Id sample_index{};
     Id clip_distances{};
+    Id nan_clip_distance{};
     Id cull_distances{};
 
     Id patch_vertices{};

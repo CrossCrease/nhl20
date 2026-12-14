@@ -8,6 +8,54 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.0 — Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
+
+- **Live rink.** While an online match runs, the runtime reads the puck, every player including both goalies, the clock, the period, goals and the team stats (score, shots, hits, blocked shots, faceoffs, and any other stat the game's scoreboard names) from NHL 20 1.00's memory, and reports them twice a second over the player's existing sign-in connection, so crosscrease.com and the launcher can show the match live. The server shows only online matches. Addresses and how they were found: `documents/live-rink.md`.
+- The NHL 17 notes and scripts that came with the NHL 17 runtime moved to `reference/nhl17/`, kept as reference only, so they are no longer mixed in with NHL 20's own files.
+- The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL™ 20 <01.00>`.
+- The taskbar shows the game's own icon instead of the shadPS4 logo.
+- Fixed a crash that could close the game during a match, for example when resuming from the pause menu (report #42). A memory readback could write old GPU data over memory the game had just written (seen as an allocator tag overwritten with all ones); readback snapshots are now written on the GPU thread, and only to pages no other fault has served.
+- Fixed long dark wedges and streaks from players' hair and beards in replays, cutscenes and on the bench. The game hides single hair strands by giving their vertices an invalid (NaN) position; the PS4 drops every triangle with such a vertex, PC graphics cards drew it stretched across the screen. Such triangles are now clipped away, which also removes the black blocks in replays and the black columns above the players at team select.
+- Fixed hair drawn in the wrong place: long black strands in replays and cutscenes, black columns above players at team select, a hair blob under a skate and streaks across faces. The game reads GPU results back when it fits each player's hair, and the runtime served those reads from stale memory (readback mode Relaxed). NHL 20 now runs with Precise readbacks; the start program and the default config set it, so existing players get it too. No frame-rate change was measured.
+- Fixed Online Versus getting stuck on a dark screen or on "Finding opponent" when the PC's microphone sends no sound, for example a wireless headset that is switched off. Reading the microphone held its port for up to a second at a time, and the game's voice chat, which the match start waits for, queued behind it. A microphone read now waits at most one short audio block and gives silence for what is missing, as a PS4 does.
+
+## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
+
+- **Resolution choice.** The start program takes `-Resolution 720p|900p|1080p|1440p` (900p, NHL 20's own
+  1600x900 scene, stays the default) and adds that choice's patch from `patches/resolution/`. 720p draws
+  the game scene at 1280x720 for weaker graphics cards; 1080p draws it at 1920x1080; 1440p draws scene
+  and picture at 2560x1440. Checked on 1.00: every scene target has the chosen size, and a Play Now
+  match had a correct picture and HUD at 60 FPS with each choice.
+- No 120 FPS choice for NHL 20: at a 120 Hz display its game clock ran at about half speed (NHL 17's
+  120 FPS option does not carry over). The start program stays at 60.
+- `SHADPS4_LOG_RENDER_TARGETS=1` logs each new render target size and format once (texture cache), to
+  check what resolution a game really draws at.
+
+## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
+
+- NHL 20 has its own server ports (sign-in 32318, PSN WebAPI 32319, CTS 32314, redirector 42231),
+  so its server can run beside NHL 17's on one machine. The start program and
+  `run_nhl20_online.ps1` send the game's built-in redirector port to the one in
+  `online/server_connection.json`. Checked on 1.00: two players signed in, entered the Versus hub,
+  were matched and played at 60 FPS.
+
+- **First NHL 20 runtime release.** The CrossCrease launcher installs and updates this runtime for
+  NHL 20 from this repository's releases (`crosscrease-nhl20-feed.json`). The feed names the package
+  `nhl20-runtime`, not `runtime`, so the NHL 17 runtime 0.4.x that launchers installed for NHL 20 does not
+  count as newer. Until now NHL 20 ran in
+  the NHL 17 runtime, which lacks the NHL 20 fixes below.
+- Runtime package: `tools\crosscrease-nhl20.exe` (start program for the launcher's Play, also under
+  Wine/Proton; built from `tools/start/CrossCreaseNhl20.cs`), `tools\run_nhl20_game.ps1`,
+  `tools\run_nhl20_online.ps1`, and `online\` with NHL 20's public connection files (default server
+  `nhl20.crosscrease.com`, the CrossCrease CA certificate and the 1.00 trust patch), now tracked in
+  this repository (`online/`).
+- Friends panel: CrossCreaseNet ef75b29 (list of every player of the game on CrossCreaseNet, with
+  Add), the same panel as NHL 17 0.4.17.
+- Test scripts no longer apply NHL 17's code patches to NHL 20. The runtime matches patches only by
+  game version and file name, so `run_nhl20_game.ps1` wrote NHL 17's 1.00 shot crash guard (26
+  bytes at NHL 17 addresses) into NHL 20 1.00's code in every scripted test. The NHL 17 patches are
+  removed from this repository; NHL 20 patches go in `patches/nhl20-*.xml`. Players were not
+  affected (the launcher's Play passed no patches).
 - Friends panel (CrossCreaseNet e97b721): Join with Discord / Sign in with Discord (in the web browser); Connect Discord under Your ID.
 - Friends panel (CrossCreaseNet 7e8444b): join CrossCreaseNet in one click (a name, no password); sign in with a one-time code from another PC; Your ID (person icon) makes codes and adds or changes the password.
 - Security review: the friends panel (CrossCreaseNet a302af5) asks for a one-time ticket for this game account only; a wrong PC clock no longer signs the player out.
