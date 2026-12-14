@@ -14,6 +14,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 - The taskbar shows the game's own icon instead of the shadPS4 logo.
 - Fixed a crash that could close the game during a match, for example when resuming from the pause menu (report #42). A memory readback could write old GPU data over memory the game had just written (seen as an allocator tag overwritten with all ones); readback snapshots are now written on the GPU thread, and only to pages no other fault has served.
 - Fixed long dark wedges and streaks from players' hair and beards in replays, cutscenes and on the bench. The game hides single hair strands by giving their vertices an invalid (NaN) position; the PS4 drops every triangle with such a vertex, PC graphics cards drew it stretched across the screen. Such triangles are now clipped away, which also removes the black blocks in replays and the black columns above the players at team select.
+- Fixed hair drawn in the wrong place: long black strands in replays and cutscenes, black columns above players at team select, a hair blob under a skate and streaks across faces. The game reads GPU results back when it fits each player's hair, and the runtime served those reads from stale memory (readback mode Relaxed). NHL 20 now runs with Precise readbacks; the start program and the default config set it, so existing players get it too. No frame-rate change was measured.
 
 ## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
 
