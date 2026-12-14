@@ -548,3 +548,23 @@ record. A second match on the next build started the same way.
 check never fired, so the live file had no goals. Goals now come from the score the runtime already
 reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
 defends (`homeDefends`).
+
+## 2026-12-14 — Input lag: measured and reduced (branch `input-latency`)
+
+Ported from NHL 17 (CrossCrease/nhl17 branch `input-latency`): input latency probe
+(`SHADPS4_LOG_INPUT_LATENCY=1`) and present timings (`SHADPS4_PRESENT_TIMING=vblank|ready|paced`, pad pipe
+`present <mode>`). Measured on 1.00, RTX 5090, 240 Hz, windowed 1280x720, pad pipe presses, one boot per test
+with live switching (24 presses per timing).
+
+- **How NHL 20 reads the pad:** like NHL 17, `scePadRead(num=16)` at 30 Hz from its input thread; that part
+  of the lag is the game's own.
+- **Old timing (vblank):** a finished frame waited for the next emulated vblank: ~33 ms on the 30 fps language
+  screen (pad->screen 73 ms), ~10–14 ms in a match.
+- **Language screen (30 fps):** pad->screen vblank 73.2 ms, ready 38.5, paced 41.9.
+- **First `paced` (EOP-based) in a Play Now match:** presents were even (stddev 0.6 ms) but frames reached the
+  screen unevenly (on-screen stddev 7.4 ms, min 6.6 / max 27 ms) with shown->screen 5 ms: the EOP arrives when
+  the frame is recorded, and NHL 20's GPU often finished drawing it later, alternating frame to frame.
+- **Fix:** `paced` waits for the frame's ready timeline semaphore and paces on p95 of GPU-done offsets (7c89c47d).
+  Same match setup, new boot: on-screen stddev 2.5–3.6 ms (vblank 0.8–2.7 in the same boot), shown->screen
+  0.8 ms; pad->screen vblank 62/67 ms, ready 40/41, paced 43/47 (two rounds).
+- **Not covered:** real controllers, 60 Hz monitors, AMD/Proton, online matches. Branch pushed, not merged.
