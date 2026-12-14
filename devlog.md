@@ -548,3 +548,21 @@ record. A second match on the next build started the same way.
 check never fired, so the live file had no goals. Goals now come from the score the runtime already
 reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
 defends (`homeDefends`).
+
+
+## 2026-12-14: Online Versus "faceoff loop" between different CPUs: approximate reciprocals
+
+Report: two players, Online Versus reaches the faceoff, the puck drops, and the match goes back to the faceoff again and again until it ends. Watched live on nhl20.crosscrease.com (server20 devlog has the server side): link fine (LATC 9-50 ms, no loss), then a leave with REAS 8 a few seconds to minutes after GSTA 4, no game report.
+
+Cause: NHL 20 Online Versus is peer-to-peer lockstep. eboot.bin has 2528 RCPPS/RSQRTPS/VRCPPS/VRSQRTPS (capstone over the code segment, file 0x4000 size 0x5572dd0). These approximate instructions differ between CPU designs; on PS4 every console has the same CPU. Local matches on one PC never show it.
+- CPUs in the failing matches: Zen 3 (Ryzen 5 5600X) against Zen 5 (Ryzen 7 9800X3D, and Ryzen 7 9700X). Every failing pair was mixed.
+- Proof (local, two clients on one PC): player 2 with CROSSCREASE_RCP_PERTURB=1 (lowest result bit flipped) -> "Lost Connection" at the first faceoff; both normal -> the match plays.
+- The upstream Intel-only correction never ran on Windows: CPU patches there are applied on a fault or in the static pass, and the static pass only runs with red-zone protection on (off for players). Reciprocals never fault.
+
+Fix (branch deterministic-rcp, 630b5c77 + c4036c59):
+- tools/rcp_tables records the 9800X3D results (rcp 4096, rsqrt 2x4096 mantissa entries); src/core/rcp_model.h rebuilds every result from them, checked bit-exact for all 2^32 inputs. The runtime looks results up in a 2^21 table (results depend only on the top 21 bits).
+- Windows: a reciprocal-only static pass. 2423 sites in listed functions: 2257 relocated to the table, 166 (short, in functions with jump tables) through UD2 + illegal-instruction handler. Gaps: a linear sweep found 105 more but they are data (writing UD2 there crashed the game: wild jump through a broken jump table); recursive descent from branch targets finds none.
+- Cost: about 30k fallbacks per second during play, almost all four vrsqrtps sites in one vector-length routine (eboot offsets af80a9, af2710, af56a1, af2f5f in the code segment). 60 fps on the 9800X3D. Faster handling of those four is open.
+- tools/cpu_fingerprint prints a CPU's fingerprint of all four instructions (9800X3D: rcp e22a327615ad6a25, rsqrt b2e30c2f802e0218).
+
+Open: two-PC test with the test build (Zen 3 + Zen 5 players); fingerprint from a Zen 3; NHL 17 P2P modes may have the same problem.
