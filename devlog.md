@@ -625,3 +625,14 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
 - Small: a chat opened with a non-friend shows "Offline" under the name until the first refresh (about 2 s).
 - Second client once failed at start with the `address_space.cpp:225` assert while the first was loading; it
   started on the second try.
+
+## 2026-12-14 night: 0.2.2 prepared
+
+- `Release 0.2.2` on `main`, annotated tag `v0.2.2` (local, not pushed yet), built after touching `CMakeLists.txt`:
+  `scm_rev.cpp` says `v0.2.2-0-g49e71abc`. Package `artifacts\release\0.2.2` (zip 32142131 bytes, feed, sums); the
+  zip's `shadPS4.exe` equals the build. Boot check offline (`tools\run_nhl20.ps1 -Runtime <exe>`; `-Runtime` takes
+  the exe, not the folder): title `CrossCrease/nhl20 v.0.2.2 | CUSA15447 - NHL™ 20 <01.00>`, language screen.
+- server20 `live` 081af5c (accepts `shGoals` and `delayed`) deployed 2026-12-14 22:24 UTC with nobody online:
+  `components/Identity/live_rink.py` + test + CHANGELOG copied, unit test OK on the server, both services active.
+  Backup `/opt/crosscrease/backups/nhl20-before-live-rink-stats-20261214-222441`.
+- Not published yet: GitHub release, launcher attach, website changelog entry (built locally).
