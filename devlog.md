@@ -1,5 +1,26 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
+
+Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
+sometimes stand where no player is. Details and evidence: `documents/live-rink.md`.
+
+- Every team stat is a named game variable (vtable 0x56ae3a8: name pointer at word 1, FNV-1 hash in
+  the low 32 bits of word 2, value record at word 12 + 0x20). Two sets exist; the live one is the set
+  nearest to the Team_Score object the scoreboard binds. Found by searching the heap for the names in
+  the eboot's string table, then watching values change against the pause screen.
+- `Team_DelayedPenaltiesWaiting` is the delayed-penalty signal ([0, 1] while the arm is up on away);
+  `Game_DelayedPenaltyCount` only counts after the whistle.
+- **Correction:** slot team 0 is the home team, not 1; +0x28 is the goal line the team attacks. The
+  two old mistakes cancelled out for `homeDefends`, but the home goalie was drawn with the away team.
+- Stray dots: penalty-box players (slot byte +0x10 is 0 in the box), players frozen between periods
+  (`Game_IsPeriodOver` / `Game_IsIntermission`), and a pulled goalie (`Team_GoaliePulled`) are now
+  left out. Replays and pauses still freeze the dots where play stopped.
+- Tested offline with the new `CROSSCREASE_LIVE_DUMP` switch through a full period and into the next:
+  stats equal to the intermission screen, delayed flag, box player hidden, empty rink at period end.
+- Test clients in `data/user` had readbacks Relaxed (1), which brings the hair defects back; set to
+  Precise (2) like the release defaults.
+
 ## 2026-12-13 — live rink
 
 Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the

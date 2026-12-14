@@ -8,6 +8,13 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Live rink: all team stats.** The live rink now gets every stat in the game's own stats screen: passing, time on attack, penalty minutes, power plays and shorthanded goals join shots, hits, blocked shots and faceoffs. The runtime finds them by the game's own variable names instead of through the scoreboard, which only carried the stats on screen.
+- **Live rink: delayed penalties.** While the referee's arm is up for a delayed penalty, the runtime reports which team will be penalized (`delayed`), so the website can show it.
+- **Live rink: no more dots where no player is.** A player in the penalty box, the players frozen near the benches between periods, and a goalie pulled for an extra skater are no longer shown as players on the ice.
+- **Live rink: team colours fixed.** Home and away were mixed up in the game's player slots (slot team 0 is the home team), so the home goalie was shown with the away players.
+- Test switch `CROSSCREASE_LIVE_DUMP=<file>` writes every live-rink report to a file, also offline.
+- Needs the game server that accepts the new `shGoals` and `delayed` keys: deploy the server first.
+
 ## 0.2.1 - Online Versus no longer loops back to the faceoff between different CPUs
 
 - Online Versus between two different PCs no longer keeps going back to the faceoff: approximate math instructions now give the same result on every CPU.
