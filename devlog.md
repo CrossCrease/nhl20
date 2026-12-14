@@ -606,3 +606,22 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   and check `build/src/common/scm_rev.cpp` says `v<version>-0-g…`.
 - Not yet seen: a full Online Versus match between two different CPU generations on 0.2.1, and the cost of the
   166 fallback sites on a Zen 3.
+
+## 2026-12-14: CrossCreaseNet panel 0.2.0 in NHL 20
+
+- Submodule `externals/friends-panel` moved from `ef75b29` to `f758d34` (0.2.0: looking for a match, chat with
+  players who are not friends, plus the fix below). Tested on 1.00 with two local clients (`tools/online_test.ps1`),
+  the running local server20 and a local test ID service on 127.0.0.1:8718 holding that server's key
+  (`CROSSCREASE_ID_URL` for the clients), so nothing reached the live ID service.
+- Works: a chat opened from "NHL 20 players" with a non-friend, the message under Messages with an unread badge on
+  the other side, the reply; "Players who are not my friends can message me" on by default; unticked, the other
+  player's chat shows "only takes messages from friends" and no message box; Look for a match (Competitive only)
+  shows as the own post, appears in the public list and on the other client with Play; Play arrives as
+  "wants to play · Answered your post" with Accept/Decline.
+- Found and fixed (panel `f758d34`): ticking that box closed the game (assert, `crash.txt` kind=assert). The click
+  set `chat_setting_busy` between `BeginDisabled` (skipped, not busy) and `EndDisabled` (called, busy), an ImGui
+  begin/end mismatch. "Make a sign-in code" and "Disconnect Discord" had the same pattern since earlier panel
+  versions, so released games with the panel can close when those are pressed.
+- Small: a chat opened with a non-friend shows "Offline" under the name until the first refresh (about 2 s).
+- Second client once failed at start with the `address_space.cpp:225` assert while the first was loading; it
+  started on the second try.
