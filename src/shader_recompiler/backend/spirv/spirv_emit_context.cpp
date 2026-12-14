@@ -600,6 +600,16 @@ void EmitContext::DefineVertexBlock() {
         const Id initializer{ConstantComposite(type, zero)};
         clip_distances = DefineVariable(type, spv::BuiltIn::ClipDistance, spv::StorageClass::Output,
                                         initializer);
+        AddCapability(spv::Capability::ClipDistance);
+    } else if (!has_clip_distance_outputs && hw_stage == HwStage::Vertex &&
+               !info.stores.GetAny(IR::Attribute::CullDistance)) {
+        // One clip distance that culls primitives with a NaN vertex position (EmitEpilogue).
+        // Left out next to guest cull distances, which may use every combined slot.
+        const Id type{TypeArray(F32[1], ConstU32(1U))};
+        nan_clip_distance =
+            DefineVariable(type, spv::BuiltIn::ClipDistance, spv::StorageClass::Output);
+        Name(nan_clip_distance, "nan_clip_distance");
+        AddCapability(spv::Capability::ClipDistance);
     }
     if (info.stores.GetAny(IR::Attribute::CullDistance)) {
         const Id type{TypeArray(F32[1], ConstU32(8U))};

@@ -1,6 +1,6 @@
 # Starts NHL 20 connected to a CrossCrease server. This is what the CrossCrease launcher's Play button runs.
-# The online connection files ship in the runtime package's online\ folder. Mirrors run_nhl17_server.ps1
-# (crosscrease mode) for installed packages: the player's config is changed only for this session and
+# The online connection files ship in the runtime package's online\ folder. Modelled on NHL 17's run_nhl17_server.ps1
+# (crosscrease mode; kept in reference/nhl17/tools) for installed packages: the player's config is changed only for this session and
 # restored when the game closes. With -BaseOnly (the game update turned off) the base game (1.00) starts
 # online too; the server trust patch covers both versions.
 param(

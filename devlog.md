@@ -1,5 +1,23 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-13 — live rink
+
+Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the
+live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, method and evidence:
+`documents/live-rink.md`.
+
+- Clock ticks, period, puck, 12 skater slots (0x1870 apart, position at +0xf80, team at +0x1c) and
+  the two goalies, all checked against screenshots across three periods (ends swap each period).
+- Team 1 in the skater slots is the home team: every home shot followed a team-1 skater carrying
+  the puck (160 s watch of the shot counter).
+- Scoreboard bindings: vtable 0x56ae620, value record vtable 0x5795530. Score, shots, hits, blocked
+  shots and faceoffs matched the pause screen; time on attack, passing, penalty minutes and power
+  plays are not bound by name in NHL 20 (time on attack has an unnamed value record).
+- Offline check with the new build: "started (NHL 20 1.00)", "match found", "team stats found",
+  60 FPS in play, no match reported in the menus.
+- Reports use the signed-in shadNet connection (command 51); no new connection is opened, and the
+  pace slows to every 5 s when the server says the match is not online.
+
 ## 2026-12-09
 
 - Project started. The launcher (0.16.0 pre-release) has NHL 20 in place of NHL 15: **Set up**
@@ -312,3 +330,221 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   Read from scoreboard screenshots 5 s apart in a Play Now match. So NHL 20, unlike NHL 17, ties its
   game speed to the display rate; there is no 120 choice. The start program stays at 60;
   `run_nhl20_game.ps1 -FrameRate 120` remains for research only.
+- Released 2026-12-12 ~23:00 UTC: tag `v0.1.1` (main b6330ab0, runtime rebuilt from it), zip sha256
+  a557ea38…; launcher 0.18.2 (profile choice, minimum nhl20-runtime 0.1.1) attached; website 0.20.1
+  with the changelog entries live.
+
+## 2026-12-13 — Online Versus two-client stall: runtime side
+
+- Investigation of two local clients stuck on FINDING OPPONENT (server20 devlog, same day). Not
+  reproduced in 9 of 10 runs with main 0.1.1, 3ce70056 and `build/shadps4.exe` (main + panel 783ddf5).
+- Tool that settled where the delay sits: `NHL20_NET_CAPTURE=1` with `tools/online_test.ps1`
+  writes `data-p<N>/logs/online-*/net/events.tsv` (every bind/send/recv with UTC µs). Only
+  successful receives are logged. In a 7.4 s slow run both clients' Blaze receives stopped and
+  resumed in the same millisecond, so the hold-up was outside the game.
+- NHL 20 peer traffic is plain UDP on game port 3659 (socket bound to `SHADPS4_LOCAL_IP`), not the
+  runtime's NP P2P layer; telemetry POSTs to https://<server>:443 fail at once when nothing listens.
+## 2026-12-13 — crash report #42: game memory overwritten by a readback snapshot
+
+- **Report:** first NHL 20 crash from the launcher (runtime 0.1.1, offline Play Now, RTX 3060 Ti):
+  the game closed when resuming from the pause menu after the 1st period. `kind=exception
+  code=0xc0000005 address=0x80c4002`. No NHL 20 online game existed on the server, so offline.
+- **Where:** eboot base 0x5800000 (stack-return matching as in server20
+  `Research/NHL20-CRASHES.md`), fault **vaddr 0x28c4002**, `mov (%rdi),%rcx` with rdi = -1. The function
+  at 0x28c3fd0 is a wrapper allocator's free: it reads an 8-byte tag stored right after the block
+  (`ptr + size`, aligned to 8) that names the inner allocator, then calls its vtable +0x20. Caller
+  0x488c650 (from 0x488b800) walks a list of per-frame GPU resources (0x58-byte entries, fence check
+  through vtable +0x38) and frees up to four buffers each; here a 1 MiB block whose tag read
+  0xffffffffffffffff. So something wrote over the tag after the block.
+- **Not reproduced on this PC directly:** released 0.1.1 with the launcher's settings (readbacks
+  Relaxed, linear image readback on, `SHADPS4_BUFFER_READBACK_KIB=128`), CPU-vs-CPU Play Now,
+  1st intermission pause menu → Resume, and about 50 more pause/resume cycles: no crash (RTX 5090).
+- **Found with a detector** (diagnostic build, local branch `crash42-diagnostic`, not pushed):
+  `SHADPS4_DEBUG_WRITEBACK_RACE=1` copied the guest bytes when a readback was scheduled and compared
+  them before the GPU data was written. Only the readback-snapshot path fired, hundreds of times in
+  the menus alone: the CPU had changed a value after the snapshot was picked (for example
+  0x4501 → 0), and the snapshot then wrote the old GPU value back. Cause: `PrepareSnapshotRead` picks
+  the pages on the GPU thread, but `WriteSnapshotRead` wrote them on the faulting guest thread outside
+  any lock. Meanwhile another fault on the same page (or another page of the 128 KiB window) was
+  served and committed, the page became writable, the guest wrote it, and then the late write put old
+  GPU bytes over it. A per-frame allocator tag is exactly such a write; all ones is typical old GPU data.
+- **Also ruled out:** texture-cache GC writebacks (`SHADPS4_DEBUG_VRAM_BUDGET_MB=8192` to act like an
+  8 GB card: no GC download at all in a match); the exact (non-snapshot) readback path and image
+  downloads never fired the detector.
+- **Fix (main):** `WriteSnapshotRead` became `WaitSnapshotRead` (wait only); `CommitSnapshotRead` on the
+  GPU thread, where faults are served one at a time, writes each page's snapshot only if the page is
+  still GPU modified with the same snapshot tick, taking the current GPU-modified ranges. A page
+  another fault already served is skipped.
+- **Verified on 1.00:** with the fix and the detector, 0 hits through the menus, a Play Now 1st period,
+  the intermission and into the 2nd with pause/resume every 30 s (unfixed: hundreds before the match).
+  The clean fix build played a match with pause/resume. The crash itself was never seen here, so the
+  link to report #42 rests on the fault (a tag overwritten after its block) matching the race the
+  detector shows. NHL 17 has the same snapshot code (inherited); not changed here.
+
+## 2026-12-13 — hair and beard wedges in replays and cutscenes
+
+- **Seen:** the owner showed long dark brown/black wedges and fans of strands coming out of players'
+  heads in replays, goal celebrations and bench cutscenes (easy with Pittsburgh: dark hair, close
+  cameras). Not seen in normal gameplay cameras. (The large black triangles on the boards in the same
+  shots are the adidas logo, not a fault.)
+- **Captured:** game started with the RenderDoc layer (`VK_LAYER_PATH` to a layer JSON,
+  `VK_INSTANCE_LAYERS`), a bench close-up captured in an Instant Replay. The wedge is already in the main
+  1600x900 colour target, so it is scene geometry, not post-processing. Pixel history on wedge pixels:
+  one indexed draw (11664 indices, 3382 vertices, position R32G32B32_FLOAT, stride 36) writes them.
+- **Cause:** 264 of that draw's vertices come out of the vertex shader as NaN, and each of them is NaN in
+  the vertex buffer itself (all three floats 0xFFFFFFFF): the game hides single hair strands that way.
+  GCN drops every primitive that has a NaN vertex position; NVIDIA rasterizes it, so the strand's other
+  vertices span a triangle towards an undefined point across the screen.
+- **Fix, three tries:**
+  1. Position (0, 0, 0, 0): black polygons everywhere, also in gameplay. That point is inside every clip
+     plane, so the GPU divided 0/0.
+  2. Position (0, 0, -1, 0), then (0, 0, -1, 1e-6), meant to sit in front of the near plane so the
+     clipper cuts it off: hair was clean, but black blocks in the stands and large black wedges stayed
+     in free-roam replays, and black columns rose from the players' heads at team select. The wedges
+     pointed exactly at the screen centre: those draws turn depth clipping off (`ZclipEnable` 0 →
+     `depthClipEnable` false), so there is no near plane and the point projects to the centre. No
+     single finite point can empty a triangle when only the screen sides clip.
+  3. Final: a clip distance. The vertex shader epilogue (`CullNanPosition` in
+     `emit_spirv_special.cpp`) sets a NaN position to (0, 0, 0, 1) and writes clip distance -1e20 for
+     it, +1 for every other vertex. Clip distances apply whatever the depth-clip state, so the clipper
+     keeps only a sliver within 1e-20 of the good edge (no pixels) and drops all-NaN primitives.
+     Shaders without guest clip distances get a one-element `gl_ClipDistance`
+     (`spirv_emit_context.cpp`, left out next to guest cull distances); shaders with guest clip
+     distances get all of them set to -1e20, also the varyings that emulate them on NVIDIA. Shader
+     binary cache version 11 -> 14 (12 and 13 were test builds only).
+- **Verified (1.00, LA at Pittsburgh, RTX 5090):** team select without the black columns, a period
+  of gameplay, three Instant Replay play/rewind cycles in free-roam: no black blocks, wedges or hair
+  fans. Still seen: faint grey translucent wedges on the ice from the boards in one replay frame. A
+  capture earlier today showed the ice draw itself writing such a wedge (its half-resolution shadow
+  mask had none); not explained yet, probably not a NaN vertex.
+- NHL 17's open head-streak bug (2026-11-20) also had NaN vertices; there whole draws were skipped as a
+  test, which is not the same as dropping only the affected triangles. Worth retesting with this fix.
+
+## 2026-12-13 — NHL 17 reference files moved apart
+
+- The owner kept the NHL 17 notes and scripts that came with the runtime copy as reference, but they
+  sat next to NHL 20's own files and were read as NHL 20 facts. Moved, unchanged, to
+  `reference/nhl17/` with a README that says what each one is: `ONLINE-MODES.md`,
+  `ONLINE-RESEARCH.md`, `SERVER-CONNECTION.md` + `.example.json`, `documents/live-rink.md`, the twelve
+  `tools/*nhl17*` scripts, the two-player launchers (`player-launchers/`, `build_player_launchers.ps1`,
+  `launch_multiplayer_player.ps1`, `MultiplayerLauncher.cs`) and `nvidia_power_profile.py`.
+- Checked first that no NHL 20 script, packaging step or build file uses them (only NHL 17 scripts
+  called each other; `run_nhl20_online.ps1` only named one in a comment). `tools/start/`,
+  `package_release.ps1`, `tools/release/` and `RELEASING.md` stay: they were rewritten for NHL 20 and
+  built its releases. README section "NHL 17 reference files" replaces the old "Inherited" list.
+
+## 2026-12-13 (evening) — grey ice wedges and long black hair strands: two more causes
+
+Found with the owner's RenderDoc captures of free-roam replays (team Pittsburgh, 1.00), replayed and
+inspected with qrenderdoc Python scripts (pixel history, post-VS data, vertex-shader stepping).
+
+- **Grey wedges on the ice are hair too.** Pixel history on a grey wedge led to a player-mesh draw
+  (skinned in the shader: 16-byte skin records, 3x4 bone matrices). Its position stream, copied from
+  guest memory at draw time, held 246 hidden vertices out of 525. Most were NaN, but a few were huge
+  finite numbers instead (for example `0xfd102601 0xfd175201 0xfd102d2d`, -1.2e37, and
+  `0x6ab56ad7`, 1.1e26). Those passed the NaN cull and stretched over the ice. Skin records and
+  bone matrices were valid. Fix: the epilogue cull (`CullJunkPosition`, was `CullNanPosition`)
+  now also drops a vertex whose clip-space position has a component above 1e18 in magnitude
+  (infinity included). Shader binary cache version 14 -> 15.
+- **Long black strands in replay close-ups: the hot-page check.** With the cull above, a close-up of
+  a Pittsburgh player still showed long black hair strands to the screen edge. In that hair draw
+  (2809 vertices) 2141 were NaN (culled) and 668 finite, but 319 of the finite ones were at skate
+  height or about 1 m above the head, mixed vertex by vertex with correct ones; all bones agreed
+  on one head position. No copy wrote that data during the captured frame, so the GPU copy was
+  older than the frame. Turning hot pages off (temporary test switch) removed the strands.
+  Cause: `cff54c7d` (NHL 17 performance, 2026-11-21) checks a hot page (rewritten every frame,
+  left unprotected) only once per guest submission. Nothing tracks writes to an unprotected page,
+  so when the game rewrites one between two draws of the same submission, the later draws read
+  the stale copy. NHL 20 refills hair vertex data per player, so the next player drew with the
+  previous player's hair positions. Fix: every upload checks the hot pages again (in place
+  compare, copy only when changed); the per-submission skip (`hot_checked`, `last_check_frame`)
+  is removed. The same skip is in NHL 17's runtime and may be behind its open head streaks.
+
+## 2026-12-13 (night) — the real cause of the hair defects: Relaxed readbacks
+
+Correction to the evening section: the hot-page change is not proven. Bench strands still showed
+in gameplay captures taken with it in place, and the clean results with hot pages off were single
+runs of a defect that changes on every model load.
+
+How it was found (team select, LA vs Pittsburgh, 1.00, candidate build with the cull and hot-page
+change, game memory read with ReadProcessMemory, jerseys switched through the pad pipe):
+
+- **Hair positions are written once per model load, by the game's CPU code.** The drawn hair copies
+  (Pittsburgh #87: 526 points, stride 16, read from guest memory at draw time; LA: 525 points and
+  7017 points, stride 36) do not change between frames. A runtime log of every GPU buffer write and
+  readback (`SHADPS4_DEBUG_LOG_GPU_WRITES`, temporary) showed no GPU write on the bad copies.
+- **The bad copies are the right hair with the wrong head offset.** Shown points were at skate
+  height (head height subtracted), at twice the head height (added twice) or junk (about 1e38),
+  mixed point by point; points hidden as NaN varied from load to load (LA 7017 mesh: 7017, 6943,
+  5559, 5608 or 2 NaN). Defects appeared mostly on the first load of a player model after boot;
+  switching jerseys on the same player reused the result.
+- **Readback mode decides it.** NHL 20's config uses `readbacks_mode: 1` (Relaxed). In Relaxed,
+  pages the GPU wrote are not read-protected (`RegionManager::GetPageOp` tracks GPU pages only in
+  Precise), so the game's CPU reads stale memory when it reads GPU results; only a CPU write to such
+  a page brings the GPU data back. The hair setup evidently reads GPU results (likely the posed head
+  or helmet).
+  - Relaxed, fresh boot: 37 Pittsburgh hair copies in memory, many broken (y up to 3.7, down to
+    -1.8, junk 1.8e38); the owner saw strands, face streaks and a hair blob under a skate.
+  - Precise (`readbacks_mode: 2`), two fresh boots: every hair copy correct at head height
+    (1.67-1.85), no NaN points at all, also after six jersey changes; the owner checked a replay
+    and saw no defect.
+  So the NaN "hidden points" were never the game hiding hair: they were stale data too.
+- **Frame rate (RTX 5090, nothing else running, CPU vs CPU match, `SHADPS4_LOG_FRAME_STATS`):**
+  Relaxed 59.8 fps average over 85 gameplay seconds, Precise 58.7; the difference is in the
+  30 fps cutscene seconds (whistles, faceoffs), which land differently per match. One hitch at the
+  same point early in the match: 483 ms in Precise, 134 ms in Relaxed. Slower machines not measured.
+- **Fix:** NHL 20 runs with Precise readbacks. The start program sets `readbacks_mode` 2 on every
+  launch (existing players switch too), as do `tools/run_nhl20_game.ps1` and the release default
+  config. The 1e18 cull and the hot-page change from the evening are dropped: both treated
+  symptoms of these stale reads (patch kept outside the repository); the NaN cull from `a48fdcda`
+  stays, because GCN culls NaN positions.
+- NHL 17 also runs Relaxed (nhl17 `tools/release/defaults/user/config.json`); its open head streaks
+  may have the same cause. Not checked on NHL 17 yet (cross-project rule).
+
+## 2026-12-14 — Online Versus stuck before matchmaking: the microphone read held the voice lock
+
+**Symptom.** Two local clients (and sometimes one alone) stuck after "Play Online Versus": 45–70 s
+on a dark screen before Game Setup, then FINDING OPPONENT forever. It worked earlier the same
+evening and in 9 of 10 runs on 2026-12-13, then failed every time for hours. The same happened
+with the runtime that passed on 2026-12-13 and with older and newer server builds, so neither the
+server nor the live-rink code was the cause.
+
+**How it was found.**
+- Server Blaze captures (`components/Blaze/.runtime/captures`): good run = 4/45 reply + 4/20, then
+  4/65, 4/15, 4/177 … within 5 s. Stuck run: the same 4/20 (byte-identical apart from ids), then the
+  client sends nothing. The runtime's net capture (`NHL20_NET_CAPTURE=1`, events.tsv) confirmed the
+  client really sent nothing (not a relay delay).
+- `online.stdout.log`: SimThread's last line is `sceNpPollAsync req 0x20000001`; in good runs the
+  next lines are the `DS socket` creation and bind on 3659. So SimThread blocked in between.
+- Thread stacks without a debugger (lldb attach killed the client): a PowerShell helper suspends one
+  thread for a moment, reads RIP/RSP and the stack, and marks values inside shadPS4.exe and the
+  eboot (eboot base = the address where `Game_Clock` sits minus 0x4e23e26; this ELF's vaddr starts
+  at 0, `artifacts/eboot.elf`). Return addresses checked against the call before them (capstone).
+- SimThread: 0x34d1600 area (`"voipgroup manager crit"`) → 0xda5a0 → lock wrapper 0x29285b0 →
+  import → host wait. It waits for the VoIP critical section at `[0x63a40f8]+0x180`.
+- VoIP thread: holds that section and calls an AudioIn import (0x38accae, `sceAudioInGetSilentState`)
+  → host waits on a mutex.
+- VoIPAudioIn thread: in `sceAudioInInput` → `SDLInPortBackend::Read`, which waited up to 1000 ×
+  `SDL_Delay(1)` (about 1–15 s) for microphone data **while holding `port->mutex`**, returned 0, and
+  was called again at once. `sceAudioInGetSilentState` takes the same mutex, so it practically never
+  got it while the microphone delivered nothing.
+- The owner's default microphone is a wireless headset (Astro A50); asleep or off it delivers no
+  data. That explains "works sometimes": the stall depended on the headset, not on the code.
+
+**Fix (`src/core/libraries/audio/`).**
+- `sceAudioInGetSilentState` no longer locks the port: `IsAvailable()` only reads what was fixed
+  when the port opened.
+- `Read` waits at most about one grain (samples/freq, +50 %), then returns a full grain with silence
+  for whatever the device has not delivered, like a PS4 input port.
+
+**Checked (two NHL 20 1.00 clients on one PC, headset still silent, runtime live-rink 5fd3537d):**
+both reached Game Setup about 10 s after Play Online Versus; paired; puck drop 45 s after Start
+Game; full match at 60 FPS in play (34–42 FPS in close-up cutscenes, two clients on one GPU),
+intermissions resumed by themselves, the same 0–1 end screen on both, no lost connection; the
+server stored the result (match 2, type 22) and ratings 1000→1016 / 984; both hubs showed the new
+record. A second match on the next build started the same way.
+
+**Live rink goals.** In that match the game's score went 0–0 → 1–0, but the puck-inside-the-net
+check never fired, so the live file had no goals. Goals now come from the score the runtime already
+reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
+defends (`homeDefends`).
