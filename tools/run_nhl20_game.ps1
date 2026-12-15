@@ -20,8 +20,7 @@ param(
     # Render resolution: 900p is NHL 20's own scene size (1600x900, scaled to 1920x1080); the others
     # apply patches\resolution\nhl20-resolution-<choice>.xml (see patches\README.md).
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
-    # Emulated display refresh. Players stay on 60: at 120 NHL 20's game clock runs at about half speed
-    # (devlog.md, "Frame rate 120"). 120 is kept only for research.
+    # Experimental 120 Hz for offline play and real-time cutscenes.
     [ValidateSet(60, 120)][int]$FrameRate = 60
 )
 $ErrorActionPreference = 'Stop'

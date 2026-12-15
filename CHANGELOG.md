@@ -8,6 +8,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
+
+- Choose 120 fps in NHL 20 settings with launcher 0.20.1 or newer. The default stays at 60 fps. Use 60 fps online.
+- Real-time cutscenes and menus can now run at full refresh. Wide arena shots and some scenes after whistles still drop below 120 fps.
+- Reduced texture lookup work and GPU readback stalls. Late frames can use an empty refresh interval.
+
 ## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
 
 - **F3 panel: looking for a match and chat with anyone.** The CrossCreaseNet panel (0.2.0 plus a fix) can post that you are looking for an Online Versus match (any mode, Competitive or Casual) and shows other NHL 20 players' posts with a Play button that sends them a challenge. You can write to players who are not your friends (click them in NHL 20 players); their chats appear under Messages. The account page has "Players who are not my friends can message me" (on by default). Also fixes the game closing when "Make a sign-in code" or "Disconnect Discord" was pressed in the panel.
