@@ -8,6 +8,7 @@
 #include "common/polyfill_thread.h"
 #include "core/libraries/videoout/video_out.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <queue>
@@ -32,7 +33,7 @@ struct VideoOutPort {
     std::mutex port_mutex;
     std::condition_variable vo_cv;
     std::condition_variable vblank_cv;
-    int flip_rate = 0;
+    std::atomic<int> flip_rate{0};
     int prev_index = -1;
     std::array<u32, MaxDisplayBuffers> pending_flips{};
     bool is_open = false;
@@ -135,6 +136,7 @@ private:
     void PresentThread(std::stop_token token);
 
     std::mutex mutex;
+    std::condition_variable flip_ready;
     VideoOutPort main_port{};
     std::jthread present_thread;
     std::queue<Request> requests;
