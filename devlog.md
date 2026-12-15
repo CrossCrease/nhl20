@@ -1,5 +1,36 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-15 — Document measured 120 Hz gameplay and remaining scene limits.
+
+Final 1.00 900p Pittsburgh at Calgary, CPU Play Now, -FrameStats without -ProfileScopes. Grouped frame stats by sceVideoOutSetFlipRate. First rate 0 stretch through the whistle: 48 samples, mean 119.98 fps, minimum 118.98. Scoreboard 19:40 to 18:50 over 10.16 seconds. First five arena samples averaged 43.28 (34.1–48). First post-whistle rate 1 stretch: 9 samples, 93.08 average, low 45.04. Next rate 0 sample 62.66 then 119+. Variations in camera and system load limit comparisons. This was not a full game benchmark.
+
+## 2026-12-15 — Keep the GPU command thread running during single-page CPU reads.
+
+Compared two profiled 1.00 CPU Play Now runs, Pittsburgh at Calgary 900p. After changing single-page reads to use the synchronized snapshot path, first 25 one-second samples starting at the first gameplay interval over 1.05M recorded commands averaged 119.84 vs 108.10 fps. Clock 19:52 to 19:27 in 5.09 s. First five entrance samples over and following 950k commands averaged 33.86 vs 30.72. This is a shared machine and the game varies between runs. Read faults no longer mark pages CPU dirty. Exact fallback and validation of GPU ownership at commit remain.
+
+## 2026-12-15 — Reduce repeated texture searches and layout calculations during rendering.
+
+NHL 20 1.00 Pittsburgh at Calgary 900p, -ProfileScopes with another session active. Tested the first-page exact lookup and per-binding layout reuse through intros, faceoff and play. The arena shot still took 28–36 fps for roughly 4800 draws per frame. In one 1003 ms interval 30 buffer downloads blocked the GPU thread for 281 ms, with 36 guest reads across job threads. No isolated speedup established.
+
+## 2026-12-15 — Experimental 120 Hz pacing
+
+CUSA15447 01.00, offline CPU Play Now, Pittsburgh at Calgary, 900p, Ryzen 9800X3D and RTX 5090.
+Used run_nhl20_game.ps1 -BaseOnly -FrameRate 120 -FrameStats and timed control_nhl20.ps1 screenshots.
+The packaged start program fixed the frequency at 60. It now accepts 60 (default) or 120.
+The baseline logged rate 1 at 60 fps in menus and rate 0 in play. A rate 0 request alone
+does not guarantee 120 frames. The first uncapped build showed both goalie introductions near
+120 and 19:32 to 18:43 in 10.16 real seconds during play. This did not reproduce the earlier
+half-speed observation. The opening rush still missed refreshes.
+The driver now handles rate 1 like rate 0 only at 120 Hz. After an empty slot it sends the
+vblank event and waits for one late frame until the next deadline. No duplicate frames are generated.
+The first recovery test hit a Vulkan device loss in the intro while a full build was running.
+On the repeat without concurrent compilation the same build passed that scene. Cause unknown.
+The entrance was still expensive (roughly 30–52 fps), goalie introductions reached 120,
+and play after the initial rush sampled 116.84, 118.46 and 117.84 fps with 19:20, 18:55,
+18:30 on the clock at 5.09 second intervals. This is a target, not a sustained minimum.
+Online and updates untested. Windows cross-drive worktrees need the local CMake cache option
+ALSOFT_UPDATE_BUILD_VERSION=OFF because OpenAL prepends its source tree to an absolute gitdir.
+
 ## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
 
 Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
