@@ -659,6 +659,35 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   made-up values; in a running game so far only in NHL 17.
 - Not seen yet: `icings` going up, a major or misconduct, an online match with the new reader.
 
+## 2026-12-15 - Online Versus, reciprocal instructions behind switch jumps
+
+The owner reports that Zen 3 versus Zen 5 still loops after the 0.2.1 change. The earlier conclusion that
+all 105 extra matches were data was wrong. Overwriting *all* gaps was unsafe and proved nothing about
+each individual site. AMD's [architecture manual, volume 1](https://docs.amd.com/api/khub/documents/sfvvekC9mDflu6vd3R0NXA/content)
+bounds the approximation error. It does not guarantee identical bits across CPUs.
+
+- Re-unpacked the local CUSA15447 01.00 eboot with tools/self2elf.py and compared its SHA-256 with the
+  research ELF. Used iced-x86 to count VRCPPS (753) and VRSQRTPS (1,769) before the constants, then
+  followed branches from the unwind header (0x54c4544) and independently decoded the signed relative
+  switch tables. The seven functions with missing paths have dispatch offsets 0x296c7a6 (5 sites),
+  0x32b81b3 (1), 0x331655f (30), 0x3322a8f (22 through three nested switches), 0x33241f2 (38),
+  0x33588e0 (1) and 0x3d7c169 (2). The offsets are evidence for this build only.
+- The old resolver required adjacent CMP and branch, an unchanged index and adjacent load/add.
+  The Windows reciprocal pass now also traces scheduled instructions, copies and a guarded frame
+  reload. It checks the guard flags and targets and keeps indirect branches conservative for relocation.
+  No raw gap writes. Both clients on Windows x64, Ryzen 7 9800X3D, logged 2,522 sites vs 2,423 before,
+  2,260 table rewrites and 262 traps, zero unsupported. The gain matches 96 four-byte and three
+  five-byte instructions. Build via tools/build_windows.ps1 -NoLto, with ALSOFT_UPDATE_BUILD_VERSION
+  off in the local CMake cache because OpenAL combined two drive letters in a Git dependency.
+- Two isolated test clients against the local development server reached Online Versus gameplay,
+  16:53 of the first period at 60 FPS and a goal celebration at 12:08 before closing the test.
+- Negative control on the same machine and local server, same matchup. A separate disposable build
+  XORed the low bit of each result lane only on the newly identified fallback paths on player 2.
+  Twelve distinct sites ran (including 0x3323b17, 0x3323b40, 0x3326914 and 0x332693c). The clients
+  returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
+  absent from source and the tester executable. This shows that these paths can split the match.
+  A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
+
 ## 2026-12-15 - individual scoring (1.00)
 
 Compared the 81 signed integers in Player_GoalsScored and Player_GoalsAssisted with

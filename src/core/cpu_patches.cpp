@@ -163,7 +163,10 @@ static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
         }
         trap = it->second;
     }
-    ++*trap.hits;
+    if (++*trap.hits == 1) {
+        LOG_DEBUG(Core, "First approximate reciprocal fallback at {:#x}",
+                  reinterpret_cast<u64>(code_address));
+    }
     const u64 hits = ++reciprocal_trap_hits;
     if ((hits & (hits - 1)) == 0 && hits >= 1024) {
         LOG_WARNING(Core, "Approximate reciprocal fallback has run {} times", hits);
@@ -1689,7 +1692,7 @@ bool WritesRegister(const DecodedCodeInstruction& decoded, ZydisRegister reg) {
 
 std::optional<std::vector<uintptr_t>> ResolveBoundedJumpTable(
     const DecodedFunction& function, uintptr_t branch_address, uintptr_t function_start,
-    uintptr_t function_end, uintptr_t segment_start, uintptr_t segment_end) {
+    uintptr_t function_end, uintptr_t segment_start, uintptr_t segment_end, bool scheduled = false) {
     const auto branch = function.instructions.find(branch_address);
     if (branch == function.instructions.end() ||
         branch->second.instruction.mnemonic != ZYDIS_MNEMONIC_JMP ||
@@ -1708,10 +1711,10 @@ std::optional<std::vector<uintptr_t>> ResolveBoundedJumpTable(
                    : function.instructions.end();
     };
 
-    constexpr size_t MaxInterveningInstructions = 4;
+    const size_t max_intervening = scheduled ? 256 : 4;
     auto add = function.instructions.end();
     auto pattern_cursor = branch;
-    for (size_t count = 0; count <= MaxInterveningInstructions; ++count) {
+    for (size_t count = 0; count <= max_intervening; ++count) {
         const auto candidate = previous_contiguous(pattern_cursor);
         if (candidate == function.instructions.end()) {
             break;
@@ -1724,7 +1727,9 @@ std::optional<std::vector<uintptr_t>> ResolveBoundedJumpTable(
             add = candidate;
             break;
         }
-        if (WritesRegister(decoded, target_reg) || IsControlFlowTerminator(decoded.instruction)) {
+        if (WritesRegister(decoded, target_reg) || IsControlFlowTerminator(decoded.instruction) ||
+            (scheduled && (decoded.instruction.meta.category == ZYDIS_CATEGORY_CALL ||
+                           decoded.instruction.meta.category == ZYDIS_CATEGORY_COND_BR))) {
             return std::nullopt;
         }
         pattern_cursor = candidate;
@@ -1734,7 +1739,21 @@ std::optional<std::vector<uintptr_t>> ResolveBoundedJumpTable(
     }
     const ZydisRegister table_reg = add->second.operands[1].reg.value;
 
-    const auto load = previous_contiguous(add);
+    auto load = previous_contiguous(add);
+    if (scheduled) {
+        for (size_t n = 0; load != function.instructions.end() && n < 16; ++n) {
+            const auto& op = load->second;
+            if (WritesRegister(op, target_reg)) {
+                break;
+            }
+            if (WritesRegister(op, table_reg) || op.instruction.meta.category == ZYDIS_CATEGORY_CALL ||
+                op.instruction.meta.category == ZYDIS_CATEGORY_COND_BR ||
+                IsControlFlowTerminator(op.instruction)) {
+                return std::nullopt;
+            }
+            load = previous_contiguous(load);
+        }
+    }
     if (load == function.instructions.end() ||
         load->second.instruction.mnemonic != ZYDIS_MNEMONIC_MOVSXD ||
         load->second.operands[0].type != ZYDIS_OPERAND_TYPE_REGISTER ||
@@ -1751,39 +1770,143 @@ std::optional<std::vector<uintptr_t>> ResolveBoundedJumpTable(
     std::optional<size_t> table_size;
     std::optional<uintptr_t> guarded_path_start;
     auto cursor = load;
-    for (size_t count = 0; count < MaxPatternInstructions; ++count) {
-        cursor = previous_contiguous(cursor);
-        if (cursor == function.instructions.end()) {
-            break;
-        }
-        const auto& decoded = cursor->second;
-        if (decoded.instruction.mnemonic == ZYDIS_MNEMONIC_CMP &&
-            decoded.operands[0].type == ZYDIS_OPERAND_TYPE_REGISTER &&
-            IsSameRegister(decoded.operands[0].reg.value, index_reg) &&
-            decoded.operands[1].type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
-            const uintptr_t next_address = decoded.address + decoded.instruction.length;
-            const auto bounds_branch = function.instructions.find(next_address);
-            if (bounds_branch == function.instructions.end()) {
-                return std::nullopt;
-            }
-            const s64 bound = decoded.operands[1].imm.is_signed
-                                  ? decoded.operands[1].imm.value.s
-                                  : static_cast<s64>(decoded.operands[1].imm.value.u);
-            if (bound < 0) {
-                return std::nullopt;
-            }
-            if (bounds_branch->second.instruction.mnemonic == ZYDIS_MNEMONIC_JNBE) {
-                table_size = static_cast<size_t>(bound) + 1;
-            } else if (bounds_branch->second.instruction.mnemonic == ZYDIS_MNEMONIC_JNB) {
-                table_size = static_cast<size_t>(bound);
-            } else {
-                return std::nullopt;
-            }
-            guarded_path_start = next_address + bounds_branch->second.instruction.length;
-            break;
-        }
-        if (WritesRegister(decoded, index_reg)) {
+    if (scheduled) {
+        if (load->second.operands[1].mem.disp.value != 0 ||
+            IsSameRegister(table_reg, target_reg)) {
             return std::nullopt;
+        }
+        // Trace the switch index back through copies. Keep the guard and dispatch in one
+        // straight-line path, apart from the unsigned out-of-range branch itself.
+        auto index = index_reg;
+        auto guard = function.instructions.end();
+        const ZydisDecodedOperand* spill = nullptr;
+        for (size_t n = 0; n < MaxPatternInstructions; ++n) {
+            cursor = previous_contiguous(cursor);
+            if (cursor == function.instructions.end()) {
+                return std::nullopt;
+            }
+            const auto& op = cursor->second;
+            const auto mnemonic = op.instruction.mnemonic;
+            const auto& dst = op.operands[0];
+            const auto& src = op.operands[1];
+            if (mnemonic == ZYDIS_MNEMONIC_JNBE || mnemonic == ZYDIS_MNEMONIC_JNB) {
+                if (guard != function.instructions.end()) {
+                    return std::nullopt;
+                }
+                guard = cursor;
+                continue;
+            }
+            if (IsControlFlowTerminator(op.instruction) ||
+                op.instruction.meta.category == ZYDIS_CATEGORY_COND_BR ||
+                op.instruction.meta.category == ZYDIS_CATEGORY_CALL) {
+                return std::nullopt;
+            }
+            if (guard != function.instructions.end() && mnemonic == ZYDIS_MNEMONIC_CMP &&
+                src.type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
+                if (src.imm.value.u > 4096) {
+                    return std::nullopt;
+                }
+                if (spill) {
+                    if (dst.type != ZYDIS_OPERAND_TYPE_MEMORY || dst.mem.base != spill->mem.base ||
+                        dst.mem.index != ZYDIS_REGISTER_NONE || dst.size != spill->size ||
+                        dst.mem.disp.value != spill->mem.disp.value) {
+                        return std::nullopt;
+                    }
+                } else if (dst.type != ZYDIS_OPERAND_TYPE_REGISTER) {
+                    return std::nullopt;
+                } else if (!IsSameRegister(dst.reg.value, index)) {
+                    // The compiler may have saved the compared register before the guard.
+                    auto copy = cursor;
+                    for (size_t i = 0; i < 8; ++i) {
+                        copy = previous_contiguous(copy);
+                        if (copy == function.instructions.end()) {
+                            return std::nullopt;
+                        }
+                        const auto& prior = copy->second;
+                        if (prior.instruction.mnemonic == ZYDIS_MNEMONIC_MOV &&
+                            prior.operands[0].type == ZYDIS_OPERAND_TYPE_REGISTER &&
+                            prior.operands[0].reg.value == index &&
+                            prior.operands[1].type == ZYDIS_OPERAND_TYPE_REGISTER &&
+                            prior.operands[1].reg.value == dst.reg.value) {
+                            guarded_path_start = prior.address + prior.instruction.length;
+                            break;
+                        }
+                        if (WritesRegister(prior, index) || WritesRegister(prior, dst.reg.value) ||
+                            prior.instruction.meta.category != ZYDIS_CATEGORY_DATAXFER) {
+                            return std::nullopt;
+                        }
+                    }
+                    if (!guarded_path_start) {
+                        return std::nullopt;
+                    }
+                }
+                table_size = src.imm.value.u +
+                             (guard->second.instruction.mnemonic == ZYDIS_MNEMONIC_JNBE);
+                if (!guarded_path_start) {
+                    guarded_path_start = op.address + op.instruction.length;
+                }
+                break;
+            }
+            if (guard != function.instructions.end()) {
+                const auto* flags = op.instruction.cpu_flags;
+                if (flags && ((flags->modified | flags->set_0 | flags->set_1 | flags->undefined) &
+                              (ZYDIS_CPUFLAG_CF | ZYDIS_CPUFLAG_ZF))) {
+                    return std::nullopt;
+                }
+            }
+            if (spill) {
+                return std::nullopt;
+            }
+            if (WritesRegister(op, index)) {
+                if ((mnemonic != ZYDIS_MNEMONIC_MOV && mnemonic != ZYDIS_MNEMONIC_MOVZX) ||
+                    dst.type != ZYDIS_OPERAND_TYPE_REGISTER || dst.size < 32) {
+                    return std::nullopt;
+                }
+                if (src.type == ZYDIS_OPERAND_TYPE_REGISTER) {
+                    index = src.reg.value;
+                } else if (src.type == ZYDIS_OPERAND_TYPE_MEMORY &&
+                           src.mem.base == ZYDIS_REGISTER_RBP && src.mem.index == ZYDIS_REGISTER_NONE) {
+                    spill = &src;
+                } else {
+                    return std::nullopt;
+                }
+            }
+        }
+    } else {
+        for (size_t count = 0; count < MaxPatternInstructions; ++count) {
+            cursor = previous_contiguous(cursor);
+            if (cursor == function.instructions.end()) {
+                break;
+            }
+            const auto& decoded = cursor->second;
+            if (decoded.instruction.mnemonic == ZYDIS_MNEMONIC_CMP &&
+                decoded.operands[0].type == ZYDIS_OPERAND_TYPE_REGISTER &&
+                IsSameRegister(decoded.operands[0].reg.value, index_reg) &&
+                decoded.operands[1].type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
+                const uintptr_t next_address = decoded.address + decoded.instruction.length;
+                const auto bounds_branch = function.instructions.find(next_address);
+                if (bounds_branch == function.instructions.end()) {
+                    return std::nullopt;
+                }
+                const s64 bound = decoded.operands[1].imm.is_signed
+                                      ? decoded.operands[1].imm.value.s
+                                      : static_cast<s64>(decoded.operands[1].imm.value.u);
+                if (bound < 0) {
+                    return std::nullopt;
+                }
+                if (bounds_branch->second.instruction.mnemonic == ZYDIS_MNEMONIC_JNBE) {
+                    table_size = static_cast<size_t>(bound) + 1;
+                } else if (bounds_branch->second.instruction.mnemonic == ZYDIS_MNEMONIC_JNB) {
+                    table_size = static_cast<size_t>(bound);
+                } else {
+                    return std::nullopt;
+                }
+                guarded_path_start = next_address + bounds_branch->second.instruction.length;
+                break;
+            }
+            if (WritesRegister(decoded, index_reg)) {
+                return std::nullopt;
+            }
         }
     }
     if (!table_size) {
@@ -1933,8 +2056,14 @@ DecodedFunction DecodeFunction(uintptr_t function_start, uintptr_t function_end,
             if (resolved_indirect_branches.contains(branch_address)) {
                 continue;
             }
-            const auto targets = ResolveBoundedJumpTable(function, branch_address, function_start,
-                                                         function_end, segment_start, segment_end);
+            auto targets = ResolveBoundedJumpTable(function, branch_address, function_start,
+                                                   function_end, segment_start, segment_end);
+            if (!targets && static_pass_reciprocal_only) {
+                targets = ResolveBoundedJumpTable(function, branch_address, function_start,
+                                                  function_end, segment_start, segment_end, true);
+                // Discover more code without allowing relocation across indirect targets.
+                function.has_indirect_branch |= targets.has_value();
+            }
             if (!targets) {
                 continue;
             }
@@ -1951,7 +2080,7 @@ DecodedFunction DecodeFunction(uintptr_t function_start, uintptr_t function_end,
             break;
         }
     }
-    function.has_indirect_branch = indirect_branches.size() != resolved_indirect_branches.size();
+    function.has_indirect_branch |= indirect_branches.size() != resolved_indirect_branches.size();
     return function;
 }
 
