@@ -189,6 +189,10 @@ variables like the team's, but int32[81]: index 0 unused, 1-40 home, 41-80 away.
 FNV-1 hash; the text is found once per match in the game's table of hashed texts
 (`[u32 hash, u32 unused, char* text]` on the heap; a text counts only when it gives the hash again).
 
+**A power-play goal.** `Player_PenaltySecondsRemaining` keeps running to the end of the two minutes after a
+power-play goal has let the player out (NHL 17 1.00, 2026-12-15: goal at 9:22, `Team_OnPowerPlay` 0, timer
+until 8:43). So when `Team_PPGoals` goes up, the reader drops the other team's minor with the least time left.
+
 **Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
 offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
 the same for icing; it was not seen going up yet.

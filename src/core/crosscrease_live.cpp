@@ -651,6 +651,49 @@ bool ReadPenalties(u64 base, const Layout& l, s64 ms, std::vector<Penalty>* pena
     return true;
 }
 
+// A goal on the power play ends the minor penalty with the least time left, but the game's timer of
+// that player keeps running to the end. Takes him out of the timers. Kept by StatsLoop for as long
+// as it runs: the cutscene after the goal can look like the end of the match.
+struct Freed {
+    s32 goals[2]{-1, -1};                // power-play goals of home, away
+    std::array<s32, PLAYERS> released{}; // the timer of a player who is out already, 0: none
+
+    void Apply(const Json& values, const std::vector<Penalty>& penalties, PlayerValues* seconds) {
+        const auto minor = [&](s32 player) {
+            const auto last = std::find_if(penalties.rbegin(), penalties.rend(),
+                                           [&](const Penalty& p) { return p.player == player; });
+            return last == penalties.rend() || last->minutes == 2 || last->minutes == 4;
+        };
+        for (s32 player = 1; player < PLAYERS; player++) {
+            const s32 left = (*seconds)[player];
+            // Over, or a new penalty.
+            released[player] = released[player] > 0 && left <= released[player] + 1 ? left : 0;
+        }
+        for (s32 team = 0; team < 2 && values.contains("ppGoals"); team++) {
+            const s32 now = values["ppGoals"][1 - team].get<s32>();
+            if (goals[1 - team] >= 0 && now > goals[1 - team]) {
+                s32 first = 0;
+                for (s32 i = 1; i <= PLAYERS_PER_TEAM; i++) {
+                    const s32 player = team * PLAYERS_PER_TEAM + i, left = (*seconds)[player];
+                    if (left > 0 && left <= 120 && released[player] == 0 && minor(player) &&
+                        (first == 0 || left < (*seconds)[first])) {
+                        first = player;
+                    }
+                }
+                if (first != 0) {
+                    released[first] = (*seconds)[first];
+                }
+            }
+            goals[1 - team] = now;
+        }
+        for (s32 player = 1; player < PLAYERS; player++) {
+            if (released[player] > 0) {
+                (*seconds)[player] = 0;
+            }
+        }
+    }
+};
+
 // Penalties and the penalty box, for StatsLoop.
 struct PenaltyReader {
     std::vector<Penalty> penalties;
@@ -660,7 +703,8 @@ struct PenaltyReader {
     s32 box_period = -1, box_ticks = 0;
     bool box_known = false;
 
-    void Read(u64 base, const Layout& l, const Records& records, s64 ms) {
+    void Read(u64 base, const Layout& l, const Records& records, const Json& values, Freed* freed,
+              s64 ms) {
         PlayerValues seconds{}, numbers{}, hashes{};
         const bool have_numbers = ReadPlayerValues(base, l, records[JERSEY], &numbers);
         const bool have_names = ReadPlayerValues(base, l, records[LAST_NAME], &hashes);
@@ -695,6 +739,9 @@ struct PenaltyReader {
         std::vector<std::array<s32, 3>> now;
         const bool have_box =
             have_numbers && ReadPlayerValues(base, l, records[PENALTY_SECONDS], &seconds);
+        if (have_box) {
+            freed->Apply(values, penalties, &seconds);
+        }
         for (int player = 1; have_box && player < PLAYERS; player++) {
             if (seconds[player] > 0 && seconds[player] <= 1800 && now.size() < 8) {
                 now.push_back({player > PLAYERS_PER_TEAM ? 1 : 0, number(player), seconds[player]});
@@ -735,6 +782,7 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
     const Layout& l = *layout;
     Records records{};
     PenaltyReader penalties;
+    Freed freed;
     u32 shown = 0;
     u32 found_for = 0;
     Clock::time_point next_scan = Clock::now();
@@ -806,7 +854,7 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             last = Json();
             penalties.box_known = false;
         }
-        penalties.Read(base, l, records, ms);
+        penalties.Read(base, l, records, values, &freed, ms);
         if (values.empty() || values == last) {
             continue;
         }

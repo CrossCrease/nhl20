@@ -654,4 +654,7 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   reason, not by its address; the upper half of a name-table hash word is not always 0, so only 32 bits compare.
 - A second match starts with an empty penalty list. `offsides` went up at an offside whistle. One player can get two
   penalties at once ("Obstruction - Tripping" and "Tripping", seen in NHL 17), so the obstruction kinds keep their own name.
+- A power-play goal lets the player out, but `Player_PenaltySecondsRemaining` keeps running (seen in NHL 17). The
+  reader (`Freed`) drops the other team's minor with the least time left when `Team_PPGoals` goes up. Tested with
+  made-up values; in a running game so far only in NHL 17.
 - Not seen yet: `icings` going up, a major or misconduct, an online match with the new reader.
