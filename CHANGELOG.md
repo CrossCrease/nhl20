@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Keep the GPU command thread running during single-page CPU reads.
+
 - Reduce repeated texture searches and layout calculations during rendering.
 
 - Added experimental 120 fps for offline play, menus and real-time cutscenes, with recovery for late frames. The default remains 60.

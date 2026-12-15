@@ -1,5 +1,9 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-15 — Keep the GPU command thread running during single-page CPU reads.
+
+Compared two profiled 1.00 CPU Play Now runs, Pittsburgh at Calgary 900p. After changing single-page reads to use the synchronized snapshot path, first 25 one-second samples starting at the first gameplay interval over 1.05M recorded commands averaged 119.84 vs 108.10 fps. Clock 19:52 to 19:27 in 5.09 s. First five entrance samples over and following 950k commands averaged 33.86 vs 30.72. This is a shared machine and the game varies between runs. Read faults no longer mark pages CPU dirty. Exact fallback and validation of GPU ownership at commit remain.
+
 ## 2026-12-15 — Reduce repeated texture searches and layout calculations during rendering.
 
 NHL 20 1.00 Pittsburgh at Calgary 900p, -ProfileScopes with another session active. Tested the first-page exact lookup and per-binding layout reuse through intros, faceoff and play. The arena shot still took 28–36 fps for roughly 4800 draws per frame. In one 1003 ms interval 30 buffer downloads blocked the GPU thread for 281 ms, with 36 guest reads across job threads. No isolated speedup established.
