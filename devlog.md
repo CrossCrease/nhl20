@@ -1,5 +1,24 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-15 — Experimental 120 Hz pacing
+
+CUSA15447 01.00, offline CPU Play Now, Pittsburgh at Calgary, 900p, Ryzen 9800X3D and RTX 5090.
+Used run_nhl20_game.ps1 -BaseOnly -FrameRate 120 -FrameStats and timed control_nhl20.ps1 screenshots.
+The packaged start program fixed the frequency at 60. It now accepts 60 (default) or 120.
+The baseline logged rate 1 at 60 fps in menus and rate 0 in play. A rate 0 request alone
+does not guarantee 120 frames. The first uncapped build showed both goalie introductions near
+120 and 19:32 to 18:43 in 10.16 real seconds during play. This did not reproduce the earlier
+half-speed observation. The opening rush still missed refreshes.
+The driver now handles rate 1 like rate 0 only at 120 Hz. After an empty slot it sends the
+vblank event and waits for one late frame until the next deadline. No duplicate frames are generated.
+The first recovery test hit a Vulkan device loss in the intro while a full build was running.
+On the repeat without concurrent compilation the same build passed that scene. Cause unknown.
+The entrance was still expensive (roughly 30–52 fps), goalie introductions reached 120,
+and play after the initial rush sampled 116.84, 118.46 and 117.84 fps with 19:20, 18:55,
+18:30 on the clock at 5.09 second intervals. This is a target, not a sustained minimum.
+Online and updates untested. Windows cross-drive worktrees need the local CMake cache option
+ALSOFT_UPDATE_BUILD_VERSION=OFF because OpenAL prepends its source tree to an absolute gitdir.
+
 ## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
 
 Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
