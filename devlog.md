@@ -1,5 +1,9 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-15 — Reduce repeated texture searches and layout calculations during rendering.
+
+NHL 20 1.00 Pittsburgh at Calgary 900p, -ProfileScopes with another session active. Tested the first-page exact lookup and per-binding layout reuse through intros, faceoff and play. The arena shot still took 28–36 fps for roughly 4800 draws per frame. In one 1003 ms interval 30 buffer downloads blocked the GPU thread for 281 ms, with 36 guest reads across job threads. No isolated speedup established.
+
 ## 2026-12-15 — Experimental 120 Hz pacing
 
 CUSA15447 01.00, offline CPU Play Now, Pittsburgh at Calgary, 900p, Ryzen 9800X3D and RTX 5090.
