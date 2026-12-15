@@ -21,17 +21,28 @@ log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base
 | Clock ticks | 0x623aea0 | int32, ticks left in the period, 30 per displayed second (34590 at 19:13 of a 20:00 period) |
 | Period | 0x6182048 | int32 from 0; read 0, 1, 2 in periods 1-3 |
 | Puck | 0x6183be0 | float x, y, z in metres; x across, z along the rink; y 0.0127 on the ice |
-| Skater slots | 0x6228730 | 12 × 0x1870: away 0-5, home 6-11, slots 5 and 11 unused (all zero). A slot in use starts with a non-zero pointer. Team int32 at +0x1c (0 away, 1 home), position float x, y, z at +0xf80 |
+| Skater slots | 0x6228730 | 12 × 0x1870: home 0-5, away 6-11, slots 5 and 11 unused (all zero). A slot in use starts with a non-zero pointer. Byte +0x10 is 1 while the player is on the ice, 0 in the penalty box. Team int32 at +0x1c (0 home, 1 away), position float x, y, z at +0xf80 |
 | Home goalie | 0x62080a0 | float x, y, z |
 | Away goalie | 0x620b3d0 | float x, y, z |
 | Scoreboard binding vtable | 0x56ae620 | binding = [hash (FNV-1 of the name, high word 0), vtable, value record, 1 << 32 while live] |
 | Value record vtable | 0x5795530 | at record - 0x20; the record holds the [home, away] int32 pair |
+| Game variable vtable | 0x56ae3a8 | named variable object: +0x08 name (char*), +0x10 FNV-1 hash of the name (low 32 bits; the high half is not cleared), +0x60 value record header (record = header + 0x20) |
 
-The skater slot also holds the team's own goal line (+0x28, float ±27.2) and its attack direction
-(+0x38, ±1); both swap every period. The reader takes the end the home team defends
-(`homeDefends`) from a home skater's +0x28. A first version guessed it from where the teams stood at a
-faceoff; in a two-player Online Versus test (2026-12-13) that guessed +z while the home goalie stood
-at z -26.5 and the home skaters' +0x28 read -27.2, so the guess was dropped.
+The skater slot also holds the goal line its team attacks (+0x28, float ±27.2, the other team's goal)
+and its attack direction (+0x38, ±1, the same sign); both swap every period. The reader takes the end
+the home team defends (`homeDefends`) as the other end from a home skater's +0x28. A first version
+guessed it from where the teams stood at a faceoff; in a two-player Online Versus test (2026-12-13)
+that guessed +z while the home goalie stood at z -26.5, so the guess was dropped.
+
+**Correction (2026-12-14): team 0 is home, team 1 away.** The first notes had it the other way round
+and read +0x28 as a team's own goal line; the two mistakes cancelled out for `homeDefends`, but the
+reader put the home goalie in one list with the away skaters (and the other way round), so the website
+drew them in each other's colours. Evidence (Play Now, Kings at Penguins, 1.00): a penalty on the
+away Kings (`Team_DelayedPenaltiesWaiting` [0, 1], #23 Brown shown going to the box) took a team-1 slot
+off the ice; a penalty on the home Penguins took a team-0 slot off; on each penalty kill the team with
+four skaters on the screen was the one with four slots on the ice; the player carrying the puck on the
+screen (a white Kings jersey along the boards) was the team-1 slot nearest the puck; and team-1 skaters'
++0x28 and +0x38 point at the Penguins' goal (home goalie at z +26.7).
 
 ## How they were found (2026-12-13)
 
@@ -63,9 +74,125 @@ ReadProcessMemory on the running emulator (scratch scripts, not kept).
   - The reader still asks for all eleven names every minute, so any stat the game binds later is
     picked up.
 
+## Team stats by name (2026-12-14)
+
+The scoreboard binding only exists for stats the screen shows, so passing, time on attack, penalty
+minutes and power plays were never found that way. Every team value is also a named **game
+variable** (vtable 0x56ae3a8, see the table): the reader now scans the guest heap for variable objects
+whose hash and name match, and reads their value records. A match has two sets of these objects; one
+stays at zero. The live set is the one whose Team_Score record the scoreboard binds: for every stat the
+reader takes the object nearest to that Team_Score object.
+
+Checked against the pause screen (Play Now, 1st period, home first): shots 6/3, hits 3/1, time on
+attack 153/73 s (2:33/1:13), pass completions/attempts 19/21 and 11/13 (90.5 % / 84.6 %), faceoffs 1/2.
+Two penalties later: `Team_PenaltyMin` [0, 120] (seconds, a minor), `Team_PPChances` [1, 0],
+`Team_SHGoals` present (0/0).
+
+| Key | Variable | Notes |
+| --- | --- | --- |
+| score | Team_Score | |
+| shots | Team_TotalShots | |
+| hits | Team_Hits | |
+| blocked | Team_BlockedShots | |
+| passes, passesDone | Team_PassAttempts, Team_PassCompletions | |
+| faceoffs | Team_FaceoffsWon | |
+| attack | Team_TimeOfPosession | seconds (the game's spelling) |
+| pim | Team_PenaltyMin | seconds, 120 a minor |
+| ppGoals, ppChances | Team_PPGoals, Team_PPChances | |
+| shGoals | Team_SHGoals | |
+| delayed | Team_DelayedPenaltiesWaiting | penalties called on that team, not whistled yet |
+
+**Delayed penalty:** `Team_DelayedPenaltiesWaiting` went [0, 0] → [0, 1] when the referee raised his
+arm on the away team (watched at 10 Hz, screenshot taken on the change), and back to [0, 0] at the
+whistle; then `Team_OnPowerPlay` [1, 0] and `Team_OnPenaltyKill` [0, 1]. `Game_DelayedPenaltyCount`
+counts up only after the whistle, so it is not the delayed-penalty signal.
+
+Other variables seen: Team_OnPowerPlay, Team_OnPenaltyKill, Team_GoaliePulled, Team_PPMin, Team_PenaltyNum,
+Team_TimesShortHanded; Game_IsClockRunning, Game_IsIntermission, Game_IsPeriodOver, Game_IsGameOver,
+Game_PenaltyTimeRemaining (single values in the first int).
+
+## Dots where no player is (2026-12-14)
+
+Recorded the 12 slots at 10 Hz over a period and a half:
+
+- **Penalty box:** the penalized player keeps his slot, stands still at the box (x -13.4, z 4.0) and
+  was still sent as a player for the whole penalty. Byte +0x10 of the slot is 0 exactly while he is in
+  the box (the only field that told him apart from the players on the ice); the reader leaves such
+  slots out.
+- **End of a period:** the players stand frozen near the benches on an empty ice until the next
+  period is set up. `Game_IsPeriodOver` and `Game_IsIntermission` both become 1 when the period ends
+  (the intermission flag clears about 3 s earlier); while either is 1 the reader sends no players.
+- **Pulled goalie:** during a delayed penalty on the away team `Team_GoaliePulled` went [1, 0] and the
+  home goalie position (0x62080a0) skated from the net (z 26.7) toward the bench (6.2, 15.8), then
+  back into the net at the whistle (about 2.5 s); the spare slots 5 and 11 stayed unused. The position
+  follows the goalie to the bench and would stay there through a long pull late in a game, so the
+  reader leaves that team's goalie out while `Team_GoaliePulled` is 1. Seen only in that short pull;
+  a long pull at the end of a game has not been watched yet.
+- **Replays and pauses:** the positions freeze while the game shows a replay or a pause screen; the
+  dots stay where the players were, which is where play stopped. Left as is.
+- **Mixed colours:** see the team correction above.
+
+**Test of the finished reader (2026-12-14, Play Now LAK at PIT, CPU v CPU, offline, with
+`CROSSCREASE_LIVE_DUMP=<file>` writing every report as a JSON line):** all 13 stats keys arrived and
+matched the 1st intermission screen (home first: shots 9/10, hits 0/3, time on attack 142/149 s,
+passes 25/30 and 20/21, faceoffs 7/8, PIM 360/120, PP goals/chances 0/1 and 1/2, SH goals 0/0);
+`delayed` went [1, 0] while the arm was up and cleared at the whistle; a penalized player's team
+dropped to 5 dots while he was in the box; at the end of the period both teams went to 0 dots, and
+came back in period 2 with the ends switched (`homeDefends` -z to +z).
+
 ## Goals
 
 A goal is reported when the game's own score (the Team_Score binding, [home, away]) goes up. The
 goal is drawn in the net the other team defends (`homeDefends`), at the clock and period of that moment.
 An earlier check for "puck inside the net" (past the goal line at ±27.13 m) missed a real goal in a
 two-player test on 2026-12-14, so the score is the only source.
+
+## Penalties, the penalty box, offside (2026-12-15)
+
+The report follows the CrossCrease live rink standard (version 2), the same for every game:
+`goalieFirst` (the first player of a team's list is its goalie unless `goaliePulled` is 1 for it),
+`penalties` (every penalty of the match so far, sent whole each time) and `box` (who sits in the
+penalty box and the seconds he has left).
+
+- `penalties` entry: `[ms, period, ticks, team, number, name, reason, minutes]`; name and reason are
+  null when not known.
+- `box` entry: `[ms, ticks, [[team, number, seconds], ...]]`, sent when somebody comes or goes, when a
+  period starts, or when the game's timer is more than a second off what a countdown with the game
+  clock would show (the "Penalty Time Scaling" rule and video replays can do that).
+
+**The event log.** The game writes everything that happens into a list, which its box score reads.
+The pointer at `0x5fdfc68` leads to the log object (vtable `0x5630cf8`); the first event is at +0xa0. An
+event: +0x08 next, +0x10 previous, +0x18 u16 type, +0x24 i16 period from 0, +0x28 i32 clock (seconds left,
+as the clock shows them).
+
+| Type | Event | Fields used |
+| --- | --- | --- |
+| 62 | penalty called | +0x32 u16 1 = the whistle comes later (delayed penalty), +0x34 u16 player, +0x38 u16 infraction, +0x3a u16 severity |
+| 67 | penalty whistle | its clock and period are the penalty's when the call was delayed |
+
+The reader does what the box score code does: it lists the 62 events; for a delayed one it takes the
+clock of the next 67. Player = team * 20 + slot; his place in the `Player_*` variables is
+1 + team * 40 + slot. Severity bits: 1 minor (2 min), 2 major (5), 4 misconduct (10), 8 game
+misconduct (10), 0x10 penalty shot (0), 0x20 double minor (4).
+
+Infractions 1-27: abuse of official, attempt to injure, boarding, charging, checking from behind,
+cross-checking, delay of game, diving, elbowing, fighting, instigator, game misconduct, goaltender
+interference, high-sticking, holding, holding the stick, hooking, interference, misconduct,
+obstruction (holding, hooking, tripping), roughing, slashing, spearing, tripping, unsportsmanlike.
+
+Found by scanning a running match for records whose period, clock and type fit, then walking the list
+back to its owner; checked against the box score ("Hooking, D. Kahun, 9:18"). A first version took the
+infraction from the whistle event, where the next byte is another field: "Tripping" came out as unknown.
+
+**Players.** `Player_PenaltySecondsRemaining`, `Player_JerseyNum` and `Player_LastName` are named
+variables like the team's, but int32[81]: index 0 unused, 1-40 home, 41-80 away. The last name is an
+FNV-1 hash; the text is found once per match in the game's table of hashed texts
+(`[u32 hash, u32 unused, char* text]` on the heap; a text counts only when it gives the hash again).
+
+**A power-play goal.** `Player_PenaltySecondsRemaining` keeps running to the end of the two minutes after a
+power-play goal has let the player out (NHL 17 1.00, 2026-12-15: goal at 9:22, `Team_OnPowerPlay` 0, timer
+until 8:43). So when `Team_PPGoals` goes up, the reader drops the other team's minor with the least time left.
+
+**Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
+offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
+the same for icing; it was not seen going up yet.

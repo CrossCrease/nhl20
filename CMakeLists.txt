@@ -1040,6 +1040,8 @@ if (ARCHITECTURE STREQUAL "x86_64")
     set(CORE ${CORE}
              src/core/cpu_patches.cpp
              src/core/cpu_patches.h
+             src/core/rcp_model.h
+             src/core/rcp_reference_tables.h
              ${FIBER_LIB})
 endif()
 

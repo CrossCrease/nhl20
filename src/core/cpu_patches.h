@@ -48,6 +48,10 @@ struct RedZonePatchResult {
     u64 inplace_cpu_patch_instruction_count{};
     u64 uncovered_inplace_cpu_patch_instruction_count{};
     u64 uncovered_unsupported_cpu_patch_instruction_count{};
+    /// Approximate reciprocals that run through the fault handler (see cpu_patches.cpp).
+    u64 trapped_cpu_patch_instruction_count{};
+    /// Approximate reciprocals found outside the listed functions.
+    u64 uncovered_reciprocal_instruction_count{};
 
     RedZonePatchResult& operator+=(const RedZonePatchResult& other) {
         function_count += other.function_count;
@@ -64,6 +68,8 @@ struct RedZonePatchResult {
         patched_cpu_patch_instruction_count += other.patched_cpu_patch_instruction_count;
         unsupported_cpu_patch_instruction_count += other.unsupported_cpu_patch_instruction_count;
         inplace_cpu_patch_instruction_count += other.inplace_cpu_patch_instruction_count;
+        trapped_cpu_patch_instruction_count += other.trapped_cpu_patch_instruction_count;
+        uncovered_reciprocal_instruction_count += other.uncovered_reciprocal_instruction_count;
         uncovered_inplace_cpu_patch_instruction_count +=
             other.uncovered_inplace_cpu_patch_instruction_count;
         uncovered_unsupported_cpu_patch_instruction_count +=
@@ -89,5 +95,10 @@ RedZonePatchResult PatchRedZoneMemoryInstructions(u64 segment_addr, u64 segment_
 /// those functions, only the SSE4a instructions long enough for a jump are patched.
 RedZonePatchResult PatchCpuInstructionsStatically(u64 segment_addr, u64 segment_size,
                                                   std::span<const uintptr_t> function_starts);
+
+/// Replaces only the approximate reciprocal instructions (RCPPS, RSQRTPS and AVX forms) with the
+/// CrossCrease reference table, for Windows without red-zone protection. See cpu_patches.cpp.
+RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
+                                                        std::span<const uintptr_t> function_starts);
 
 } // namespace Core
