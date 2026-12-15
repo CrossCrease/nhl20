@@ -190,5 +190,5 @@ FNV-1 hash; the text is found once per match in the game's table of hashed texts
 (`[u32 hash, u32 unused, char* text]` on the heap; a text counts only when it gives the hash again).
 
 **Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
-offside). `Team_OffsideNum` and `Team_IcingNum` should count the whistles; they were not seen going
-up yet.
+offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
+the same for icing; it was not seen going up yet.

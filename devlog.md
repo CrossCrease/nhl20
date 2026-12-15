@@ -652,4 +652,6 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
 - Mistakes on the way: the infraction was first read from the whistle event (next byte is another field, so
   "Tripping" was unknown); log entries move in memory, so a penalty is recognised by period, clock, player and
   reason, not by its address; the upper half of a name-table hash word is not always 0, so only 32 bits compare.
-- Not seen yet: `offsides` and `icings` going up, a major or misconduct, an online match with the new reader.
+- A second match starts with an empty penalty list. `offsides` went up at an offside whistle. One player can get two
+  penalties at once ("Obstruction - Tripping" and "Tripping", seen in NHL 17), so the obstruction kinds keep their own name.
+- Not seen yet: `icings` going up, a major or misconduct, an online match with the new reader.
