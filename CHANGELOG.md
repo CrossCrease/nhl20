@@ -8,6 +8,29 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
+- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
+
+## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
+
+- Choose 120 fps in NHL 20 settings with launcher 0.20.1 or newer. The default stays at 60 fps. Use 60 fps online.
+- Real-time cutscenes and menus can now run at full refresh. Wide arena shots and some scenes after whistles still drop below 120 fps.
+- Reduced texture lookup work and GPU readback stalls. Late frames can use an empty refresh interval.
+
+## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
+
+- **F3 panel: looking for a match and chat with anyone.** The CrossCreaseNet panel (0.2.0 plus a fix) can post that you are looking for an Online Versus match (any mode, Competitive or Casual) and shows other NHL 20 players' posts with a Play button that sends them a challenge. You can write to players who are not your friends (click them in NHL 20 players); their chats appear under Messages. The account page has "Players who are not my friends can message me" (on by default). Also fixes the game closing when "Make a sign-in code" or "Disconnect Discord" was pressed in the panel.
+- **Live rink: all team stats.** The live rink now gets every stat in the game's own stats screen: passing, time on attack, penalty minutes, power plays and shorthanded goals join shots, hits, blocked shots and faceoffs. The runtime finds them by the game's own variable names instead of through the scoreboard, which only carried the stats on screen.
+- **Live rink: delayed penalties.** While the referee's arm is up for a delayed penalty, the runtime reports which team will be penalized (`delayed`), so the website can show it.
+- **Live rink: no more dots where no player is.** A player in the penalty box, the players frozen near the benches between periods, and a goalie pulled for an extra skater are no longer shown as players on the ice.
+- **Live rink: team colours fixed.** Home and away were mixed up in the game's player slots (slot team 0 is the home team), so the home goalie was shown with the away players.
+- Test switch `CROSSCREASE_LIVE_DUMP=<file>` writes every live-rink report to a file, also offline.
+- Needs the game server that accepts the new `shGoals` and `delayed` keys: deploy the server first.
+
+## 0.2.1 - Online Versus no longer loops back to the faceoff between different CPUs
+
+- Online Versus between two different PCs no longer keeps going back to the faceoff: approximate math instructions now give the same result on every CPU.
+
 ## 0.2.0 — Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
 
 - **Live rink.** While an online match runs, the runtime reads the puck, every player including both goalies, the clock, the period, goals and the team stats (score, shots, hits, blocked shots, faceoffs, and any other stat the game's scoreboard names) from NHL 20 1.00's memory, and reports them twice a second over the player's existing sign-in connection, so crosscrease.com and the launcher can show the match live. The server shows only online matches. Addresses and how they were found: `documents/live-rink.md`.

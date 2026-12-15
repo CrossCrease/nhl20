@@ -477,3 +477,7 @@ __pycache__/
 /data-p2/
 /runtime-window/
 /data-window/
+
+# Built CPU tools (rebuilt by their build.ps1)
+/tools/cpu_fingerprint/*.exe
+/tools/rcp_tables/*.exe
