@@ -15,6 +15,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -42,38 +43,40 @@ using Json = nlohmann::json;
 // running game (research notes: documents/live-rink.md).
 struct Layout {
     const char* version;
-    u64 check;        // the text "Game_Clock" (the executable is this version)
-    u64 rink_half;    // float 12.954: half the rink's width in metres
-    u64 ticks;        // int32: clock ticks left in the period, 30 per displayed second
-    u64 period;       // int32: period, counted from 0
-    u64 puck;         // float X, Y, Z: puck position (metres)
-    u64 skaters;      // SKATER_SLOTS x SKATER_SIZE, see below
-    u64 home_goalie;  // float X, Y, Z: the home team's goalie
-    u64 away_goalie;  // float X, Y, Z: the away team's goalie
-    u64 binding;      // vtable of the scoreboard's name -> value bindings
-    u64 value;        // vtable of a value record (at record - 0x20)
-    u64 variable;     // vtable of a named game variable (see FindStats)
+    u64 check;       // the text "Game_Clock" (the executable is this version)
+    u64 rink_half;   // float 12.954: half the rink's width in metres
+    u64 ticks;       // int32: clock ticks left in the period, 30 per displayed second
+    u64 period;      // int32: period, counted from 0
+    u64 puck;        // float X, Y, Z: puck position (metres)
+    u64 skaters;     // SKATER_SLOTS x SKATER_SIZE, see below
+    u64 home_goalie; // float X, Y, Z: the home team's goalie
+    u64 away_goalie; // float X, Y, Z: the away team's goalie
+    u64 binding;     // vtable of the scoreboard's name -> value bindings
+    u64 value;       // vtable of a value record (at record - 0x20)
+    u64 variable;    // vtable of a named game variable (see FindStats)
+    u64 events;      // pointer to the game's event log (see ReadPenalties)
+    u64 event_log;   // vtable of that log
 };
 constexpr std::array<Layout, 1> LAYOUTS{{
-    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x6183be0, 0x6228730, 0x62080a0,
-     0x620b3d0, 0x56ae620, 0x5795530, 0x56ae3a8},
+    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x6183be0, 0x6228730, 0x62080a0, 0x620b3d0,
+     0x56ae620, 0x5795530, 0x56ae3a8, 0x5fdfc68, 0x5630cf8},
 }};
-// Skater slots: six a team (home 0-5, away 6-11), the last of each team unused. A slot in use starts
-// with a non-zero pointer; byte +0x10 is 1 while the player is on the ice (0 in the penalty box);
-// int32 team at +0x1c (0 home, 1 away); float X, Y, Z at +0xf80.
+// Skater slots: six a team (home 0-5, away 6-11), the last of each team unused. A slot in use
+// starts with a non-zero pointer; byte +0x10 is 1 while the player is on the ice (0 in the penalty
+// box); int32 team at +0x1c (0 home, 1 away); float X, Y, Z at +0xf80.
 constexpr int SKATER_SLOTS = 12;
 constexpr u64 SKATER_SIZE = 0x1870;
 constexpr u64 SKATER_ON_ICE = 0x10;
 constexpr u64 SKATER_TEAM = 0x1c;
-// The z of the goal line the player's team attacks (about +-27.2, the other team's goal); it changes
-// sides every period, as does the attack direction (+0x38, +-1).
+// The z of the goal line the player's team attacks (about +-27.2, the other team's goal); it
+// changes sides every period, as does the attack direction (+0x38, +-1).
 constexpr u64 SKATER_TARGET_GOAL = 0x28;
 constexpr u64 SKATER_POS = 0xf80;
 constexpr s32 HOME_TEAM = 0;
 
 constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(16);
 constexpr s64 STILL_FRAME_MS = 250;
-constexpr s64 MIN_FRAME_MS = 30;   // about 30 frames a second, as the website plays them back
+constexpr s64 MIN_FRAME_MS = 30; // about 30 frames a second, as the website plays them back
 constexpr auto SEND_EVERY = std::chrono::milliseconds(500);
 constexpr size_t MAX_FRAMES = 120;
 
@@ -82,10 +85,11 @@ constexpr size_t MAX_FRAMES = 120;
 // in a test match (2026-12-14), the score never does.
 
 // Team stats: the game keeps every team value as a named variable object: [vtable, name (char*),
-// FNV-1 32-bit hash of the name (low half of the word), ..., value record header at +0x60]. The value
-// record (header + 0x20) holds the [home, away] int32 pair. A match has more than one set of these
-// objects (one stays at zero); the live set is the one whose Team_Score record the scoreboard binds
-// (binding: [hash, vtable, value record, 1 << 32 while live]). Found by scanning the guest heap.
+// FNV-1 32-bit hash of the name (low half of the word), ..., value record header at +0x60]. The
+// value record (header + 0x20) holds the [home, away] int32 pair. A match has more than one set of
+// these objects (one stays at zero); the live set is the one whose Team_Score record the scoreboard
+// binds (binding: [hash, vtable, value record, 1 << 32 while live]). Found by scanning the guest
+// heap.
 constexpr u64 HEAP_FROM = 0x7000000000, HEAP_TO = 0x7100000000;
 constexpr size_t VAR_NAME = 1, VAR_HASH = 2, VAR_RECORD = 12; // words into a variable object
 constexpr auto STATS_EVERY = std::chrono::milliseconds(250);
@@ -98,11 +102,12 @@ struct StatName {
 // The score first: it picks the live set. Units as the game keeps them: attack and pim in seconds.
 // "delayed": penalties called on the team and not yet whistled (a delayed penalty is on).
 // "periodOver" and "intermission" (single values, not sent): 1 from the end of a period until the
-// next one is set up (the intermission screen clears a few seconds earlier). The players stand frozen
-// where they left the ice meanwhile, so none are sent.
-// "goaliePulled" (not sent): 1 while the team's goalie is pulled for an extra skater. The goalie
-// position keeps following him to the bench and stays there, so his dot is left out meanwhile.
-constexpr std::array<StatName, 16> STATS{{{"score", "Team_Score"},
+// next one is set up (the intermission screen clears a few seconds earlier). The players stand
+// frozen where they left the ice meanwhile, so none are sent. "goaliePulled": 1 while the team's
+// goalie is pulled for an extra skater. The goalie position keeps following him to the bench and
+// stays there, so his dot is left out meanwhile. "offside": 1 while the team is offside and the
+// whistle waits; "offsides", "icings": whistles so far.
+constexpr std::array<StatName, 21> STATS{{{"score", "Team_Score"},
                                           {"shots", "Team_TotalShots"},
                                           {"hits", "Team_Hits"},
                                           {"blocked", "Team_BlockedShots"},
@@ -115,9 +120,72 @@ constexpr std::array<StatName, 16> STATS{{{"score", "Team_Score"},
                                           {"ppChances", "Team_PPChances"},
                                           {"shGoals", "Team_SHGoals"},
                                           {"delayed", "Team_DelayedPenaltiesWaiting"},
+                                          {"powerPlay", "Team_OnPowerPlay"},
+                                          {"ppMin", "Team_PPMin"},
+                                          {"offside", "Team_IsOffside"},
+                                          {"offsides", "Team_OffsideNum"},
+                                          {"icings", "Team_IcingNum"},
                                           {"periodOver", "Game_IsPeriodOver"},
                                           {"intermission", "Game_IsIntermission"},
                                           {"goaliePulled", "Team_GoaliePulled"}}};
+
+// Player variables, found with the team's: int32[81], index 0 unused, 1-40 home, 41-80 away.
+constexpr s32 PLAYERS = 81;
+constexpr s32 PLAYERS_PER_TEAM = 40;
+using PlayerValues = std::array<s32, PLAYERS>;
+constexpr std::array<const char*, 3> PLAYER_VARS{
+    "Player_PenaltySecondsRemaining", // seconds of the game clock; 0 for everyone not in the box
+    "Player_JerseyNum",
+    "Player_LastName", // FNV-1 hash of the name; see FindNames
+};
+enum : size_t { PENALTY_SECONDS = STATS.size(), JERSEY, LAST_NAME, VARS };
+using Records = std::array<u64, VARS>;
+
+// The game's event log: a list of everything that happened in the game, kept for its box score.
+// Log: vtable, +0xa0 first event. Event: +8 next, +0x18 u16 type, +0x24 s16 period from 0, and the
+// seconds left as the clock shows them. Read the way the box score screen reads it: a "penalty
+// called" event holds the player, the infraction and the severity; if it says that its whistle
+// comes later (a delayed penalty), the penalty counts from the next "penalty whistle" event and its
+// clock. Player: team * 20 + slot; his index in the player variables is 1 + team * 40 + slot.
+constexpr u64 LOG_FIRST = 0xa0;
+constexpr u64 EVENT_NEXT = 8, EVENT_TYPE = 0x18, EVENT_PERIOD = 0x24;
+constexpr u16 PENALTY_CALLED = 62, PENALTY_WHISTLE = 67;
+constexpr u64 EVENT_CLOCK = 0x28; // int32
+constexpr u64 PENALTY_DELAYED = 0x32, PENALTY_PLAYER = 0x34, PENALTY_INFRACTION = 0x38,
+              PENALTY_SEVERITY = 0x3a; // 16 bits each
+using EventClock = s32;
+constexpr size_t EVENT_SIZE = 0x40, MAX_EVENTS = 20000, MAX_PENALTIES = 60;
+constexpr int EVENT_PLAYERS = 20; // a team
+constexpr s32 TICKS_PER_SECOND = 30;
+// Names by the game's infraction number, worded as in the live rink standard.
+constexpr std::array<const char*, 28> INFRACTIONS{nullptr,
+                                                  "Abuse of official",
+                                                  "Attempt to injure",
+                                                  "Boarding",
+                                                  "Charging",
+                                                  "Checking from behind",
+                                                  "Cross-checking",
+                                                  "Delay of game",
+                                                  "Diving",
+                                                  "Elbowing",
+                                                  "Fighting",
+                                                  "Instigator",
+                                                  "Game misconduct",
+                                                  "Goaltender interference",
+                                                  "High-sticking",
+                                                  "Holding",
+                                                  "Holding the stick",
+                                                  "Hooking",
+                                                  "Interference",
+                                                  "Misconduct",
+                                                  "Holding",
+                                                  "Hooking",
+                                                  "Tripping",
+                                                  "Roughing",
+                                                  "Slashing",
+                                                  "Spearing",
+                                                  "Tripping",
+                                                  "Unsportsmanlike conduct"};
 
 struct Sample {
     s32 ticks = 0;
@@ -133,6 +201,7 @@ struct Batch {
     std::vector<Json> skaters;
     std::vector<Json> goals;
     std::vector<Json> stats;
+    std::vector<Json> box;
 };
 
 std::mutex g_mutex;
@@ -141,6 +210,8 @@ std::atomic<bool> g_started{false};
 std::atomic<u32> g_match{0};
 std::atomic<bool> g_intermission{false};
 std::atomic<int> g_goalie_pulled{0}; // bit 0 home, bit 1 away
+Json g_penalties = Json::array();    // every penalty of this match (g_mutex)
+std::atomic<u32> g_shown{0};         // counts how often the server started to show this match
 std::atomic<int> g_answer{0}; // last reply: 0 none yet, 1 live, 2 not live, 3 busy, 4 refused
 std::atomic<bool> g_logged_live{false};
 
@@ -267,15 +338,17 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         Json home, away;
         float home_z = 0, away_z = 0, home_goal = 0;
         int home_n = 0, away_n = 0;
-        const bool ok = ReadSample(base, l, &sample) &&
-                        ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n, &home_goal) &&
-                        home.size() >= 6 && away.size() >= 6; // a match: three players a side
+        const bool ok =
+            ReadSample(base, l, &sample) &&
+            ReadPlayers(base, l, &home, &away, &home_z, &away_z, &home_n, &away_n, &home_goal) &&
+            home.size() >= 6 && away.size() >= 6; // a match: three players a side
         if (!ok) {
             if (in_match) {
                 in_match = false;
                 g_match.store(0);
                 std::lock_guard lock(g_mutex);
                 g_batch = Batch{};
+                g_penalties = Json::array();
                 LOG_INFO(NpHandler, "CrossCrease live: match over");
             }
             last_ticks = -1;
@@ -307,8 +380,8 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             home = Json::array();
             away = Json::array();
         }
-        Json frame = Json::array({sample.ticks, Decimetres(sample.puck_x),
-                                  Decimetres(sample.puck_z), home, away});
+        Json frame = Json::array(
+            {sample.ticks, Decimetres(sample.puck_x), Decimetres(sample.puck_z), home, away});
         const bool moved = frame != last_frame;
         std::lock_guard lock(g_mutex);
         g_batch.period = sample.period;
@@ -319,8 +392,8 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         }
         last_frame = std::move(frame);
         last_kept = ms;
-        g_batch.puck.push_back(Json::array({ms, sample.ticks, Decimetres(sample.puck_x),
-                                            Decimetres(sample.puck_z)}));
+        g_batch.puck.push_back(
+            Json::array({ms, sample.ticks, Decimetres(sample.puck_x), Decimetres(sample.puck_z)}));
         if (g_batch.puck.size() > MAX_FRAMES) {
             g_batch.puck.erase(g_batch.puck.begin());
         }
@@ -339,20 +412,13 @@ u32 Fnv1(const char* text) {
     return hash;
 }
 
-// Value records of the game's team stat variables, 0 where none is found yet. Several bindings
-// may name the score; the live ones carry the flag word 1 << 32 and agree on one record. Each stat
-// is taken from the variable set of that score: the object nearest to the score's own.
-void FindStats(u64 base, const Layout& l, std::array<u64, STATS.size()>* records) {
-    const u64 binding = base + l.binding, variable = base + l.variable;
-    std::array<u32, STATS.size()> hashes{};
-    for (size_t i = 0; i < STATS.size(); i++) {
-        hashes[i] = Fnv1(STATS[i].name);
-    }
-    struct Candidate {
-        u64 object, record;
-    };
-    std::array<std::vector<Candidate>, STATS.size()> candidates;
-    std::vector<u64> bound_scores;
+const char* VarName(size_t index) {
+    return index < STATS.size() ? STATS[index].name : PLAYER_VARS[index - STATS.size()];
+}
+
+// Calls use(address, words, count) for every readable piece of the guest heap.
+template <typename Use>
+void ScanHeap(Use&& use) {
     std::vector<u64> chunk(512 * 1024);
 #if defined(_WIN32)
     MEMORY_BASIC_INFORMATION info{};
@@ -369,34 +435,52 @@ void FindStats(u64 base, const Layout& l, std::array<u64, STATS.size()>* records
 #endif
         for (u64 part = from; part < to; part += chunk.size() * 8) {
             const size_t words = static_cast<size_t>(std::min<u64>(chunk.size(), (to - part) / 8));
-            if (!ReadGuest(part, chunk.data(), words * 8)) {
-                continue;
-            }
-            for (size_t w = 1; w + 2 < words; w++) {
-                if (chunk[w] == binding && chunk[w + 2] == (1ull << 32) && chunk[w - 1] == hashes[0]) {
-                    bound_scores.push_back(chunk[w + 1]);
-                    continue;
-                }
-                if (chunk[w] != variable || w + VAR_RECORD >= words) {
-                    continue;
-                }
-                const u32 hash = static_cast<u32>(chunk[w + VAR_HASH]);
-                for (size_t k = 0; k < hashes.size(); k++) {
-                    if (hash != hashes[k]) {
-                        continue;
-                    }
-                    // The name itself, so another object that happens to hold the vtable and hash
-                    // never counts.
-                    const size_t length = std::strlen(STATS[k].name) + 1;
-                    char name[64]{};
-                    if (ReadGuest(chunk[w + VAR_NAME], name, length) &&
-                        std::memcmp(name, STATS[k].name, length) == 0) {
-                        candidates[k].push_back({part + w * 8, chunk[w + VAR_RECORD] + 0x20});
-                    }
-                }
+            if (ReadGuest(part, chunk.data(), words * 8)) {
+                use(part, chunk.data(), words);
             }
         }
     }
+}
+
+// Value records of the game's variables, 0 where none is found yet. Several bindings
+// may name the score; the live ones carry the flag word 1 << 32 and agree on one record. Each stat
+// is taken from the variable set of that score: the object nearest to the score's own.
+void FindStats(u64 base, const Layout& l, Records* records) {
+    const u64 binding = base + l.binding, variable = base + l.variable;
+    std::array<u32, VARS> hashes{};
+    for (size_t i = 0; i < VARS; i++) {
+        hashes[i] = Fnv1(VarName(i));
+    }
+    struct Candidate {
+        u64 object, record;
+    };
+    std::array<std::vector<Candidate>, VARS> candidates;
+    std::vector<u64> bound_scores;
+    ScanHeap([&](u64 part, const u64* chunk, size_t words) {
+        for (size_t w = 1; w + 2 < words; w++) {
+            if (chunk[w] == binding && chunk[w + 2] == (1ull << 32) && chunk[w - 1] == hashes[0]) {
+                bound_scores.push_back(chunk[w + 1]);
+                continue;
+            }
+            if (chunk[w] != variable || w + VAR_RECORD >= words) {
+                continue;
+            }
+            const u32 hash = static_cast<u32>(chunk[w + VAR_HASH]);
+            for (size_t k = 0; k < hashes.size(); k++) {
+                if (hash != hashes[k]) {
+                    continue;
+                }
+                // The name itself, so another object that happens to hold the vtable and hash
+                // never counts.
+                const size_t length = std::strlen(VarName(k)) + 1;
+                char name[64]{};
+                if (ReadGuest(chunk[w + VAR_NAME], name, length) &&
+                    std::memcmp(name, VarName(k), length) == 0) {
+                    candidates[k].push_back({part + w * 8, chunk[w + VAR_RECORD] + 0x20});
+                }
+            }
+        }
+    });
     u64 score = 0;
     size_t best_count = 0;
     for (const u64 record : bound_scores) {
@@ -419,7 +503,7 @@ void FindStats(u64 base, const Layout& l, std::array<u64, STATS.size()>* records
         (*records)[0] = score;
         return;
     }
-    for (size_t k = 0; k < STATS.size(); k++) {
+    for (size_t k = 0; k < VARS; k++) {
         u64 best = 0, distance = ~0ull;
         for (const Candidate& c : candidates[k]) {
             const u64 d = c.object > anchor ? c.object - anchor : anchor - c.object;
@@ -435,8 +519,7 @@ void FindStats(u64 base, const Layout& l, std::array<u64, STATS.size()>* records
 }
 
 // The current values of the found records; false when a record is gone (then look again).
-bool ReadStats(u64 base, const Layout& l, const std::array<u64, STATS.size()>& records,
-               Json* values) {
+bool ReadStats(u64 base, const Layout& l, const Records& records, Json* values) {
     *values = Json::object();
     for (size_t i = 0; i < STATS.size(); i++) {
         if (records[i] == 0) {
@@ -454,9 +537,205 @@ bool ReadStats(u64 base, const Layout& l, const std::array<u64, STATS.size()>& r
     return !values->empty();
 }
 
+bool ReadPlayerValues(u64 base, const Layout& l, u64 record, PlayerValues* values) {
+    u64 head = 0;
+    return record != 0 && ReadGuest(record - 0x20, &head, 8) && head == base + l.value &&
+           ReadGuest(record, values->data(), sizeof(*values));
+}
+
+// The players' last names, by their hash. The game keeps every text it hashed in nodes on its heap:
+// [hash (its upper half may hold anything), char* text]. A text counts only if it gives the hash
+// again.
+using Names = std::unordered_map<u32, std::string>;
+void FindNames(const PlayerValues& hashes, Names* names) {
+    std::vector<bool> wanted(1 << 16); // by the low half of the hash: most words fail here
+    bool any = false;
+    for (const s32 value : hashes) {
+        const u32 hash = static_cast<u32>(value);
+        if (hash != 0 && !names->contains(hash)) {
+            wanted[hash & 0xffff] = any = true;
+        }
+    }
+    if (!any) {
+        return;
+    }
+    ScanHeap([&](u64, const u64* chunk, size_t words) {
+        for (size_t w = 0; w + 1 < words; w++) {
+            if (!wanted[chunk[w] & 0xffff] || chunk[w + 1] < HEAP_FROM >> 8 ||
+                chunk[w + 1] >= HEAP_TO) {
+                continue;
+            }
+            const u32 hash = static_cast<u32>(chunk[w]);
+            if (hash == 0 || names->contains(hash) ||
+                std::find(hashes.begin(), hashes.end(), static_cast<s32>(hash)) == hashes.end()) {
+                continue;
+            }
+            char text[32]{};
+            if (ReadGuest(chunk[w + 1], text, sizeof(text) - 1) && text[0] != 0 &&
+                Fnv1(text) == hash) {
+                names->emplace(hash, text);
+            }
+        }
+    });
+}
+
+struct Penalty {
+    s64 ms; // when this reader first saw it given
+    s32 period, ticks, team, player, minutes;
+    const char* reason;
+};
+
+// Every penalty given so far, from the event log; false when the log cannot be read.
+bool ReadPenalties(u64 base, const Layout& l, s64 ms, std::vector<Penalty>* penalties) {
+    u64 log = 0, head = 0, at = 0;
+    if (l.events == 0 || !ReadGuest(base + l.events, &log, 8) || log == 0 ||
+        !ReadGuest(log, &head, 8) || head != base + l.event_log ||
+        !ReadGuest(log + LOG_FIRST, &at, 8)) {
+        return false;
+    }
+    std::vector<Penalty> given, waiting; // waiting: called, not whistled yet
+    for (size_t n = 0; at != 0 && n < MAX_EVENTS && given.size() < MAX_PENALTIES; n++) {
+        std::array<u8, EVENT_SIZE> event{};
+        if (!ReadGuest(at, event.data(), event.size())) {
+            return false;
+        }
+        const auto get = [&]<typename T>(size_t offset, T) {
+            T value;
+            std::memcpy(&value, event.data() + offset, sizeof(T));
+            return value;
+        };
+        at = get(EVENT_NEXT, u64{});
+        const u16 type = get(EVENT_TYPE, u16{});
+        if (type != PENALTY_CALLED && type != PENALTY_WHISTLE) {
+            continue;
+        }
+        const s32 period = get(EVENT_PERIOD, s16{}), seconds = get(EVENT_CLOCK, EventClock{});
+        if (period < 0 || period > 9 || seconds < 0 || seconds > 7200) {
+            continue;
+        }
+        if (type == PENALTY_WHISTLE) {
+            for (Penalty& penalty : waiting) {
+                penalty.period = period;
+                penalty.ticks = seconds * TICKS_PER_SECOND;
+                given.push_back(penalty);
+            }
+            waiting.clear();
+            continue;
+        }
+        const s32 player = get(PENALTY_PLAYER, u16{});
+        const u32 infraction = get(PENALTY_INFRACTION, u16{});
+        const u32 severity = get(PENALTY_SEVERITY, u16{});
+        if (player >= 2 * EVENT_PLAYERS) {
+            continue;
+        }
+        // Minor 2, double minor 4, major 5, misconduct 10, game misconduct 10, penalty shot 0.
+        const s32 minutes = ((severity & 1) ? 2 : 0) + ((severity & 0x20) ? 4 : 0) +
+                            ((severity & 2) ? 5 : 0) + ((severity & 4) ? 10 : 0) +
+                            ((severity & 8) ? 10 : 0);
+        const s32 team = player / EVENT_PLAYERS;
+        (get(PENALTY_DELAYED, u16{}) != 0 ? waiting : given)
+            .push_back({ms, period, seconds * TICKS_PER_SECOND, team,
+                        1 + team * PLAYERS_PER_TEAM + player % EVENT_PLAYERS, minutes,
+                        infraction < INFRACTIONS.size() ? INFRACTIONS[infraction] : nullptr});
+    }
+    for (Penalty& penalty : given) {
+        for (const Penalty& old : *penalties) {
+            // The log moves its entries in memory, so they are told apart by what they say.
+            if (old.period == penalty.period && old.ticks == penalty.ticks &&
+                old.player == penalty.player && old.reason == penalty.reason) {
+                penalty.ms = old.ms;
+            }
+        }
+    }
+    *penalties = std::move(given);
+    return true;
+}
+
+// Penalties and the penalty box, for StatsLoop.
+struct PenaltyReader {
+    std::vector<Penalty> penalties;
+    Names names;
+    Clock::time_point next_names{};
+    std::vector<std::array<s32, 3>> box; // [team, number, seconds left] as last reported
+    s32 box_period = -1, box_ticks = 0;
+    bool box_known = false;
+
+    void Read(u64 base, const Layout& l, const Records& records, s64 ms) {
+        PlayerValues seconds{}, numbers{}, hashes{};
+        const bool have_numbers = ReadPlayerValues(base, l, records[JERSEY], &numbers);
+        const bool have_names = ReadPlayerValues(base, l, records[LAST_NAME], &hashes);
+        if (have_names && Clock::now() >= next_names) {
+            // The whole list once per match, and again when a penalized player's name is missing.
+            const bool first = names.empty();
+            const bool missing =
+                std::any_of(penalties.begin(), penalties.end(), [&](const Penalty& p) {
+                    return !names.contains(static_cast<u32>(hashes[p.player]));
+                });
+            if (first || missing) {
+                FindNames(hashes, &names);
+                next_names = Clock::now() + STATS_MORE;
+            }
+        }
+        const auto number = [&](s32 player) { return std::clamp(numbers[player], 0, 99); };
+        Json list = Json::array();
+        if (have_numbers && ReadPenalties(base, l, ms, &penalties)) {
+            for (const Penalty& p : penalties) {
+                Json name, reason;
+                if (const auto found = names.find(static_cast<u32>(hashes[p.player]));
+                    have_names && found != names.end()) {
+                    name = found->second;
+                }
+                if (p.reason != nullptr) {
+                    reason = p.reason;
+                }
+                list.push_back(Json::array(
+                    {p.ms, p.period, p.ticks, p.team, number(p.player), name, reason, p.minutes}));
+            }
+        }
+        std::vector<std::array<s32, 3>> now;
+        const bool have_box =
+            have_numbers && ReadPlayerValues(base, l, records[PENALTY_SECONDS], &seconds);
+        for (int player = 1; have_box && player < PLAYERS; player++) {
+            if (seconds[player] > 0 && seconds[player] <= 1800 && now.size() < 8) {
+                now.push_back({player > PLAYERS_PER_TEAM ? 1 : 0, number(player), seconds[player]});
+            }
+        }
+        std::lock_guard lock(g_mutex);
+        if (list.size() > g_penalties.size()) {
+            LOG_INFO(NpHandler, "CrossCrease live: {} penalties so far", list.size());
+        }
+        g_penalties = std::move(list);
+        if (!have_box || g_batch.period < 0) {
+            return;
+        }
+        // Between changes the viewer counts down with the game clock: a new entry only when
+        // somebody comes or goes, in a new period, or when the game's timer is more than a second
+        // off that.
+        const s32 ran = (box_ticks - g_batch.ticks) / TICKS_PER_SECOND;
+        bool same = box_known && box_period == g_batch.period && now.size() == box.size();
+        for (size_t i = 0; same && i < now.size(); i++) {
+            same = now[i][0] == box[i][0] && now[i][1] == box[i][1] &&
+                   std::abs(now[i][2] - (box[i][2] - ran)) <= 1;
+        }
+        if (same) {
+            return;
+        }
+        box_known = true;
+        box = now;
+        box_period = g_batch.period;
+        box_ticks = g_batch.ticks;
+        g_batch.box.push_back(Json::array({ms, box_ticks, Json(now)}));
+        if (g_batch.box.size() > 20) {
+            g_batch.box.erase(g_batch.box.begin());
+        }
+    }
+};
+
 void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
     const Layout& l = *layout;
-    std::array<u64, STATS.size()> records{};
+    Records records{};
+    PenaltyReader penalties;
+    u32 shown = 0;
     u32 found_for = 0;
     Clock::time_point next_scan = Clock::now();
     Json last;
@@ -469,6 +748,11 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             found_for = 0;
             records = {};
             last = Json();
+            penalties = {};
+            {
+                std::lock_guard lock(g_mutex);
+                g_penalties = Json::array();
+            }
             g_intermission.store(false);
             g_goalie_pulled.store(0);
             continue;
@@ -495,6 +779,7 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
                 continue;
             }
             if (found_for != match) {
+                penalties = {};
                 LOG_INFO(NpHandler, "CrossCrease live: team stats found");
             }
             found_for = match;
@@ -511,15 +796,21 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
         if (values.contains("goaliePulled")) {
             const Json& v = values["goaliePulled"];
             pulled = (v[0].get<s32>() != 0 ? 1 : 0) | (v[1].get<s32>() != 0 ? 2 : 0);
-            values.erase("goaliePulled");
         }
         g_goalie_pulled.store(pulled);
+        const s64 ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
+        if (const u32 now_shown = g_shown.load(); now_shown != shown) {
+            // The server dropped what came before it showed this match: say everything again.
+            shown = now_shown;
+            last = Json();
+            penalties.box_known = false;
+        }
+        penalties.Read(base, l, records, ms);
         if (values.empty() || values == last) {
             continue;
         }
         last = values;
-        const s64 ms =
-            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
         std::lock_guard lock(g_mutex);
         if (values.contains("score")) {
             const Json& now_score = values["score"];
@@ -567,12 +858,14 @@ void SendLoop(Clock::time_point start) {
     for (;;) {
         std::this_thread::sleep_for(wait);
         Batch batch;
+        Json penalties;
         {
             std::lock_guard lock(g_mutex);
             if (g_batch.puck.empty()) {
                 wait = SEND_EVERY;
                 continue;
             }
+            penalties = g_penalties;
             batch = std::move(g_batch);
             g_batch = Batch{};
             g_batch.period = batch.period;
@@ -584,22 +877,21 @@ void SendLoop(Clock::time_point start) {
         }
         const s64 now =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
-        const Json payload = {{"run", run},
-                              {"seq", ++seq},
-                              {"now", now},
-                              {"period", batch.period},
-                              {"ticks", batch.ticks},
-                              {"homeDefends", batch.home_defends},
-                              {"puck", batch.puck},
-                              {"skaters", batch.skaters},
-                              {"goals", batch.goals},
-                              {"stats", batch.stats}};
+        const Json payload = {{"run", run},           {"seq", ++seq},
+                              {"now", now},           {"period", batch.period},
+                              {"ticks", batch.ticks}, {"homeDefends", batch.home_defends},
+                              {"puck", batch.puck},   {"skaters", batch.skaters},
+                              {"goals", batch.goals}, {"stats", batch.stats},
+                              {"goalieFirst", true},  {"penalties", penalties},
+                              {"box", batch.box}};
+        // Texts come from the game's memory: anything that is not UTF-8 is replaced, never thrown.
+        const std::string text = payload.dump(-1, ' ', false, Json::error_handler_t::replace);
         if (dump != nullptr) { // test knob: every report as one JSON line, signed in or not
-            const std::string line = payload.dump() + "\n";
+            const std::string line = text + "\n";
             std::fwrite(line.data(), 1, line.size(), dump);
             std::fflush(dump);
         }
-        if (!Libraries::Np::NpHandler::GetInstance().SubmitCrossCreaseLive(payload.dump())) {
+        if (!Libraries::Np::NpHandler::GetInstance().SubmitCrossCreaseLive(text)) {
             wait = std::chrono::milliseconds(5000); // not signed in
             continue;
         }
@@ -637,6 +929,9 @@ void OnReply(u8 error, const std::vector<u8>& body) {
     g_answer.store(answer);
     const bool live = answer == 1;
     if (g_logged_live.exchange(live) != live) {
+        if (live) {
+            g_shown.fetch_add(1);
+        }
         LOG_INFO(NpHandler, "CrossCrease live: {}",
                  live ? "reporting this match" : "not reporting (no online match)");
     }

@@ -146,3 +146,49 @@ A goal is reported when the game's own score (the Team_Score binding, [home, awa
 goal is drawn in the net the other team defends (`homeDefends`), at the clock and period of that moment.
 An earlier check for "puck inside the net" (past the goal line at ±27.13 m) missed a real goal in a
 two-player test on 2026-12-14, so the score is the only source.
+
+## Penalties, the penalty box, offside (2026-12-15)
+
+The report follows the CrossCrease live rink standard (version 2), the same for every game:
+`goalieFirst` (the first player of a team's list is its goalie unless `goaliePulled` is 1 for it),
+`penalties` (every penalty of the match so far, sent whole each time) and `box` (who sits in the
+penalty box and the seconds he has left).
+
+- `penalties` entry: `[ms, period, ticks, team, number, name, reason, minutes]`; name and reason are
+  null when not known.
+- `box` entry: `[ms, ticks, [[team, number, seconds], ...]]`, sent when somebody comes or goes, when a
+  period starts, or when the game's timer is more than a second off what a countdown with the game
+  clock would show (the "Penalty Time Scaling" rule and video replays can do that).
+
+**The event log.** The game writes everything that happens into a list, which its box score reads.
+The pointer at `0x5fdfc68` leads to the log object (vtable `0x5630cf8`); the first event is at +0xa0. An
+event: +0x08 next, +0x10 previous, +0x18 u16 type, +0x24 i16 period from 0, +0x28 i32 clock (seconds left,
+as the clock shows them).
+
+| Type | Event | Fields used |
+| --- | --- | --- |
+| 62 | penalty called | +0x32 u16 1 = the whistle comes later (delayed penalty), +0x34 u16 player, +0x38 u16 infraction, +0x3a u16 severity |
+| 67 | penalty whistle | its clock and period are the penalty's when the call was delayed |
+
+The reader does what the box score code does: it lists the 62 events; for a delayed one it takes the
+clock of the next 67. Player = team * 20 + slot; his place in the `Player_*` variables is
+1 + team * 40 + slot. Severity bits: 1 minor (2 min), 2 major (5), 4 misconduct (10), 8 game
+misconduct (10), 0x10 penalty shot (0), 0x20 double minor (4).
+
+Infractions 1-27: abuse of official, attempt to injure, boarding, charging, checking from behind,
+cross-checking, delay of game, diving, elbowing, fighting, instigator, game misconduct, goaltender
+interference, high-sticking, holding, holding the stick, hooking, interference, misconduct,
+obstruction (holding, hooking, tripping), roughing, slashing, spearing, tripping, unsportsmanlike.
+
+Found by scanning a running match for records whose period, clock and type fit, then walking the list
+back to its owner; checked against the box score ("Hooking, D. Kahun, 9:18"). A first version took the
+infraction from the whistle event, where the next byte is another field: "Tripping" came out as unknown.
+
+**Players.** `Player_PenaltySecondsRemaining`, `Player_JerseyNum` and `Player_LastName` are named
+variables like the team's, but int32[81]: index 0 unused, 1-40 home, 41-80 away. The last name is an
+FNV-1 hash; the text is found once per match in the game's table of hashed texts
+(`[u32 hash, u32 unused, char* text]` on the heap; a text counts only when it gives the hash again).
+
+**Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
+offside). `Team_OffsideNum` and `Team_IcingNum` should count the whistles; they were not seen going
+up yet.

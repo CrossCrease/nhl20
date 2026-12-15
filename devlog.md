@@ -639,3 +639,17 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
 - Published 2026-12-14 ~22:35 UTC (owner: "Yes, publish"): tag `v0.2.2` pushed, GitHub release `v0.2.2` (latest,
   not prerelease) with the three files, launcher 0.19.0 attached. `releases/latest` feed says 0.2.2 with the
   package's SHA-256. Website changelog entry `2026-12-14-nhl20-runtime-look-chat-rink-stats` live.
+
+## 2026-12-15: live rink standard (penalties, penalty box, offside)
+
+- The live rink now follows the shared CrossCrease standard version 2. The reader sends `goalieFirst`, `penalties`
+  and `box`, and the stats `offside`, `offsides`, `icings`, `powerPlay`, `ppMin` and `goaliePulled`. Addresses,
+  event layout and how they were found: `documents/live-rink.md`, "Penalties, the penalty box, offside".
+- Seen on 1.00 in CPU vs CPU games (penalty sliders at 100): first-intermission screen equal in every stats row;
+  Dumoulin #8 and Galchenyuk #18 "Hooking (Minor)" 13:30 equal to the game's own event list; delayed penalty with
+  the goalie pulled, then the power play and the box timer 119 s down to 0; the penalised player has no dot until
+  he is back.
+- Mistakes on the way: the infraction was first read from the whistle event (next byte is another field, so
+  "Tripping" was unknown); log entries move in memory, so a penalty is recognised by period, clock, player and
+  reason, not by its address; the upper half of a name-table hash word is not always 0, so only 32 bits compare.
+- Not seen yet: `offsides` and `icings` going up, a major or misconduct, an online match with the new reader.
