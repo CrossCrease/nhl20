@@ -15,7 +15,7 @@ playing it as well as CrossCrease NHL 17, online included.
 
 ## Frame rate
 
-The default is 60 fps. For offline play on a fast PC with a 120 Hz or faster display, choose **120 fps** in the launcher or pass `-FrameRate 120` to the start program or `run_nhl20_game.ps1`. This experimental mode targets 120 fps in play, menus and real-time cutscenes. Heavy scenes can run slower. Use 60 fps online or if the game clock slows down.
+The default is 60 fps. For offline play on a fast PC with a 120 Hz or faster display, choose **120 fps** in the launcher or pass `-FrameRate 120` to the start program or `run_nhl20_game.ps1`. This experimental mode targets 120 fps in play, menus and real-time cutscenes. In a 900p Play Now test on a Ryzen 7 9800X3D and RTX 5090, open play averaged about 120 fps for 48 seconds. The arena intro and some post-whistle scenes still fell below 50 fps. Use 60 fps online or if the game clock slows down.
 
 ## What this repository holds
 

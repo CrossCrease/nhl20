@@ -1,5 +1,9 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-15 — Document measured 120 Hz gameplay and remaining scene limits.
+
+Final 1.00 900p Pittsburgh at Calgary, CPU Play Now, -FrameStats without -ProfileScopes. Grouped frame stats by sceVideoOutSetFlipRate. First rate 0 stretch through the whistle: 48 samples, mean 119.98 fps, minimum 118.98. Scoreboard 19:40 to 18:50 over 10.16 seconds. First five arena samples averaged 43.28 (34.1–48). First post-whistle rate 1 stretch: 9 samples, 93.08 average, low 45.04. Next rate 0 sample 62.66 then 119+. Variations in camera and system load limit comparisons. This was not a full game benchmark.
+
 ## 2026-12-15 — Keep the GPU command thread running during single-page CPU reads.
 
 Compared two profiled 1.00 CPU Play Now runs, Pittsburgh at Calgary 900p. After changing single-page reads to use the synchronized snapshot path, first 25 one-second samples starting at the first gameplay interval over 1.05M recorded commands averaged 119.84 vs 108.10 fps. Clock 19:52 to 19:27 in 5.09 s. First five entrance samples over and following 950k commands averaged 33.86 vs 30.72. This is a shared machine and the game varies between runs. Read faults no longer mark pages CPU dirty. Exact fallback and validation of GPU ownership at commit remain.

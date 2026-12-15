@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Document measured 120 Hz gameplay and remaining scene limits.
+
 - Keep the GPU command thread running during single-page CPU reads.
 
 - Reduce repeated texture searches and layout calculations during rendering.
