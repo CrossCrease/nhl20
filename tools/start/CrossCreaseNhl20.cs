@@ -2,7 +2,7 @@
 // launcher runs it for Play and for renaming an online ID:
 //
 //   crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]
-//                          [-Resolution 720p|900p|1080p|1440p]
+//                          [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]
 //   crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]
 //
 // "play" does what tools\run_nhl20_online.ps1 (with run_nhl20_game.ps1) does for a player's data folder, and
@@ -52,7 +52,7 @@ namespace CrossCrease.Nhl20
             if (command == "rename") return Rename(args);
             if (command == "play") return Play(args);
             const string usage = "Usage:\n  crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
-                "                         [-Resolution 720p|900p|1080p|1440p]\n" +
+                "                         [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]\n" +
                 "  crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]";
             Console.Error.WriteLine(usage);
             return 2;
@@ -196,9 +196,9 @@ namespace CrossCrease.Nhl20
             // the others apply patches\resolution\nhl20-resolution-<choice>.xml (patches\README.md).
             string resolution = (Option(options, "Resolution") ?? "900p").ToLowerInvariant();
             if (Array.IndexOf(new[] { "720p", "900p", "1080p", "1440p" }, resolution) < 0) throw new Failure("Invalid resolution: " + resolution + " (use 720p, 900p, 1080p or 1440p).");
-            // Frame rate stays 60: with a 120 Hz display NHL 20's game clock runs at about half speed
-            // (devlog.md, "Frame rate 120", 2026-12-12), so there is no 120 choice for players.
-            const int frameRate = 60;
+            string requestedRate = Option(options, "FrameRate") ?? "60";
+            if (requestedRate != "60" && requestedRate != "120") throw new Failure("Choose 60 or 120 fps.");
+            int frameRate = requestedRate == "120" ? 120 : 60;
             string password = TakePassword(options);
 
             string connectionPath = PackagePath(options, "ConnectionDirectory", "online");
