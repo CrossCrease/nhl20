@@ -9,8 +9,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
+- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
 
-## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
+## 0.2.2 â€” Look for a match and chat with anyone from F3, every team stat on the live rink
 
 - **F3 panel: looking for a match and chat with anyone.** The CrossCreaseNet panel (0.2.0 plus a fix) can post that you are looking for an Online Versus match (any mode, Competitive or Casual) and shows other NHL 20 players' posts with a Play button that sends them a challenge. You can write to players who are not your friends (click them in NHL 20 players); their chats appear under Messages. The account page has "Players who are not my friends can message me" (on by default). Also fixes the game closing when "Make a sign-in code" or "Disconnect Discord" was pressed in the panel.
 - **Live rink: all team stats.** The live rink now gets every stat in the game's own stats screen: passing, time on attack, penalty minutes, power plays and shorthanded goals join shots, hits, blocked shots and faceoffs. The runtime finds them by the game's own variable names instead of through the scoreboard, which only carried the stats on screen.
@@ -24,18 +25,18 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 - Online Versus between two different PCs no longer keeps going back to the faceoff: approximate math instructions now give the same result on every CPU.
 
-## 0.2.0 — Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
+## 0.2.0 â€” Watch Online Versus matches live on crosscrease.com, a fix for matches that never started, and hair and crash fixes
 
 - **Live rink.** While an online match runs, the runtime reads the puck, every player including both goalies, the clock, the period, goals and the team stats (score, shots, hits, blocked shots, faceoffs, and any other stat the game's scoreboard names) from NHL 20 1.00's memory, and reports them twice a second over the player's existing sign-in connection, so crosscrease.com and the launcher can show the match live. The server shows only online matches. Addresses and how they were found: `documents/live-rink.md`.
 - The NHL 17 notes and scripts that came with the NHL 17 runtime moved to `reference/nhl17/`, kept as reference only, so they are no longer mixed in with NHL 20's own files.
-- The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHL™ 20 <01.00>`.
+- The game window is now named `CrossCrease/<game> v.<runtime version> | <title ID> - <game title> <<game version>>`, for example `CrossCrease/nhl20 v.0.1.1 | CUSA15447 - NHLâ„¢ 20 <01.00>`.
 - The taskbar shows the game's own icon instead of the shadPS4 logo.
 - Fixed a crash that could close the game during a match, for example when resuming from the pause menu (report #42). A memory readback could write old GPU data over memory the game had just written (seen as an allocator tag overwritten with all ones); readback snapshots are now written on the GPU thread, and only to pages no other fault has served.
 - Fixed long dark wedges and streaks from players' hair and beards in replays, cutscenes and on the bench. The game hides single hair strands by giving their vertices an invalid (NaN) position; the PS4 drops every triangle with such a vertex, PC graphics cards drew it stretched across the screen. Such triangles are now clipped away, which also removes the black blocks in replays and the black columns above the players at team select.
 - Fixed hair drawn in the wrong place: long black strands in replays and cutscenes, black columns above players at team select, a hair blob under a skate and streaks across faces. The game reads GPU results back when it fits each player's hair, and the runtime served those reads from stale memory (readback mode Relaxed). NHL 20 now runs with Precise readbacks; the start program and the default config set it, so existing players get it too. No frame-rate change was measured.
 - Fixed Online Versus getting stuck on a dark screen or on "Finding opponent" when the PC's microphone sends no sound, for example a wireless headset that is switched off. Reading the microphone held its port for up to a second at a time, and the game's voice chat, which the match start waits for, queued behind it. A microphone read now waits at most one short audio block and gives silence for what is missing, as a PS4 does.
 
-## 0.1.1 — Choose the picture resolution: 720p for slower PCs, up to 1440p
+## 0.1.1 â€” Choose the picture resolution: 720p for slower PCs, up to 1440p
 
 - **Resolution choice.** The start program takes `-Resolution 720p|900p|1080p|1440p` (900p, NHL 20's own
   1600x900 scene, stays the default) and adds that choice's patch from `patches/resolution/`. 720p draws
@@ -47,7 +48,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 - `SHADPS4_LOG_RENDER_TARGETS=1` logs each new render target size and format once (texture cache), to
   check what resolution a game really draws at.
 
-## 0.1.0 — First NHL 20 runtime, with the friends panel (F3)
+## 0.1.0 â€” First NHL 20 runtime, with the friends panel (F3)
 
 - NHL 20 has its own server ports (sign-in 32318, PSN WebAPI 32319, CTS 32314, redirector 42231),
   so its server can run beside NHL 17's on one machine. The start program and

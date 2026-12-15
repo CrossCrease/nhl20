@@ -1,6 +1,6 @@
 # CrossCrease NHL 20 devlog
 
-## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
+## 2026-12-14 â€” live rink: all stats, delayed penalties, stray dots
 
 Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
 sometimes stand where no player is. Details and evidence: `documents/live-rink.md`.
@@ -21,7 +21,7 @@ sometimes stand where no player is. Details and evidence: `documents/live-rink.m
 - Test clients in `data/user` had readbacks Relaxed (1), which brings the hair defects back; set to
   Precise (2) like the release defaults.
 
-## 2026-12-13 — live rink
+## 2026-12-13 â€” live rink
 
 Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the
 live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, method and evidence:
@@ -48,7 +48,7 @@ live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, me
   and whether the game reads the CPU clock itself (guest TSC). Both fixes are on the nhl17
   runtime branch `exec-load-address`, not released yet.
 
-## 2026-12-09 — first boot
+## 2026-12-09 â€” first boot
 
 - Installed through the launcher 0.16.0 into `CUSA15447\` in this folder: NHL 20, Europe
   (EP0006-CUSA15447_00-NHLICEHOCKEY2020), version 1.00, no update installed.
@@ -75,7 +75,7 @@ live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, me
 - `tools/self2elf.py` (from NHL 15) turns the fake-signed eboot into an ELF for research
   (`artifacts/eboot.elf`, ignored). Online facts from it are in the private server notes only.
 
-## 2026-12-10 — runtime: non-blocking system HTTP
+## 2026-12-10 â€” runtime: non-blocking system HTTP
 
 - NHL 20's network layer (DirtySDK 15.1.5.0.1, user agent `ProtoHttp 1.3/DS 15.1.5.0.1`) makes
   its HTTPS requests through the PS4 system HTTP library in non-blocking mode. NHL 17 used
@@ -96,7 +96,7 @@ live reader (`src/core/crosscrease_live.cpp`) NHL 20's own layout. Addresses, me
   of the game's requests go to the CrossCrease server and none reach EA's hosts.
 - `tools/online_test.ps1` starts test player 1 or 2 against a local server (developer testing).
 
-## 2026-12-10 — language screen and two-player start
+## 2026-12-10 â€” language screen and two-player start
 
 The Nordic copy asks for the language on every boot; `console_language` 18 did not skip it.
 `tools/online_test.ps1` presses Cross every 1.5 s until the server sees the player's first
@@ -104,7 +104,7 @@ request, then every 2.5 s until signed in; both players can be started at the sa
 runtime window title will read `CrossCrease20 | NHL 20 CUSA15447 01.00 | <runtime> | <fps> FPS`
 (runtime branch `window-title`).
 
-## 2026-12-10 — intermittent missing letters in menus
+## 2026-12-10 â€” intermittent missing letters in menus
 
 Reproduced on NHL 20 01.00: the Stats Central / Recent Games error dialog sometimes
 omits portions of its message, error-code digits and button legend. At 15:56 UTC
@@ -122,7 +122,7 @@ Official portable RenderDoc 1.47 was downloaded to ignored artifacts; executable
 signatures verified Valid. A command-only capture launcher is prepared, scoped
 to this NHL 20 process and with no global Vulkan-layer registration.
 
-## 2026-12-10 — second EA sign-in hung on "CONNECTING" (fixed in the runtime)
+## 2026-12-10 â€” second EA sign-in hung on "CONNECTING" (fixed in the runtime)
 
 Repro: sign in to Online Versus, restart the local server (`nhl20-server restart`) or
 kick the player (`nhl20-server kick NHL20P1`), press OK on LOST CONNECTION, enter
@@ -150,11 +150,11 @@ Also seen: right after a Blaze-only drop the game first tries to resume its old
 Blaze session with a bare Ping; the server refuses it ("session resume refused")
 and the game shows the lost-connection message, as intended.
 
-## 2026-12-10 — missing letters in menus: cause found and fixed (runtime)
+## 2026-12-10 â€” missing letters in menus: cause found and fixed (runtime)
 
 Reliable repro: enter the Versus hub after one or two server restarts in the
 same session (see the entry above). On the old runtime the small hub text lost
-most letters ("PLAYE  L E", "RECENT GAT£ES", "1" of "1000" missing) and some
+most letters ("PLAYE  L E", "RECENT GATÂ£ES", "1" of "1000" missing) and some
 slots showed wrong glyph shapes. It never recovered by waiting, so the text
 texture kept old bytes.
 
@@ -179,7 +179,7 @@ dialog all showed complete text (old runtime: letters lost in 2 of 2 and
 2 of 3 visits). The change is in shared texture-cache code: at worst it costs
 one extra upload. NHL 17 not re-tested with it yet.
 
-## 2026-12-10 — the runtime moves into this repository
+## 2026-12-10 â€” the runtime moves into this repository
 
 Owner decision: the NHL 20 runtime is NHL 20's own, in this repository (`CrossCrease/nhl20`), and
 NHL 20 fixes go only here, never into the NHL 17 runtime. Merged with full history: NHL 17 runtime
@@ -190,7 +190,7 @@ reached NHL 17's `main`, so no NHL 17 release carries them. The runtime's `.giti
 copy still holds NHL 17 scripts, patches and packaging; the README lists them as inherited and
 unchecked for NHL 20.
 
-## 2026-12-11 — CrossCrease friends panel in NHL 20
+## 2026-12-11 â€” CrossCrease friends panel in NHL 20
 
 Owner decisions (workspace AGENTS.md, "Friends, CrossCrease ID and the friends panel"): one
 CrossCrease ID per player, one friends panel for every game (the NHL 27 Faceoff panel, now the
@@ -208,14 +208,14 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   visible. Opening it releases held keyboard/mouse keys (`Input::ReleaseKeyboardAndMouse`) and
   pauses mouse-to-joystick/gyro/touchpad.
 - Tested locally (two players, server20 branch `friends`, local ID service, TestAnn/TestBob):
-  F3 opens the panel; TestBob shows "NHL 20 as NHL20P2 · Online"; chat both ways with the notice
-  on the other client; VS → Casual → notice with Accept on player 2 → both show "You vs ...".
+  F3 opens the panel; TestBob shows "NHL 20 as NHL20P2 Â· Online"; chat both ways with the notice
+  on the other client; VS â†’ Casual â†’ notice with Accept on player 2 â†’ both show "You vs ...".
   Tested with the pad pipe's new `key`/`mouse`/`text` commands (window in the background).
 - Open: server20 matchmaking does not yet keep accepted challenge pairs together (the panel says
   "You will only meet ..."); the server reports every player as "online" (no searching/match
   status from Blaze yet); where-in-game (`Host::where`) not researched for NHL 20 yet.
 
-## 2026-12-11 (later) — sharp panel text, challenge pairing test
+## 2026-12-11 (later) â€” sharp panel text, challenge pairing test
 
 - Owner: "always make sure the ui is rendered in high resolution so the text is sharp" (now in
   workspace AGENTS.md). Zoomed screenshots (4x nearest neighbour, System.Drawing) showed the
@@ -226,7 +226,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   Fix: whole atlas on FreeType with light hinting (`imgui_core.cpp`, `imgui_freetype.cpp` added to
   Dear_ImGui, its include dir made PUBLIC), panel scale minimum 1.0, whole-pixel sizes. Result:
   clean hinted text with even spacing at 1280x720.
-- Challenge pairing (server20 `friends`): accepted challenge → both searched Competitive → the
+- Challenge pairing (server20 `friends`): accepted challenge â†’ both searched Competitive â†’ the
   server paired exactly the two friends, challenge `matched`, both reported `match` to friends.
   Then both clients stayed on FINDING OPPONENT with 4/67 mesh-disconnect reports; a control run
   without any challenge stalled the same way, so this is the existing peer connection flow, not
@@ -252,7 +252,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   of win32u): idle in NtUserMsgWaitForMultipleObjectsEx (SDL's WIN_WaitEventTimeout), as expected.
 - Panel repository renamed by the owner to CrossCrease/CrossCreaseNet; `.gitmodules` updated.
 
-## 2026-12-12 — first runtime release (0.1.0), packaging
+## 2026-12-12 â€” first runtime release (0.1.0), packaging
 
 - Until now the launcher's NHL 20 profile installed the **NHL 17** runtime (NHL 17's feed): NHL 20
   players had none of the NHL 20 runtime fixes, no online files and no friends panel. Release 0.1.0
@@ -272,11 +272,11 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   `pin-river.data.ea.com`, `demangler.ea.com`), no resolution/frame-rate options, no NHL 17 patches.
 - `online/` (tracked): NHL 20's public connection files, default server `nhl20.crosscrease.com`
   (DNS A record already points at the rented server, 94.23.23.196; no wildcard). Same CrossCrease
-  CA as NHL 17 (cert sha256 E84CAE6F…, identical files), so the live server's existing CA key
+  CA as NHL 17 (cert sha256 E84CAE6Fâ€¦, identical files), so the live server's existing CA key
   signs NHL 20's redirector/Blaze/sign-in certificates too.
 - Friends panel bumped to CrossCreaseNet ef75b29 (player list), the same as NHL 17 0.4.17.
 - **Package test (1.00, base game):** unzipped the 0.1.0 zip into a scratch folder, started
-  `tools\crosscrease-nhl20.exe play -Game … -DataDirectory <fresh folder with P1's saves>
+  `tools\crosscrease-nhl20.exe play -Game â€¦ -DataDirectory <fresh folder with P1's saves>
   -ServerAddress <server> -OnlineId NHL20P1 -BaseOnly` like the launcher does. Signed in to the
   local server20 (`friends` branch) and reached the main menu with the Online Versus hub tile;
   F3 opens the panel and its requests (shadNet command 52) reach the server. The panel showed
@@ -289,9 +289,9 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   (`public_address`/`bind_address` in `config/server.json`), or set `SHADPS4_LOCAL_IP` as
   `tools/online_test.ps1` does.
 - Noticed: the window title still reads "shadPS4 CrossCrease/v0.21.0"; the `window-title` work
-  (CrossCrease20 | NHL 20 …) was never merged. Menus run at 30 FPS in the overlay counter.
+  (CrossCrease20 | NHL 20 â€¦) was never merged. Menus run at 30 FPS in the overlay counter.
 
-## 2026-12-12 — own server ports, release 0.1.0 published
+## 2026-12-12 â€” own server ports, release 0.1.0 published
 
 - **Port clash found:** `nhl20.crosscrease.com` and `nhl17.crosscrease.com` are the same server with
   one IPv4 address, and NHL 17's live server already holds 3131x, 42230 and 1004x. Found by listing
@@ -311,10 +311,10 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   real CrossCrease ID, so the live test linked test account NHL20P1 to it (link removed on the ID
   service afterwards). `online_test.ps1` now sets `CROSSCREASE_ID_FILE` to `data-p<N>\crosscrease-id.json`.
   For tests with the packaged start program, set `CROSSCREASE_ID_FILE` yourself.
-- Published: tag `v0.1.0` (main a8fbeb0c), GitHub release with the ZIP (sha256 1b123784…), feed and
+- Published: tag `v0.1.0` (main a8fbeb0c), GitHub release with the ZIP (sha256 1b123784â€¦), feed and
   SHA256SUMS; launcher 0.18.1 attached. Checked the exe holds the bumped panel (strings new in ef75b29).
 
-## 2026-12-12 — Resolution options, frame rate 120
+## 2026-12-12 â€” Resolution options, frame rate 120
 
 ### Resolution options
 
@@ -324,11 +324,11 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   scene width/height to `[r12+0x5c]`/`[r12+0x60]` and the four lanes to `[r13+0x38]`. The picture size is
   set by immediates (`mov esi,0x780` at `0x2a26f20`, `mov edx,0x438` at `0x2a26f25`,
   `mov dword [r13+0x58],0x780` at `0x2a26f63`). A second scene target uses `vmovups xmm0,[0x4b23230]`
-  `{1600,900,…}` and `movabs rax,0x38400000640` at `0x2a2aae9`. Found by searching the ELF for the
+  `{1600,900,â€¦}` and `movabs rax,0x38400000640` at `0x2a2aae9`. Found by searching the ELF for the
   1600/900 and 1920/1080 pairs and reading the code around them. The struct default (`0x4b368a0`, next to
   a 1280x720 `movabs` at `0x2a26c4c`) is overwritten later and does not need a patch.
 - **How it was checked:** new opt-in runtime log `SHADPS4_LOG_RENDER_TARGETS=1`
-  (`texture_cache.cpp` `RegisterImage`, one line per new size/format, width ≥ 512). Unpatched gameplay:
+  (`texture_cache.cpp` `RegisterImage`, one line per new size/format, width â‰¥ 512). Unpatched gameplay:
   1600x900 scene targets (B10G11R11, D32, D32S8, R32, R8G8B8A8, R8G8, R8Uint, R8Unorm) plus 1920x1080
   picture targets. With the patches every scene target is 1280x720, 1920x1080 or 2560x1440; the 1440p
   patch also makes the picture targets 2560x1440 (and adds 1280x720 half-size effect targets). Without
@@ -352,20 +352,20 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   game speed to the display rate; there is no 120 choice. The start program stays at 60;
   `run_nhl20_game.ps1 -FrameRate 120` remains for research only.
 - Released 2026-12-12 ~23:00 UTC: tag `v0.1.1` (main b6330ab0, runtime rebuilt from it), zip sha256
-  a557ea38…; launcher 0.18.2 (profile choice, minimum nhl20-runtime 0.1.1) attached; website 0.20.1
+  a557ea38â€¦; launcher 0.18.2 (profile choice, minimum nhl20-runtime 0.1.1) attached; website 0.20.1
   with the changelog entries live.
 
-## 2026-12-13 — Online Versus two-client stall: runtime side
+## 2026-12-13 â€” Online Versus two-client stall: runtime side
 
 - Investigation of two local clients stuck on FINDING OPPONENT (server20 devlog, same day). Not
   reproduced in 9 of 10 runs with main 0.1.1, 3ce70056 and `build/shadps4.exe` (main + panel 783ddf5).
 - Tool that settled where the delay sits: `NHL20_NET_CAPTURE=1` with `tools/online_test.ps1`
-  writes `data-p<N>/logs/online-*/net/events.tsv` (every bind/send/recv with UTC µs). Only
+  writes `data-p<N>/logs/online-*/net/events.tsv` (every bind/send/recv with UTC Âµs). Only
   successful receives are logged. In a 7.4 s slow run both clients' Blaze receives stopped and
   resumed in the same millisecond, so the hold-up was outside the game.
 - NHL 20 peer traffic is plain UDP on game port 3659 (socket bound to `SHADPS4_LOCAL_IP`), not the
   runtime's NP P2P layer; telemetry POSTs to https://<server>:443 fail at once when nothing listens.
-## 2026-12-13 — crash report #42: game memory overwritten by a readback snapshot
+## 2026-12-13 â€” crash report #42: game memory overwritten by a readback snapshot
 
 - **Report:** first NHL 20 crash from the launcher (runtime 0.1.1, offline Play Now, RTX 3060 Ti):
   the game closed when resuming from the pause menu after the 1st period. `kind=exception
@@ -379,12 +379,12 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   0xffffffffffffffff. So something wrote over the tag after the block.
 - **Not reproduced on this PC directly:** released 0.1.1 with the launcher's settings (readbacks
   Relaxed, linear image readback on, `SHADPS4_BUFFER_READBACK_KIB=128`), CPU-vs-CPU Play Now,
-  1st intermission pause menu → Resume, and about 50 more pause/resume cycles: no crash (RTX 5090).
+  1st intermission pause menu â†’ Resume, and about 50 more pause/resume cycles: no crash (RTX 5090).
 - **Found with a detector** (diagnostic build, local branch `crash42-diagnostic`, not pushed):
   `SHADPS4_DEBUG_WRITEBACK_RACE=1` copied the guest bytes when a readback was scheduled and compared
   them before the GPU data was written. Only the readback-snapshot path fired, hundreds of times in
   the menus alone: the CPU had changed a value after the snapshot was picked (for example
-  0x4501 → 0), and the snapshot then wrote the old GPU value back. Cause: `PrepareSnapshotRead` picks
+  0x4501 â†’ 0), and the snapshot then wrote the old GPU value back. Cause: `PrepareSnapshotRead` picks
   the pages on the GPU thread, but `WriteSnapshotRead` wrote them on the faulting guest thread outside
   any lock. Meanwhile another fault on the same page (or another page of the 128 KiB window) was
   served and committed, the page became writable, the guest wrote it, and then the late write put old
@@ -402,7 +402,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   link to report #42 rests on the fault (a tag overwritten after its block) matching the race the
   detector shows. NHL 17 has the same snapshot code (inherited); not changed here.
 
-## 2026-12-13 — hair and beard wedges in replays and cutscenes
+## 2026-12-13 â€” hair and beard wedges in replays and cutscenes
 
 - **Seen:** the owner showed long dark brown/black wedges and fans of strands coming out of players'
   heads in replays, goal celebrations and bench cutscenes (easy with Pittsburgh: dark hair, close
@@ -422,7 +422,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   2. Position (0, 0, -1, 0), then (0, 0, -1, 1e-6), meant to sit in front of the near plane so the
      clipper cuts it off: hair was clean, but black blocks in the stands and large black wedges stayed
      in free-roam replays, and black columns rose from the players' heads at team select. The wedges
-     pointed exactly at the screen centre: those draws turn depth clipping off (`ZclipEnable` 0 →
+     pointed exactly at the screen centre: those draws turn depth clipping off (`ZclipEnable` 0 â†’
      `depthClipEnable` false), so there is no near plane and the point projects to the centre. No
      single finite point can empty a triangle when only the screen sides clip.
   3. Final: a clip distance. The vertex shader epilogue (`CullNanPosition` in
@@ -441,7 +441,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
 - NHL 17's open head-streak bug (2026-11-20) also had NaN vertices; there whole draws were skipped as a
   test, which is not the same as dropping only the affected triangles. Worth retesting with this fix.
 
-## 2026-12-13 — NHL 17 reference files moved apart
+## 2026-12-13 â€” NHL 17 reference files moved apart
 
 - The owner kept the NHL 17 notes and scripts that came with the runtime copy as reference, but they
   sat next to NHL 20's own files and were read as NHL 20 facts. Moved, unchanged, to
@@ -454,7 +454,7 @@ public repository CrossCrease/friends-panel, submodule `externals/friends-panel`
   `package_release.ps1`, `tools/release/` and `RELEASING.md` stay: they were rewritten for NHL 20 and
   built its releases. README section "NHL 17 reference files" replaces the old "Inherited" list.
 
-## 2026-12-13 (evening) — grey ice wedges and long black hair strands: two more causes
+## 2026-12-13 (evening) â€” grey ice wedges and long black hair strands: two more causes
 
 Found with the owner's RenderDoc captures of free-roam replays (team Pittsburgh, 1.00), replayed and
 inspected with qrenderdoc Python scripts (pixel history, post-VS data, vertex-shader stepping).
@@ -481,7 +481,7 @@ inspected with qrenderdoc Python scripts (pixel history, post-VS data, vertex-sh
   compare, copy only when changed); the per-submission skip (`hot_checked`, `last_check_frame`)
   is removed. The same skip is in NHL 17's runtime and may be behind its open head streaks.
 
-## 2026-12-13 (night) — the real cause of the hair defects: Relaxed readbacks
+## 2026-12-13 (night) â€” the real cause of the hair defects: Relaxed readbacks
 
 Correction to the evening section: the hot-page change is not proven. Bench strands still showed
 in gameplay captures taken with it in place, and the clean results with hot pages off were single
@@ -522,9 +522,9 @@ change, game memory read with ReadProcessMemory, jerseys switched through the pa
 - NHL 17 also runs Relaxed (nhl17 `tools/release/defaults/user/config.json`); its open head streaks
   may have the same cause. Not checked on NHL 17 yet (cross-project rule).
 
-## 2026-12-14 — Online Versus stuck before matchmaking: the microphone read held the voice lock
+## 2026-12-14 â€” Online Versus stuck before matchmaking: the microphone read held the voice lock
 
-**Symptom.** Two local clients (and sometimes one alone) stuck after "Play Online Versus": 45–70 s
+**Symptom.** Two local clients (and sometimes one alone) stuck after "Play Online Versus": 45â€“70 s
 on a dark screen before Game Setup, then FINDING OPPONENT forever. It worked earlier the same
 evening and in 9 of 10 runs on 2026-12-13, then failed every time for hours. The same happened
 with the runtime that passed on 2026-12-13 and with older and newer server builds, so neither the
@@ -532,7 +532,7 @@ server nor the live-rink code was the cause.
 
 **How it was found.**
 - Server Blaze captures (`components/Blaze/.runtime/captures`): good run = 4/45 reply + 4/20, then
-  4/65, 4/15, 4/177 … within 5 s. Stuck run: the same 4/20 (byte-identical apart from ids), then the
+  4/65, 4/15, 4/177 â€¦ within 5 s. Stuck run: the same 4/20 (byte-identical apart from ids), then the
   client sends nothing. The runtime's net capture (`NHL20_NET_CAPTURE=1`, events.tsv) confirmed the
   client really sent nothing (not a relay delay).
 - `online.stdout.log`: SimThread's last line is `sceNpPollAsync req 0x20000001`; in good runs the
@@ -541,12 +541,12 @@ server nor the live-rink code was the cause.
   thread for a moment, reads RIP/RSP and the stack, and marks values inside shadPS4.exe and the
   eboot (eboot base = the address where `Game_Clock` sits minus 0x4e23e26; this ELF's vaddr starts
   at 0, `artifacts/eboot.elf`). Return addresses checked against the call before them (capstone).
-- SimThread: 0x34d1600 area (`"voipgroup manager crit"`) → 0xda5a0 → lock wrapper 0x29285b0 →
-  import → host wait. It waits for the VoIP critical section at `[0x63a40f8]+0x180`.
+- SimThread: 0x34d1600 area (`"voipgroup manager crit"`) â†’ 0xda5a0 â†’ lock wrapper 0x29285b0 â†’
+  import â†’ host wait. It waits for the VoIP critical section at `[0x63a40f8]+0x180`.
 - VoIP thread: holds that section and calls an AudioIn import (0x38accae, `sceAudioInGetSilentState`)
-  → host waits on a mutex.
-- VoIPAudioIn thread: in `sceAudioInInput` → `SDLInPortBackend::Read`, which waited up to 1000 ×
-  `SDL_Delay(1)` (about 1–15 s) for microphone data **while holding `port->mutex`**, returned 0, and
+  â†’ host waits on a mutex.
+- VoIPAudioIn thread: in `sceAudioInInput` â†’ `SDLInPortBackend::Read`, which waited up to 1000 Ã—
+  `SDL_Delay(1)` (about 1â€“15 s) for microphone data **while holding `port->mutex`**, returned 0, and
   was called again at once. `sceAudioInGetSilentState` takes the same mutex, so it practically never
   got it while the microphone delivered nothing.
 - The owner's default microphone is a wireless headset (Astro A50); asleep or off it delivers no
@@ -560,12 +560,12 @@ server nor the live-rink code was the cause.
 
 **Checked (two NHL 20 1.00 clients on one PC, headset still silent, runtime live-rink 5fd3537d):**
 both reached Game Setup about 10 s after Play Online Versus; paired; puck drop 45 s after Start
-Game; full match at 60 FPS in play (34–42 FPS in close-up cutscenes, two clients on one GPU),
-intermissions resumed by themselves, the same 0–1 end screen on both, no lost connection; the
-server stored the result (match 2, type 22) and ratings 1000→1016 / 984; both hubs showed the new
+Game; full match at 60 FPS in play (34â€“42 FPS in close-up cutscenes, two clients on one GPU),
+intermissions resumed by themselves, the same 0â€“1 end screen on both, no lost connection; the
+server stored the result (match 2, type 22) and ratings 1000â†’1016 / 984; both hubs showed the new
 record. A second match on the next build started the same way.
 
-**Live rink goals.** In that match the game's score went 0–0 → 1–0, but the puck-inside-the-net
+**Live rink goals.** In that match the game's score went 0â€“0 â†’ 1â€“0, but the puck-inside-the-net
 check never fired, so the live file had no goals. Goals now come from the score the runtime already
 reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
 defends (`homeDefends`).
@@ -603,7 +603,7 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   2423 found, 2257 table, 166 fault fallback, 0 not replaced.
 - Lesson: the window title comes from `git describe` at CMake configure time, and `git describe` ignores
   lightweight tags. Tag releases with `git tag -a`, then touch `CMakeLists.txt` (or reconfigure) before building,
-  and check `build/src/common/scm_rev.cpp` says `v<version>-0-g…`.
+  and check `build/src/common/scm_rev.cpp` says `v<version>-0-gâ€¦`.
 - Not yet seen: a full Online Versus match between two different CPU generations on 0.2.1, and the cost of the
   166 fallback sites on a Zen 3.
 
@@ -617,7 +617,7 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   the other side, the reply; "Players who are not my friends can message me" on by default; unticked, the other
   player's chat shows "only takes messages from friends" and no message box; Look for a match (Competitive only)
   shows as the own post, appears in the public list and on the other client with Play; Play arrives as
-  "wants to play · Answered your post" with Accept/Decline.
+  "wants to play Â· Answered your post" with Accept/Decline.
 - Found and fixed (panel `f758d34`): ticking that box closed the game (assert, `crash.txt` kind=assert). The click
   set `chat_setting_busy` between `BeginDisabled` (skipped, not busy) and `EndDisabled` (called, busy), an ImGui
   begin/end mismatch. "Make a sign-in code" and "Disconnect Discord" had the same pattern since earlier panel
@@ -631,7 +631,7 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
 - `Release 0.2.2` on `main`, annotated tag `v0.2.2` (local, not pushed yet), built after touching `CMakeLists.txt`:
   `scm_rev.cpp` says `v0.2.2-0-g49e71abc`. Package `artifacts\release\0.2.2` (zip 32142131 bytes, feed, sums); the
   zip's `shadPS4.exe` equals the build. Boot check offline (`tools\run_nhl20.ps1 -Runtime <exe>`; `-Runtime` takes
-  the exe, not the folder): title `CrossCrease/nhl20 v.0.2.2 | CUSA15447 - NHL™ 20 <01.00>`, language screen.
+  the exe, not the folder): title `CrossCrease/nhl20 v.0.2.2 | CUSA15447 - NHLâ„¢ 20 <01.00>`, language screen.
 - server20 `live` 081af5c (accepts `shGoals` and `delayed`) deployed 2026-12-14 22:24 UTC with nobody online:
   `components/Identity/live_rink.py` + test + CHANGELOG copied, unit test OK on the server, both services active.
   Backup `/opt/crosscrease/backups/nhl20-before-live-rink-stats-20261214-222441`.
@@ -658,3 +658,32 @@ Side finding: the live rink put the names on the wrong teams. server20 public_st
   reader (`Freed`) drops the other team's minor with the least time left when `Team_PPGoals` goes up. Tested with
   made-up values; in a running game so far only in NHL 17.
 - Not seen yet: `icings` going up, a major or misconduct, an online match with the new reader.
+
+## 2026-12-15 — Online Versus, reciprocal instructions behind switch jumps
+
+The owner reports that Zen 3 versus Zen 5 still loops after the 0.2.1 change. The earlier conclusion that
+all 105 extra matches were data was wrong. Overwriting *all* gaps was unsafe and proved nothing about
+each individual site. AMD's [architecture manual, volume 1](https://docs.amd.com/api/khub/documents/sfvvekC9mDflu6vd3R0NXA/content)
+bounds the approximation error. It does not guarantee identical bits across CPUs.
+
+- Re-unpacked the local CUSA15447 01.00 eboot with tools/self2elf.py and compared its SHA-256 with the
+  research ELF. Used iced-x86 to count VRCPPS (753) and VRSQRTPS (1,769) before the constants, then
+  followed branches from the unwind header (0x54c4544) and independently decoded the signed relative
+  switch tables. The seven functions with missing paths have dispatch offsets 0x296c7a6 (5 sites),
+  0x32b81b3 (1), 0x331655f (30), 0x3322a8f (22 through three nested switches), 0x33241f2 (38),
+  0x33588e0 (1) and 0x3d7c169 (2). The offsets are evidence for this build only.
+- The old resolver required adjacent CMP and branch, an unchanged index and adjacent load/add.
+  The Windows reciprocal pass now also traces scheduled instructions, copies and a guarded frame
+  reload. It checks the guard flags and targets and keeps indirect branches conservative for relocation.
+  No raw gap writes. Both clients on Windows x64, Ryzen 7 9800X3D, logged 2,522 sites vs 2,423 before,
+  2,260 table rewrites and 262 traps, zero unsupported. The gain matches 96 four-byte and three
+  five-byte instructions. Build via tools/build_windows.ps1 -NoLto, with ALSOFT_UPDATE_BUILD_VERSION
+  off in the local CMake cache because OpenAL combined two drive letters in a Git dependency.
+- Two isolated test clients against the local development server reached Online Versus gameplay,
+  16:53 of the first period at 60 FPS and a goal celebration at 12:08 before closing the test.
+- Negative control on the same machine and local server, same matchup. A separate disposable build
+  XORed the low bit of each result lane only on the newly identified fallback paths on player 2.
+  Twelve distinct sites ran (including 0x3323b17, 0x3323b40, 0x3326914 and 0x332693c). The clients
+  returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
+  absent from source and the tester executable. This shows that these paths can split the match.
+  A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
