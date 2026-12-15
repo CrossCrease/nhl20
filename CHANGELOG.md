@@ -8,16 +8,14 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- Document measured 120 Hz gameplay and remaining scene limits.
-
-- Keep the GPU command thread running during single-page CPU reads.
-
-- Reduce repeated texture searches and layout calculations during rendering.
-
-- Added experimental 120 fps for offline play, menus and real-time cutscenes, with recovery for late frames. The default remains 60.
-
 - **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
 - Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
+
+## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
+
+- Choose 120 fps in NHL 20 settings with launcher 0.20.1 or newer. The default stays at 60 fps. Use 60 fps online.
+- Real-time cutscenes and menus can now run at full refresh. Wide arena shots and some scenes after whistles still drop below 120 fps.
+- Reduced texture lookup work and GPU readback stalls. Late frames can use an empty refresh interval.
 
 ## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
 
