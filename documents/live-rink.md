@@ -239,3 +239,27 @@ screen, positive plus/minus and two goalie rows. No online test.
 
 The Action Tracker clip still requires the game to display the event. No
 automatic background renderer or automatic public client upload is enabled.
+
+## 2026-12-15 - automatic local goal scene extraction, PS4 1.00
+
+The replayPS4 RenderLowFidelity file contains LZ4 frames bracketed by RPLY
+and YLPR. In decoded skater keyframes, the little-endian double at byte 6
+is time in seconds. The MD@ model label ending in -Puck has XYZ floats 47
+bytes after the beginning of that label. Compare X and Z in metres against
+report decimetres using the approach to the net. The local research reader
+checks the clock against a 30 Hz count across the entire scene. The raw
+records are session data. They stay out of public archives and releases.
+
+CUSA15447, offline report individual20. The 17:54 goal aligned at 142.347 s,
+with 14 of 16 approach samples within 65 cm. An older 3:08 goal matched
+with 15 samples. That file held no unique match for the three earlier report
+events. Neighboring keyframe intervals contained 12 and 8 records despite
+equal durations, so check the entire window before rejecting it.
+
+An isolated second offline instance with the same teams had different
+identifiers for all 135 common model names on its first keyframe. Its
+Action Tracker read megabytes for an older event. A test substituting
+records with adjusted times and model labels in the disposable receiver
+failed on playback. Its simulation thread logged an access violation.
+The record sizes, event metadata and session references differed. No
+single cause is established. Never load a foreign scene into a live match.

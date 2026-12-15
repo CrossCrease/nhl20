@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Document the verified replay scene timing and limits of automatic goal extraction.
+
 - Report skater and goalie box scores alongside goals and assists on the live rink.
 
 - Report individual goals and assists for players with points. Verified in offline Play Now 1.00 with Action Tracker. Requires scoring support on the server.
