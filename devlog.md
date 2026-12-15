@@ -754,3 +754,33 @@ records with adjusted times and model labels in the disposable receiver
 failed on playback. Its simulation thread logged an access violation.
 The record sizes, event metadata and session references differed. No
 single cause is established. Never load a foreign scene into a live match.
+
+## 2026-12-15 - replay model and pose mapping, PS4 1.00
+
+Offline inspection of RenderLowFidelity records found a row directory at
+the offset in the last four decoded bytes. Variable-length sizes describe
+the rows. Changes use literal bytes and skip/copy runs against a keyframe.
+Model labels have a session-dependent prefix. Match the suffix to the
+receiving model and its exact XYZ to field 8 of a numbered pose (zero-based).
+Retain receiver object references. Pose fields 10 and 11 are a count and
+a variable array with a two-byte header and 18 bytes per entry. Players
+also have a 48-byte field 12. The field meanings are still under study.
+
+CUSA15447, Pittsburgh at Calgary. At the 17:54 goal the visiting goalie
+used pose row 476 in one session and 480 in another. The first transfer
+left four receiver entries instead of eight source entries and retained
+the receiver trailer. A distorted goalie was visible in the native replay
+window. Causality remains unproven. Transferring fields 3 through the end
+together preserved those fields for 16 actors over 120 frames across the
+two sessions in a decode/encode check. The native tracker can retain the
+original compressed frames after the backing file changes. A clean
+original replay is not evidence that a replacement played correctly.
+Keep the experiment isolated from clients and production.
+
+In a fresh test on the 17:58 shot, comparing the original compressed
+frames with those cached by the native game confirmed that changing the
+file did not immediately change playback. After eviction, the game read
+replacement data and stopped advancing. The isolated receiver was closed.
+Decoded keyframes 1319, 1329, 1339, 1349 and 1359 grew by 37, 128, 149,
+240 and 202 bytes despite fitting the compressed slots. Reject growth
+pending verification of the reader's actual allocation and index.
