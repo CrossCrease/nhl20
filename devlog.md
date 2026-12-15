@@ -1,5 +1,26 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
+
+Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
+sometimes stand where no player is. Details and evidence: `documents/live-rink.md`.
+
+- Every team stat is a named game variable (vtable 0x56ae3a8: name pointer at word 1, FNV-1 hash in
+  the low 32 bits of word 2, value record at word 12 + 0x20). Two sets exist; the live one is the set
+  nearest to the Team_Score object the scoreboard binds. Found by searching the heap for the names in
+  the eboot's string table, then watching values change against the pause screen.
+- `Team_DelayedPenaltiesWaiting` is the delayed-penalty signal ([0, 1] while the arm is up on away);
+  `Game_DelayedPenaltyCount` only counts after the whistle.
+- **Correction:** slot team 0 is the home team, not 1; +0x28 is the goal line the team attacks. The
+  two old mistakes cancelled out for `homeDefends`, but the home goalie was drawn with the away team.
+- Stray dots: penalty-box players (slot byte +0x10 is 0 in the box), players frozen between periods
+  (`Game_IsPeriodOver` / `Game_IsIntermission`), and a pulled goalie (`Team_GoaliePulled`) are now
+  left out. Replays and pauses still freeze the dots where play stopped.
+- Tested offline with the new `CROSSCREASE_LIVE_DUMP` switch through a full period and into the next:
+  stats equal to the intermission screen, delayed flag, box player hidden, empty rink at period end.
+- Test clients in `data/user` had readbacks Relaxed (1), which brings the hair defects back; set to
+  Precise (2) like the release defaults.
+
 ## 2026-12-13 — live rink
 
 Found NHL 20 1.00's rink state in memory on a Play Now CPU match (Kings at Penguins) and taught the
@@ -548,6 +569,124 @@ record. A second match on the next build started the same way.
 check never fired, so the live file had no goals. Goals now come from the score the runtime already
 reads (`Team_Score` [home, away]): when a side's score rises, the goal is in the net the other team
 defends (`homeDefends`).
+
+
+## 2026-12-14: Online Versus "faceoff loop" between different CPUs: approximate reciprocals
+
+Report: two players, Online Versus reaches the faceoff, the puck drops, and the match goes back to the faceoff again and again until it ends. Watched live on nhl20.crosscrease.com (server20 devlog has the server side): link fine (LATC 9-50 ms, no loss), then a leave with REAS 8 a few seconds to minutes after GSTA 4, no game report.
+
+Cause: NHL 20 Online Versus is peer-to-peer lockstep. eboot.bin has 2528 RCPPS/RSQRTPS/VRCPPS/VRSQRTPS (capstone over the code segment, file 0x4000 size 0x5572dd0). These approximate instructions differ between CPU designs; on PS4 every console has the same CPU. Local matches on one PC never show it.
+- CPUs in the failing matches: Zen 3 (Ryzen 5 5600X) against Zen 5 (Ryzen 7 9800X3D, and Ryzen 7 9700X). Every failing pair was mixed.
+- Proof (local, two clients on one PC): player 2 with CROSSCREASE_RCP_PERTURB=1 (lowest result bit flipped) -> "Lost Connection" at the first faceoff; both normal -> the match plays.
+- The upstream Intel-only correction never ran on Windows: CPU patches there are applied on a fault or in the static pass, and the static pass only runs with red-zone protection on (off for players). Reciprocals never fault.
+
+Fix (branch deterministic-rcp, 630b5c77 + c4036c59):
+- tools/rcp_tables records the 9800X3D results (rcp 4096, rsqrt 2x4096 mantissa entries); src/core/rcp_model.h rebuilds every result from them, checked bit-exact for all 2^32 inputs. The runtime looks results up in a 2^21 table (results depend only on the top 21 bits).
+- Windows: a reciprocal-only static pass. 2423 sites in listed functions: 2257 relocated to the table, 166 (short, in functions with jump tables) through UD2 + illegal-instruction handler. Gaps: a linear sweep found 105 more but they are data (writing UD2 there crashed the game: wild jump through a broken jump table); recursive descent from branch targets finds none.
+- Cost: about 30k fallbacks per second during play, almost all four vrsqrtps sites in one vector-length routine (eboot offsets af80a9, af2710, af56a1, af2f5f in the code segment). 60 fps on the 9800X3D. Faster handling of those four is open.
+- tools/cpu_fingerprint prints a CPU's fingerprint of all four instructions (9800X3D: rcp e22a327615ad6a25, rsqrt b2e30c2f802e0218).
+
+Open: two-PC test with the test build (Zen 3 + Zen 5 players); fingerprint from a Zen 3; NHL 17 P2P modes may have the same problem.
+
+### 2026-12-14 evening: Zen 5 vs Zen 5 on the released 0.2.0 plays through
+
+Owner (Ryzen 7 9800X3D) against the 9700X player, both on runtime 0.2.0 without the fix, Online Versus on nhl20.crosscrease.com, 18:01:41-18:35:45 UTC: full match, three periods, final 8:5, result report (28/1) from both PCs, normal leave afterwards. Same pair of players who looped with the Zen 3 player before. Matches the reciprocal cause: same CPU generation, same results. The players thought the 2nd period might have started twice; the server has no clock history from before 18:19, so this is not confirmed (goal times: 1st-period goal 18:03:36, next goal 18:16:37 at 4:29 of the 2nd).
+
+Side finding: the live rink put the names on the wrong teams. server20 public_stats orders sides host first and treats the host as home; here the host played away. Fix idea: the runtime sends which team the local player controls.
+
+### 2026-12-14 evening: deterministic reciprocals released as 0.2.1
+
+- Pre-release `v0.2.1-rc.1` (lightweight tag on `deterministic-rcp`, not "latest") first, for testers through
+  `%LOCALAPPDATA%\CrossCrease\feeds.json` (`{"nhl20": "<rc feed url>"}`); the owner then chose a normal release.
+- `deterministic-rcp` merged into `main` (`--no-ff`), `Release 0.2.1`, annotated tag `v0.2.1`, published as latest
+  with launcher 0.18.3 attached. Boot check of the release exe: window title `v.0.2.1`, reciprocals in eboot.bin
+  2423 found, 2257 table, 166 fault fallback, 0 not replaced.
+- Lesson: the window title comes from `git describe` at CMake configure time, and `git describe` ignores
+  lightweight tags. Tag releases with `git tag -a`, then touch `CMakeLists.txt` (or reconfigure) before building,
+  and check `build/src/common/scm_rev.cpp` says `v<version>-0-g…`.
+- Not yet seen: a full Online Versus match between two different CPU generations on 0.2.1, and the cost of the
+  166 fallback sites on a Zen 3.
+
+## 2026-12-14: CrossCreaseNet panel 0.2.0 in NHL 20
+
+- Submodule `externals/friends-panel` moved from `ef75b29` to `f758d34` (0.2.0: looking for a match, chat with
+  players who are not friends, plus the fix below). Tested on 1.00 with two local clients (`tools/online_test.ps1`),
+  the running local server20 and a local test ID service on 127.0.0.1:8718 holding that server's key
+  (`CROSSCREASE_ID_URL` for the clients), so nothing reached the live ID service.
+- Works: a chat opened from "NHL 20 players" with a non-friend, the message under Messages with an unread badge on
+  the other side, the reply; "Players who are not my friends can message me" on by default; unticked, the other
+  player's chat shows "only takes messages from friends" and no message box; Look for a match (Competitive only)
+  shows as the own post, appears in the public list and on the other client with Play; Play arrives as
+  "wants to play · Answered your post" with Accept/Decline.
+- Found and fixed (panel `f758d34`): ticking that box closed the game (assert, `crash.txt` kind=assert). The click
+  set `chat_setting_busy` between `BeginDisabled` (skipped, not busy) and `EndDisabled` (called, busy), an ImGui
+  begin/end mismatch. "Make a sign-in code" and "Disconnect Discord" had the same pattern since earlier panel
+  versions, so released games with the panel can close when those are pressed.
+- Small: a chat opened with a non-friend shows "Offline" under the name until the first refresh (about 2 s).
+- Second client once failed at start with the `address_space.cpp:225` assert while the first was loading; it
+  started on the second try.
+
+## 2026-12-14 night: 0.2.2 prepared
+
+- `Release 0.2.2` on `main`, annotated tag `v0.2.2` (local, not pushed yet), built after touching `CMakeLists.txt`:
+  `scm_rev.cpp` says `v0.2.2-0-g49e71abc`. Package `artifacts\release\0.2.2` (zip 32142131 bytes, feed, sums); the
+  zip's `shadPS4.exe` equals the build. Boot check offline (`tools\run_nhl20.ps1 -Runtime <exe>`; `-Runtime` takes
+  the exe, not the folder): title `CrossCrease/nhl20 v.0.2.2 | CUSA15447 - NHL™ 20 <01.00>`, language screen.
+- server20 `live` 081af5c (accepts `shGoals` and `delayed`) deployed 2026-12-14 22:24 UTC with nobody online:
+  `components/Identity/live_rink.py` + test + CHANGELOG copied, unit test OK on the server, both services active.
+  Backup `/opt/crosscrease/backups/nhl20-before-live-rink-stats-20261214-222441`.
+- Not published yet: GitHub release, launcher attach, website changelog entry (built locally).
+- Published 2026-12-14 ~22:35 UTC (owner: "Yes, publish"): tag `v0.2.2` pushed, GitHub release `v0.2.2` (latest,
+  not prerelease) with the three files, launcher 0.19.0 attached. `releases/latest` feed says 0.2.2 with the
+  package's SHA-256. Website changelog entry `2026-12-14-nhl20-runtime-look-chat-rink-stats` live.
+
+## 2026-12-15: live rink standard (penalties, penalty box, offside)
+
+- The live rink now follows the shared CrossCrease standard version 2. The reader sends `goalieFirst`, `penalties`
+  and `box`, and the stats `offside`, `offsides`, `icings`, `powerPlay`, `ppMin` and `goaliePulled`. Addresses,
+  event layout and how they were found: `documents/live-rink.md`, "Penalties, the penalty box, offside".
+- Seen on 1.00 in CPU vs CPU games (penalty sliders at 100): first-intermission screen equal in every stats row;
+  Dumoulin #8 and Galchenyuk #18 "Hooking (Minor)" 13:30 equal to the game's own event list; delayed penalty with
+  the goalie pulled, then the power play and the box timer 119 s down to 0; the penalised player has no dot until
+  he is back.
+- Mistakes on the way: the infraction was first read from the whistle event (next byte is another field, so
+  "Tripping" was unknown); log entries move in memory, so a penalty is recognised by period, clock, player and
+  reason, not by its address; the upper half of a name-table hash word is not always 0, so only 32 bits compare.
+- A second match starts with an empty penalty list. `offsides` went up at an offside whistle. One player can get two
+  penalties at once ("Obstruction - Tripping" and "Tripping", seen in NHL 17), so the obstruction kinds keep their own name.
+- A power-play goal lets the player out, but `Player_PenaltySecondsRemaining` keeps running (seen in NHL 17). The
+  reader (`Freed`) drops the other team's minor with the least time left when `Team_PPGoals` goes up. Tested with
+  made-up values; in a running game so far only in NHL 17.
+- Not seen yet: `icings` going up, a major or misconduct, an online match with the new reader.
+
+## 2026-12-15 - Online Versus, reciprocal instructions behind switch jumps
+
+The owner reports that Zen 3 versus Zen 5 still loops after the 0.2.1 change. The earlier conclusion that
+all 105 extra matches were data was wrong. Overwriting *all* gaps was unsafe and proved nothing about
+each individual site. AMD's [architecture manual, volume 1](https://docs.amd.com/api/khub/documents/sfvvekC9mDflu6vd3R0NXA/content)
+bounds the approximation error. It does not guarantee identical bits across CPUs.
+
+- Re-unpacked the local CUSA15447 01.00 eboot with tools/self2elf.py and compared its SHA-256 with the
+  research ELF. Used iced-x86 to count VRCPPS (753) and VRSQRTPS (1,769) before the constants, then
+  followed branches from the unwind header (0x54c4544) and independently decoded the signed relative
+  switch tables. The seven functions with missing paths have dispatch offsets 0x296c7a6 (5 sites),
+  0x32b81b3 (1), 0x331655f (30), 0x3322a8f (22 through three nested switches), 0x33241f2 (38),
+  0x33588e0 (1) and 0x3d7c169 (2). The offsets are evidence for this build only.
+- The old resolver required adjacent CMP and branch, an unchanged index and adjacent load/add.
+  The Windows reciprocal pass now also traces scheduled instructions, copies and a guarded frame
+  reload. It checks the guard flags and targets and keeps indirect branches conservative for relocation.
+  No raw gap writes. Both clients on Windows x64, Ryzen 7 9800X3D, logged 2,522 sites vs 2,423 before,
+  2,260 table rewrites and 262 traps, zero unsupported. The gain matches 96 four-byte and three
+  five-byte instructions. Build via tools/build_windows.ps1 -NoLto, with ALSOFT_UPDATE_BUILD_VERSION
+  off in the local CMake cache because OpenAL combined two drive letters in a Git dependency.
+- Two isolated test clients against the local development server reached Online Versus gameplay,
+  16:53 of the first period at 60 FPS and a goal celebration at 12:08 before closing the test.
+- Negative control on the same machine and local server, same matchup. A separate disposable build
+  XORed the low bit of each result lane only on the newly identified fallback paths on player 2.
+  Twelve distinct sites ran (including 0x3323b17, 0x3323b40, 0x3326914 and 0x332693c). The clients
+  returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
+  absent from source and the tester executable. This shows that these paths can split the match.
+  A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
 
 ## 2026-12-14 — Input lag: measured and reduced (branch `input-latency`)
 
