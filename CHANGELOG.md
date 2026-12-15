@@ -8,6 +8,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.3-rc.1 - Test a fix for repeated Online Versus faceoffs on different CPUs
+
+- The Windows runtime now applies the same reciprocal math at 99 more instructions in NHL 20 1.00.
+  Both players should install this prerelease. A full Zen 3 versus Zen 5 match is still needed.
+
 ## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
 
 - **F3 panel: looking for a match and chat with anyone.** The CrossCreaseNet panel (0.2.0 plus a fix) can post that you are looking for an Online Versus match (any mode, Competitive or Casual) and shows other NHL 20 players' posts with a Play button that sends them a challenge. You can write to players who are not your friends (click them in NHL 20 players); their chats appear under Messages. The account page has "Players who are not my friends can message me" (on by default). Also fixes the game closing when "Make a sign-in code" or "Disconnect Discord" was pressed in the panel.
