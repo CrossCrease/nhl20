@@ -94,3 +94,7 @@ Git history. Bundled third-party components keep their own licenses (see `extern
 NHL and the NHL Shield are trademarks of the National Hockey League. EA SPORTS and NHL 20 are
 trademarks of Electronic Arts Inc. PlayStation is a trademark of Sony Interactive Entertainment.
 CrossCrease is not affiliated with or endorsed by any of them.
+
+## Runtime log
+
+Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses this name even with separate title logs enabled. A normal game session replaces startup output. Append mode keeps it and adds a hardware header for each launch. A failed hardware query reports `unavailable`.

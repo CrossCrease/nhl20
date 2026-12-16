@@ -718,3 +718,8 @@ bounds the approximation error. It does not guarantee identical bits across CPUs
   returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
   absent from source and the tester executable. This shows that these paths can split the match.
   A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
+
+### 2026-12-16 — nhl20 runtime logging
+
+Traced main.cpp startup and Emulator::Run through Common::Log::Switch. The old title override could bypass the crash report filename, and info filters could hide hardware. Use nhl20_log.txt in both paths and flush the hwinfo inventory directly when the sink opens or truncates. The GPU list describes installed adapters, not Vulkan device selection.
+Windows Release build and isolated --add-game-folder startup passed with default users. Verified the expected filename, Ryzen 7 9800X3D, Radeon Graphics and RTX 5090. Checked immediate header flush on append and truncate with the native sink. No gameplay test.
