@@ -820,3 +820,8 @@ pending verification of the reader's actual allocation and index.
 
 Traced main.cpp startup and Emulator::Run through Common::Log::Switch. The old title override could bypass the crash report filename, and info filters could hide hardware. Use nhl20_log.txt in both paths and flush the hwinfo inventory directly when the sink opens or truncates. The GPU list describes installed adapters, not Vulkan device selection.
 Windows Release build and isolated --add-game-folder startup passed with default users. Verified the expected filename, Ryzen 7 9800X3D, Radeon Graphics and RTX 5090. Checked immediate header flush on append and truncate with the native sink. No gameplay test.
+
+### 2026-12-16 - Personal paths in diagnostics
+
+Traced the raw command in main.cpp, VLog in common/logging/log.cpp, and launch messages, console copies and run JSON in tools/start. Removed path-bearing arguments and run metadata. Redact host paths before console/file dispatch and filter each captured line, including third-party errors. Verified the native helper and start program with synthetic Windows, escaped, UNC, Wine and Unix paths. Checked an input split across 16 KiB and preserved hardware, guest paths and FPS. PowerShell run summaries now omit paths too.
+Windows builds passed. With isolated default users, verified normal utility startup and missing Windows and Linux paths in both file and console output. Hardware remained visible. No gameplay run.

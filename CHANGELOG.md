@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Runtime and launch logs hide personal paths. Run summaries no longer record full commands or directory names.
+
 - Document the offline replay pose mapping tests and playback limitations.
 
 - Document the verified replay scene timing and limits of automatic goal extraction.
