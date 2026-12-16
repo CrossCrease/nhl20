@@ -815,3 +815,8 @@ replacement data and stopped advancing. The isolated receiver was closed.
 Decoded keyframes 1319, 1329, 1339, 1349 and 1359 grew by 37, 128, 149,
 240 and 202 bytes despite fitting the compressed slots. Reject growth
 pending verification of the reader's actual allocation and index.
+
+### 2026-12-16 — nhl20 runtime logging
+
+Traced main.cpp startup and Emulator::Run through Common::Log::Switch. The old title override could bypass the crash report filename, and info filters could hide hardware. Use nhl20_log.txt in both paths and flush the hwinfo inventory directly when the sink opens or truncates. The GPU list describes installed adapters, not Vulkan device selection.
+Windows Release build and isolated --add-game-folder startup passed with default users. Verified the expected filename, Ryzen 7 9800X3D, Radeon Graphics and RTX 5090. Checked immediate header flush on append and truncate with the native sink. No gameplay test.

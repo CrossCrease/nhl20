@@ -370,7 +370,7 @@ namespace CrossCrease.Nhl20
                         Directory.CreateDirectory(Path.GetDirectoryName(crashFile));
                         File.WriteAllText(crashFile, string.Join("\n", new[] {
                             "format=1", "kind=exit", "code=0x" + exitCode.ToString("x8", CultureInfo.InvariantCulture), "address=",
-                            "time=" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), "log=shad_log.txt" }) + "\n");
+                            "time=" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), "log=nhl20_log.txt" }) + "\n");
                     }
                 }
             }
