@@ -1,5 +1,7 @@
 # CrossCrease NHL 20 devlog
 
+2026-12-17 — Discord logo badge. Verified the public square CC icon matches the website source by SHA-256. Checked the NHL 20 serialized activity includes the icon URL as small_image, CrossCrease as small_text and the original cover, details and timer. Built and checked the extracted Windows package. Badge rendering depends on Discord fetching the external image.
+
 2026-12-17 — Discord controls the platform heading. Used the details field for 'Plays on CrossCrease' per Discord's Setting Rich Presence guide. Verified the serialized SET_ACTIVITY payload retained the NHL 20 app ID, cover and start time. Rebuilt and checked the extracted Windows package.
 
 ## 2026-12-17 — Discord Rich Presence for NHL 20
