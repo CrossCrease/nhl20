@@ -8,6 +8,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.4 — Show NHL 20 on Discord with CrossCrease
+
+- Discord shows the game cover, CrossCrease badge, 'Plays on CrossCrease' and elapsed time. This is on by default after updating when Discord Desktop is running and activity sharing is allowed. To opt out for this game, set General.crosscrease_discord_presence to false in user/config.json while the game is closed.
+- The runtime log is now nhl20_log.txt and includes CPU and GPU details. Launch and runtime logs hide personal paths.
+
 ## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
 
 - Choose 120 fps in NHL 20 settings with launcher 0.20.1 or newer. The default stays at 60 fps. Use 60 fps online.

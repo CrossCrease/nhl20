@@ -1,5 +1,7 @@
 # CrossCrease NHL 20 devlog
 
+2026-12-17 — 0.2.4 release from v0.2.3. Compared the previous package default (discord_rpc_enabled false) with its Windows build (RPC compiled out). The launcher seeds missing files only. General.crosscrease_discord_presence defaults to true independently of that unused flag. Set it to false to opt out. Includes the log fixes. Excludes unrelated pending gameplay work.
+
 ## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
 
 Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots

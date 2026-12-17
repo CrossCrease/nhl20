@@ -93,7 +93,7 @@ $gameId = [CrossCreaseNhl20Start]::Start((Resolve-Path $Runtime).Path, "-g `"$((
 [void][CrossCreaseNhl20Start]::SetProcessDPIAware()
 for ($i = 0; $i -lt 100; $i++) {
     $process = Get-Process -Id $gameId -ErrorAction SilentlyContinue
-    if (-not $process) { throw "The runtime exited during start-up. See $Data\user\log\shad_log.txt." }
+    if (-not $process) { throw "The runtime exited during start-up. See $Data\user\log\nhl20_log.txt." }
     if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }
     Start-Sleep -Milliseconds 100
 }
@@ -106,5 +106,5 @@ if ($window -ne [IntPtr]::Zero) {
     # SWP_NOZORDER | SWP_NOACTIVATE
     [void][CrossCreaseNhl20Start]::SetWindowPos($window, [IntPtr]::Zero, 80, 80, $Width + $extraW, $Height + $extraH, 0x14)
 }
-[pscustomobject]@{ ProcessId = $gameId; Runtime = $Runtime; Log = "$Data\user\log\shad_log.txt"; PadPipe = -not $NoPadPipe }
+[pscustomobject]@{ ProcessId = $gameId; Runtime = $Runtime; Log = "$Data\user\log\nhl20_log.txt"; PadPipe = -not $NoPadPipe }
 
