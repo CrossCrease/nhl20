@@ -746,3 +746,7 @@ Built the Windows runtime and started the base game 01.00 in a fresh profile. Cu
 ## 2026-12-17 — Discord team codes, NHL 20 01.00
 
 Read the named Team_AbbrName value alongside Team_Score in the isolated Windows test. Its two FNV-1 values decode to STL and EDM (0x4520f39c and 0x49438c13). The tester confirmed STL at home and EDM away. Team_Score was 0-1. The formatter test used the captured hashes and checked the two-label fallback for missing data. All 18,252 uppercase two- and three-letter codes are distinct. No change to the live rink wire format.
+
+## 2026-12-17 - Two-line Discord match display
+
+The NHL 17 compact Discord view cut off the period in a single long status. NHL 20 now uses details for the mode and optional rival and state for the score and period. Both fields participate in change detection. No build or test requested for this revision.
