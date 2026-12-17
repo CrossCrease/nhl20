@@ -742,3 +742,7 @@ Windows builds passed. With isolated default users, verified normal utility star
 ## 2026-12-17 — Local Discord activity experiment for NHL 20
 
 Built the Windows runtime and started the base game 01.00 in a fresh profile. CurrentScore reads the existing live rink under its mutex. A local harness fed this title's simulated server output into the Discord worker and RPC serializer. It emitted the home score first, 4–3 in period index 2 (3rd), then cleared the state without changing the timestamp or images. Checked overtime, opt-out and unknown screen fallback separately. The platform Web API gameStatus observer accepts only exact known labels. Imports and strings alone do not prove that the game sends those labels. Live menu transitions, score updates and online matches still need visual confirmation.
+
+## 2026-12-17 — Discord team codes, NHL 20 01.00
+
+Read the named Team_AbbrName value alongside Team_Score in the isolated Windows test. Its two FNV-1 values decode to STL and EDM (0x4520f39c and 0x49438c13). The tester confirmed STL at home and EDM away. Team_Score was 0-1. The formatter test used the captured hashes and checked the two-label fallback for missing data. All 18,252 uppercase two- and three-letter codes are distinct. No change to the live rink wire format.
