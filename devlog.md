@@ -738,3 +738,7 @@ Windows Release build and isolated --add-game-folder startup passed with default
 
 Traced the raw command in main.cpp, VLog in common/logging/log.cpp, and launch messages, console copies and run JSON in tools/start. Removed path-bearing arguments and run metadata. Redact host paths before console/file dispatch and filter each captured line, including third-party errors. Verified the native helper and start program with synthetic Windows, escaped, UNC, Wine and Unix paths. Checked an input split across 16 KiB and preserved hardware, guest paths and FPS. PowerShell run summaries now omit paths too.
 Windows builds passed. With isolated default users, verified normal utility startup and missing Windows and Linux paths in both file and console output. Hardware remained visible. No gameplay run.
+
+## 2026-12-17 — Local Discord activity experiment for NHL 20
+
+Built the Windows runtime and started the base game 01.00 in a fresh profile. CurrentScore reads the existing live rink under its mutex. A local harness fed this title's simulated server output into the Discord worker and RPC serializer. It emitted the home score first, 4–3 in period index 2 (3rd), then cleared the state without changing the timestamp or images. Checked overtime, opt-out and unknown screen fallback separately. The platform Web API gameStatus observer accepts only exact known labels. Imports and strings alone do not prove that the game sends those labels. Live menu transitions, score updates and online matches still need visual confirmation.
