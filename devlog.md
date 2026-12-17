@@ -1,5 +1,7 @@
 # CrossCrease NHL 20 devlog
 
+2026-12-17 — Discord controls the platform heading. Used the details field for 'Plays on CrossCrease' per Discord's Setting Rich Presence guide. Verified the serialized SET_ACTIVITY payload retained the NHL 20 app ID, cover and start time. Rebuilt and checked the extracted Windows package.
+
 ## 2026-12-17 — Discord Rich Presence for NHL 20
 
 Verified the NHL 20 application and its cover asset in the Discord Developer Portal. The Windows build disabled RPC and the packaged General settings defaulted to false. Enabled both defaults, kept existing settings and replaced the inherited app ID and artwork URL. The emulator starts presence after module load and shuts it down from the quick-exit handler. A local handler test with the bundled Discord serializer verified the app ID, cover key, start timestamp and cleanup calls. Built the Windows Release target without LTO. Verified clean shutdown with Discord absent, the packaged app ID, default setting, licenses and extracted executable startup with --help. Live Discord display still needs verification.

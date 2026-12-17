@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Show 'Plays on CrossCrease' below the NHL 20 title in Discord Rich Presence.
+
 - Discord Rich Presence shows NHL 20, its cover and elapsed play time when Discord Desktop is running and activity sharing is enabled. New Windows installations enable this by default.
 
 - Runtime and launch logs hide personal paths. Run summaries no longer record full commands or directory names.

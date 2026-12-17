@@ -97,7 +97,7 @@ CrossCrease is not affiliated with or endorsed by any of them.
 
 ## Discord Rich Presence
 
-Discord Rich Presence shows NHL 20, its cover and elapsed play time when Discord Desktop is running and activity sharing is enabled. The Windows runtime enables this by default on new installations. Existing settings are preserved. With the game closed, set **General → discord_rpc_enabled** in the game's user/config.json to true to enable it or false to disable it. Restart the game after changing the setting. CrossCrease sends no player name, score or opponent information to Discord.
+Discord Rich Presence shows NHL 20, the line 'Plays on CrossCrease', the cover and elapsed play time when Discord Desktop is running and activity sharing is enabled. The Windows runtime enables this by default on new installations. Existing settings are preserved. With the game closed, set **General → discord_rpc_enabled** in the game's user/config.json to true to enable it or false to disable it. Restart the game after changing the setting. CrossCrease sends no player name, score or opponent information to Discord.
 
 ## Runtime log
 
