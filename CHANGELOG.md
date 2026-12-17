@@ -8,7 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- Add the CrossCrease logo to the NHL 20 cover in Discord Rich Presence.
+- Add the CrossCrease logo to the NHL 20 cover in Discord Rich Presence. Verified in Discord Desktop on game version 01.00.
 
 - Show 'Plays on CrossCrease' below the NHL 20 title in Discord Rich Presence.
 
