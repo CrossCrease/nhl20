@@ -8,8 +8,6 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- Runtime and launch logs hide personal paths. Run summaries no longer record full commands or directory names.
-
 - Document the offline replay pose mapping tests and playback limitations.
 
 - Document the verified replay scene timing and limits of automatic goal extraction.
@@ -18,10 +16,13 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 - Report individual goals and assists for players with points. Verified in offline Play Now 1.00 with Action Tracker. Requires scoring support on the server.
 
-- CrossCrease writes startup and game diagnostics to `user/log/nhl20_log.txt` with CPU and GPU models even when info messages are filtered.
-
 - **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
 - Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
+
+## 0.2.4 — Show NHL 20 on Discord with CrossCrease
+
+- Discord shows the game cover, CrossCrease badge, 'Plays on CrossCrease' and elapsed time. This is on by default after updating when Discord Desktop is running and activity sharing is allowed. To opt out for this game, set General.crosscrease_discord_presence to false in user/config.json while the game is closed.
+- The runtime log is now nhl20_log.txt and includes CPU and GPU details. Launch and runtime logs hide personal paths.
 
 ## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
 
