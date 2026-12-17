@@ -8,6 +8,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Add the CrossCrease logo to the NHL 20 cover in Discord Rich Presence. Verified in Discord Desktop on game version 01.00.
+
+- Show 'Plays on CrossCrease' below the NHL 20 title in Discord Rich Presence.
+
+- Discord Rich Presence shows NHL 20, its cover and elapsed play time when Discord Desktop is running and activity sharing is enabled. New Windows installations enable this by default.
+
 - Runtime and launch logs hide personal paths. Run summaries no longer record full commands or directory names.
 
 - CrossCrease writes startup and game diagnostics to `user/log/nhl20_log.txt` with CPU and GPU models even when info messages are filtered.

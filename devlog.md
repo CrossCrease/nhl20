@@ -1,5 +1,13 @@
 # CrossCrease NHL 20 devlog
 
+2026-12-17 — Discord logo badge. Verified the public square CC icon matches the website source by SHA-256. Checked the NHL 20 serialized activity includes the icon URL as small_image, CrossCrease as small_text and the original cover, details and timer. Built and checked the extracted Windows package. Badge rendering depends on Discord fetching the external image. The owner visually confirmed the badge in Discord Desktop during the isolated Windows test of CUSA15447 01.00 on 2026-12-17.
+
+2026-12-17 — Discord controls the platform heading. Used the details field for 'Plays on CrossCrease' per Discord's Setting Rich Presence guide. Verified the serialized SET_ACTIVITY payload retained the NHL 20 app ID, cover and start time. Rebuilt and checked the extracted Windows package.
+
+## 2026-12-17 — Discord Rich Presence for NHL 20
+
+Verified the NHL 20 application and its cover asset in the Discord Developer Portal. The Windows build disabled RPC and the packaged General settings defaulted to false. Enabled both defaults, kept existing settings and replaced the inherited app ID and artwork URL. The emulator starts presence after module load and shuts it down from the quick-exit handler. A local handler test with the bundled Discord serializer verified the app ID, cover key, start timestamp and cleanup calls. Built the Windows Release target without LTO. Verified clean shutdown with Discord absent, the packaged app ID, default setting, licenses and extracted executable startup with --help. Live Discord display still needs verification.
+
 ## 2026-12-15 — Document measured 120 Hz gameplay and remaining scene limits.
 
 Final 1.00 900p Pittsburgh at Calgary, CPU Play Now, -FrameStats without -ProfileScopes. Grouped frame stats by sceVideoOutSetFlipRate. First rate 0 stretch through the whistle: 48 samples, mean 119.98 fps, minimum 118.98. Scoreboard 19:40 to 18:50 over 10.16 seconds. First five arena samples averaged 43.28 (34.1–48). First post-whistle rate 1 stretch: 9 samples, 93.08 average, low 45.04. Next rate 0 sample 62.66 then 119+. Variations in camera and system load limit comparisons. This was not a full game benchmark.
