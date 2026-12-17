@@ -758,3 +758,15 @@ Windows Release build and isolated --add-game-folder startup passed with default
 
 Traced the raw command in main.cpp, VLog in common/logging/log.cpp, and launch messages, console copies and run JSON in tools/start. Removed path-bearing arguments and run metadata. Redact host paths before console/file dispatch and filter each captured line, including third-party errors. Verified the native helper and start program with synthetic Windows, escaped, UNC, Wine and Unix paths. Checked an input split across 16 KiB and preserved hardware, guest paths and FPS. PowerShell run summaries now omit paths too.
 Windows builds passed. With isolated default users, verified normal utility startup and missing Windows and Linux paths in both file and console output. Hardware remained visible. No gameplay run.
+
+## 2026-12-17 — Local Discord activity experiment for NHL 20
+
+Built the Windows runtime and started the base game 01.00 in a fresh profile. CurrentScore reads the existing live rink under its mutex. A local harness fed this title's simulated server output into the Discord worker and RPC serializer. It emitted the home score first, 4–3 in period index 2 (3rd), then cleared the state without changing the timestamp or images. Checked overtime, opt-out and unknown screen fallback separately. The platform Web API gameStatus observer accepts only exact known labels. Imports and strings alone do not prove that the game sends those labels. Live menu transitions, score updates and online matches still need visual confirmation.
+
+## 2026-12-17 — Discord team codes, NHL 20 01.00
+
+Read the named Team_AbbrName value alongside Team_Score in the isolated Windows test. Its two FNV-1 values decode to STL and EDM (0x4520f39c and 0x49438c13). The tester confirmed STL at home and EDM away. Team_Score was 0-1. The formatter test used the captured hashes and checked the two-label fallback for missing data. All 18,252 uppercase two- and three-letter codes are distinct. No change to the live rink wire format.
+
+## 2026-12-17 - Two-line Discord match display
+
+The NHL 17 compact Discord view cut off the period in a single long status. NHL 20 now uses details for the mode and optional rival and state for the score and period. Both fields participate in change detection. No build or test requested for this revision.
