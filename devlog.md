@@ -1,5 +1,15 @@
 # CrossCrease NHL 20 devlog
 
+2026-12-17 — 0.2.4 release from v0.2.3. Compared the previous package default (discord_rpc_enabled false) with its Windows build (RPC compiled out). The launcher seeds missing files only. General.crosscrease_discord_presence defaults to true independently of that unused flag. Set it to false to opt out. Includes the log fixes. Excludes unrelated pending gameplay work.
+
+2026-12-17 — Discord logo badge. Verified the public square CC icon matches the website source by SHA-256. Checked the NHL 20 serialized activity includes the icon URL as small_image, CrossCrease as small_text and the original cover, details and timer. Built and checked the extracted Windows package. Badge rendering depends on Discord fetching the external image. The owner visually confirmed the badge in Discord Desktop during the isolated Windows test of CUSA15447 01.00 on 2026-12-17.
+
+2026-12-17 — Discord controls the platform heading. Used the details field for 'Plays on CrossCrease' per Discord's Setting Rich Presence guide. Verified the serialized SET_ACTIVITY payload retained the NHL 20 app ID, cover and start time. Rebuilt and checked the extracted Windows package.
+
+## 2026-12-17 — Discord Rich Presence for NHL 20
+
+Verified the NHL 20 application and its cover asset in the Discord Developer Portal. The Windows build disabled RPC and the packaged General settings defaulted to false. Enabled both defaults, kept existing settings and replaced the inherited app ID and artwork URL. The emulator starts presence after module load and shuts it down from the quick-exit handler. A local handler test with the bundled Discord serializer verified the app ID, cover key, start timestamp and cleanup calls. Built the Windows Release target without LTO. Verified clean shutdown with Discord absent, the packaged app ID, default setting, licenses and extracted executable startup with --help. Live Discord display still needs verification.
+
 ## 2026-12-15 — Document measured 120 Hz gameplay and remaining scene limits.
 
 Final 1.00 900p Pittsburgh at Calgary, CPU Play Now, -FrameStats without -ProfileScopes. Grouped frame stats by sceVideoOutSetFlipRate. First rate 0 stretch through the whistle: 48 samples, mean 119.98 fps, minimum 118.98. Scoreboard 19:40 to 18:50 over 10.16 seconds. First five arena samples averaged 43.28 (34.1–48). First post-whistle rate 1 stretch: 9 samples, 93.08 average, low 45.04. Next rate 0 sample 62.66 then 119+. Variations in camera and system load limit comparisons. This was not a full game benchmark.
@@ -718,3 +728,13 @@ bounds the approximation error. It does not guarantee identical bits across CPUs
   returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
   absent from source and the tester executable. This shows that these paths can split the match.
   A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
+
+### 2026-12-16 — nhl20 runtime logging
+
+Traced main.cpp startup and Emulator::Run through Common::Log::Switch. The old title override could bypass the crash report filename, and info filters could hide hardware. Use nhl20_log.txt in both paths and flush the hwinfo inventory directly when the sink opens or truncates. The GPU list describes installed adapters, not Vulkan device selection.
+Windows Release build and isolated --add-game-folder startup passed with default users. Verified the expected filename, Ryzen 7 9800X3D, Radeon Graphics and RTX 5090. Checked immediate header flush on append and truncate with the native sink. No gameplay test.
+
+### 2026-12-16 - Personal paths in diagnostics
+
+Traced the raw command in main.cpp, VLog in common/logging/log.cpp, and launch messages, console copies and run JSON in tools/start. Removed path-bearing arguments and run metadata. Redact host paths before console/file dispatch and filter each captured line, including third-party errors. Verified the native helper and start program with synthetic Windows, escaped, UNC, Wine and Unix paths. Checked an input split across 16 KiB and preserved hardware, guest paths and FPS. PowerShell run summaries now omit paths too.
+Windows builds passed. With isolated default users, verified normal utility startup and missing Windows and Linux paths in both file and console output. Hardware remained visible. No gameplay run.
