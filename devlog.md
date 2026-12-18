@@ -770,3 +770,32 @@ Read the named Team_AbbrName value alongside Team_Score in the isolated Windows 
 ## 2026-12-17 - Two-line Discord match display
 
 The NHL 17 compact Discord view cut off the period in a single long status. NHL 20 now uses details for the mode and optional rival and state for the score and period. Both fields participate in change detection. No build or test requested for this revision.
+
+## 2026-12-18 - Online Versus opening faceoff on mixed CPUs
+
+- Compared the v0.2.4 tag to main. The scheduled switch resolver (a5c7347e) is on main
+  but absent from v0.2.4. The archived Windows package boot log records 2,423 sites,
+  2,257 rewrites and 166 traps. Zero unsupported only describes sites that were found.
+- Rechecked the local CUSA15447 01.00 ELF with iced-x86 1.22, scanning the executable
+  segment at file offset 0x4000. Counted 753 VRCPPS and 1,769 VRSQRTPS. The apparent
+  VRSQRTSS at 0x4e5249a is surrounded by descending byte values in data. No blind patch.
+  See the December 15 negative control for the effect of changing one bit on the new paths.
+- Removed the development environment override. Compare native packed operations with
+  the actual reference tables once at startup, at both ends of all 8,192 bins in [1,4).
+  A nonzero difference identifies native variation, not a patch failure. A zero sample
+  does not prove equivalence for all inputs. Neither count changes guest execution.
+  Collect both native counts and the eboot replacement line from each nhl20_log.txt.
+  A failure before puck drop needs separate connection evidence. No attribution of the
+  earlier failed pairing report to a CPU, build or network type.
+- Verification on Windows x64, Ryzen 7 9800X3D, CUSA15447 01.00, a81dfd97.
+  Built with tools/build_windows.ps1 -NoLto. Two isolated local clients signed in,
+  paired and finished period one at 0-0 without a reset. Player two inherited the
+  retired perturbation flag. Both logged 2,522 sites (2,260 table, 262 traps, zero
+  unsupported), and 0/16,384 native differences for each operation. In a separate
+  scratch check, changing one RCP bin and two RSQRT bins yielded 2 and 4 differences.
+- The first build embedded compiler source paths. Rebuilt with clang-cl
+  /clang:-ffile-prefix-map=<source-root>=. in both Release C and C++ flags.
+  Checked the private test ZIP contents, CRC, path markers and executable hash.
+  The extracted pair signed in, matched and reached 19:47 in the first at 60 fps.
+  No public release. A three-period match on real Zen 3 and Zen 5 hosts, Internet
+  connectivity, CUSA15439 and Intel remain unverified.

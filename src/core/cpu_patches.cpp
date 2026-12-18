@@ -4,9 +4,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <bitset>
 #include <climits>
-#include <cstdlib>
+#include <immintrin.h>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -65,18 +66,35 @@ static std::array<u32, reference_table_size> rcp_reference_table{};
 static std::array<u32, reference_table_size> rsqrt_reference_table{};
 static std::once_flag reference_tables_flag;
 
+static void LogNativeReciprocalDifferences() {
+    // Sample both ends of each reference bin in [1, 4), covering both exponent parities.
+    constexpr u32 first = 0x3f800000u >> 11;
+    constexpr u32 end = 0x40800000u >> 11;
+    u32 rcp_differences = 0;
+    u32 rsqrt_differences = 0;
+    for (u32 i = first; i < end; i += 2) {
+        const u32 a = i << 11;
+        const u32 b = (i + 1) << 11;
+        const auto inputs = _mm_castsi128_ps(_mm_setr_epi32(a, a | 2047, b, b | 2047));
+        const auto differences = [i](__m128 native, const auto& table) {
+            const auto expected = _mm_setr_epi32(table[i], table[i], table[i + 1], table[i + 1]);
+            const auto equal = _mm_cmpeq_epi32(_mm_castps_si128(native), expected);
+            return 4 - std::popcount(static_cast<u32>(_mm_movemask_ps(_mm_castsi128_ps(equal))));
+        };
+        rcp_differences += differences(_mm_rcp_ps(inputs), rcp_reference_table);
+        rsqrt_differences += differences(_mm_rsqrt_ps(inputs), rsqrt_reference_table);
+    }
+    LOG_WARNING(Core, "Native differences from CrossCrease reference ({} samples): RCP {}, RSQRT {}",
+                2 * (end - first), rcp_differences, rsqrt_differences);
+}
+
 static void InitializeReferenceTables() {
     std::call_once(reference_tables_flag, [] {
-        // Test knob: CROSSCREASE_RCP_PERTURB=1 flips the lowest result bit, to imitate a CPU with
-        // a different approximation (two local clients, one perturbed, show the online desync).
-        const char* perturb_env = std::getenv("CROSSCREASE_RCP_PERTURB");
-        const u32 perturb = perturb_env && perturb_env[0] == '1' ? 1u : 0u;
         for (u32 prefix = 0; prefix < reference_table_size; prefix++) {
-            rcp_reference_table[prefix] = ModelRcp(prefix << 11) ^ perturb;
-            rsqrt_reference_table[prefix] = ModelRsqrt(prefix << 11) ^ perturb;
+            rcp_reference_table[prefix] = ModelRcp(prefix << 11);
+            rsqrt_reference_table[prefix] = ModelRsqrt(prefix << 11);
         }
-        LOG_INFO(Core, "Approximate reciprocals use the CrossCrease reference table{}",
-                 perturb ? " (perturbed for testing)" : "");
+        LogNativeReciprocalDifferences();
     });
 }
 

@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- The runtime now logs a sample of native CPU differences from the shared reciprocal table for Online Versus troubleshooting. Removed a development switch that could change the results on one PC.
+
 - **Less input lag.** A finished frame no longer waits for the next emulated vblank before it is shown. By default (`paced`) the runtime presents each frame at a steady point just after the host GPU has finished drawing most frames (the 95th percentile of recent GPU-done times after the vblank), so frames stay evenly spaced; the game still sees the flip at the vblank, so its timing is unchanged. Measured in one NHL 20 1.00 Play Now match, switching timings live (pad pipe, RTX 5090, 240 Hz): pad to screen went from 62–67 ms to 43–47 ms, the runtime's part from about 50 ms to 35–38 ms; in the 30 fps language screen from 73 ms to 42 ms. `SHADPS4_PRESENT_TIMING=ready` presents as soon as a frame is handed over (pad to screen about 40 ms, frames a little less evenly spaced); `vblank` restores the old timing. The pad pipe command `present <vblank|ready|paced>` switches it while the game runs.
 - Input latency probe for developers: `SHADPS4_LOG_INPUT_LATENCY=1` logs, for every pad press, how long each stage took (pad to game read, game read to frame, frame to ready, ready to presented, presented to on screen via Vulkan present wait), a median/p90 summary every 16 presses, how the game reads the pad, and frame pacing.
 
@@ -15,7 +17,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 - With a compatible game server, players can opt in to show their one-on-one Online Versus opponent on Discord. Set General.crosscrease_discord_opponents to true in user/config.json while the game is closed. This setting is off by default.
 
 - **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
-- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
+- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Two local clients completed the first period. Mixed Zen 3 and Zen 5 testing is still pending.
 
 ## 0.2.4 — Show NHL 20 on Discord with CrossCrease
 
