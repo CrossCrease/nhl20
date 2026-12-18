@@ -7,6 +7,7 @@
 #include "common/debug.h"
 #include "common/thread.h"
 #include "core/debug_state.h"
+#include "core/desync.h"
 #include "core/emulator_settings.h"
 #include "core/libraries/kernel/time.h"
 #include "core/libraries/videoout/driver.h"
@@ -242,6 +243,9 @@ void VideoOutDriver::Flip(const Request& req) {
     presenter->SetHDR(req.port->is_hdr);
 
     // Present the frame.
+    if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
+        CrossCrease::Desync::Frame();
+    }
     presenter->Present(req.frame);
 
     // Update flip status.

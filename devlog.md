@@ -874,3 +874,22 @@ math profiles. A mixed frame rate is not necessary for this failure. The trace
 cannot distinguish unobserved simulation divergence from a synchronization
 failure. Future instrumentation should align by game update and record when
 the peers first disagree or a resynchronization is requested, if observable.
+
+## 2026-12-18 - Display frame and UDP diagnostics
+
+Used the NHL 20 1.00 live rink layout and checked Game_Clock marker in the
+runtime. Sampled from VideoOutDriver::Flip during a detected match. Traced
+successful guest UDP calls in guest_net.cpp. The paired test used isolated
+launcher packages, two local 60 fps clients, CUSA15447 01.00, one 9800X3D.
+F8 and the actual post-exit save dialogs produced 3,275 and 3,268 frames with
+246 clock samples each. Saw 13 valid positions per frame in open play and
+matched 1,769 and 1,813 datagrams by size and checksum across directions.
+The random library counter remained zero. It gives no evidence about the
+game's own generator. No validated game RNG address, internal sync packet
+definition or simulation frame counter was available. No game memory writes.
+
+The original comparison flagged a puck separation at a 133,777 microsecond
+display gap in a successful match. Gap-aware bidirectional comparison removed
+that false alarm. An in-memory test changing the puck track and resetting the
+clock flagged both in either file order. Rechecked reading 0.2.6. No failing
+mixed-hardware 0.2.7 capture was available before release.
