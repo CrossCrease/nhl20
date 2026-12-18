@@ -29,6 +29,8 @@
 #include "common/decoder.h"
 #include "common/signal_context.h"
 #include "common/types.h"
+#include "common/thread.h"
+#include "core/desync.h"
 #include "core/signals.h"
 #include "core/tls.h"
 #include "rcp_reference_tables.h"
@@ -171,6 +173,76 @@ static bool InstallReciprocalTrap(uintptr_t address, const ZydisDecodedInstructi
     return true;
 }
 
+#if defined(_WIN32)
+static void RecordSimulationMath(void* ctx, uintptr_t address, const u32* in, const u32* out) {
+    using namespace CrossCrease::Desync;
+    const auto origin = base.load(std::memory_order_relaxed);
+    if (!origin || address < origin || address - origin > UINT32_MAX) {
+        return;
+    }
+    static thread_local const bool simulation = Common::GetCurrentThreadName() == "SimThread";
+    if (!simulation) {
+        return;
+    }
+    // Keep every lane of all 32 calls significant, including the oldest call.
+    struct Window {
+        u64 history[32]{};
+        u64 hash{};
+        void Add(u64 count, u64 value) {
+            constexpr u64 factor = 0x9e3779b185ebca87ull;
+            constexpr u64 power = [] {
+                u64 p = 1;
+                for (int i = 0; i < 32; ++i) {
+                    p *= factor;
+                }
+                return p;
+            }();
+            auto& oldest = history[count % 32];
+            hash = hash * factor + value - oldest * power;
+            oldest = value;
+        }
+    };
+    struct Trace {
+        u64 count{}, last{};
+        Window sites{}, inputs{}, outputs{};
+        u32 samples{};
+        u32 control{UINT32_MAX};
+    };
+    static thread_local Trace state;
+    if (state.samples >= 8192) {
+        return;
+    }
+    const auto& c = *static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
+    const u32 control = ((c.MxCsr & 0xffc0u) << 16) | c.FltSave.ControlWord;
+    const auto offset = static_cast<u32>(address - origin);
+    const auto mix = [](u64 value) {
+        value ^= value >> 30;
+        value *= 0xbf58476d1ce4e5b9ull;
+        value ^= value >> 27;
+        value *= 0x94d049bb133111ebull;
+        return value ^ (value >> 31);
+    };
+    const auto lanes = [mix](const u32* v) {
+        return mix((u64{v[0]} << 32) | v[1]) ^ (mix((u64{v[2]} << 32) | v[3]) * 3);
+    };
+    state.sites.Add(state.count, mix(offset));
+    state.inputs.Add(state.count, lanes(in));
+    state.outputs.Add(state.count, lanes(out));
+    ++state.count;
+    const auto gap = state.count - state.last;
+    if (control == state.control && gap < 4096 &&
+        (gap < 128 || (mix(state.inputs.hash ^ state.sites.hash) & 511) != 0)) {
+        return;
+    }
+    state.control = control;
+    state.last = state.count;
+    ++state.samples;
+    LOG_WARNING(Core, "CCD1 S {} {} {:x} {:x} {:016x} {:016x} {:016x}",
+                state.count, clock_key.load(std::memory_order_relaxed), offset, control,
+                state.sites.hash, state.inputs.hash, state.outputs.hash);
+}
+#endif
+
 static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
     ReciprocalTrap trap;
     {
@@ -246,6 +318,9 @@ static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
     }
     std::memcpy(GetXmmPointer(ctx, trap.dst), out, sizeof(out));
 #if defined(_WIN32)
+    if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
+        RecordSimulationMath(ctx, reinterpret_cast<uintptr_t>(code_address), in, out);
+    }
     if (trap.vex) {
         // VEX.128 forms clear the upper half of the YMM register.
         CONTEXT* context = static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
