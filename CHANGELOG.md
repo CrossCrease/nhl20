@@ -8,7 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-## 0.2.5 — Test the Online Versus fix for repeated faceoffs across different CPUs
+## 0.2.5 - Test the Online Versus fix for repeated faceoffs across different CPUs
 
 - Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Two local clients completed the first period. Mixed Zen 3 and Zen 5 testing is still pending.
 
