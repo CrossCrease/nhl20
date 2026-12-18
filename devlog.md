@@ -767,3 +767,15 @@ The NHL 17 compact Discord view cut off the period in a single long status. NHL 
   Collect both native counts and the eboot replacement line from each nhl20_log.txt.
   A failure before puck drop needs separate connection evidence. No attribution of the
   earlier failed pairing report to a CPU, build or network type.
+- Verification on Windows x64, Ryzen 7 9800X3D, CUSA15447 01.00, a81dfd97.
+  Built with tools/build_windows.ps1 -NoLto. Two isolated local clients signed in,
+  paired and finished period one at 0-0 without a reset. Player two inherited the
+  retired perturbation flag. Both logged 2,522 sites (2,260 table, 262 traps, zero
+  unsupported), and 0/16,384 native differences for each operation. In a separate
+  scratch check, changing one RCP bin and two RSQRT bins yielded 2 and 4 differences.
+- The first build embedded compiler source paths. Rebuilt with clang-cl
+  /clang:-ffile-prefix-map=<source-root>=. in both Release C and C++ flags.
+  Checked the private test ZIP contents, CRC, path markers and executable hash.
+  The extracted pair signed in, matched and reached 19:47 in the first at 60 fps.
+  No public release. A three-period match on real Zen 3 and Zen 5 hosts, Internet
+  connectivity, CUSA15439 and Intel remain unverified.
