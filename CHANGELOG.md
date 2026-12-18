@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.8 - Capture NHL 20 sync checks during repeated Online Versus faceoffs
+
 - Expand Windows F8 diagnostics with NHL 20's native packet numbers, checksums, animation timers, position inputs and recorded mismatch reasons. The paired analyzer reconstructs and compares the checksums.
 
 - Documented the native Online Versus sync checks and reproduced the faceoff retry and disconnect sequence locally.
