@@ -9,9 +9,10 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> Status 2026-12-10: in development, no release yet. NHL 20 (CUSA15447, 1.00) reaches the menus,
-> plays offline matches and plays Online Versus against a CrossCrease server. The CrossCrease
-> launcher (0.16.0 pre-release) installs NHL 20 from your own .pkg files. See [devlog.md](devlog.md).
+> **CrossCrease NHL 20 0.2.5** is available through the launcher. Both players should update
+> and use NHL 20 1.00 at 60 fps to test Online Versus across different CPUs. The opening
+> faceoff fix passed local testing on CUSA15447. A full Zen 3 versus Zen 5 match is still
+> needed. See [the changelog](CHANGELOG.md) and [development notes](devlog.md).
 
 ## Frame rate
 
