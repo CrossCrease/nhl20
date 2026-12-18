@@ -799,3 +799,17 @@ The NHL 17 compact Discord view cut off the period in a single long status. NHL 
   The extracted pair signed in, matched and reached 19:47 in the first at 60 fps.
   No public release. A three-period match on real Zen 3 and Zen 5 hosts, Internet
   connectivity, CUSA15439 and Intel remain unverified.
+
+## 2026-12-18 - CrossCrease NHL 20 0.2.5 released
+
+- Tagged 2b093fa5 as v0.2.5. Windows x64, tools/build_windows.ps1 -NoLto with the
+  source prefix map above, then tools/package_release.ps1. The feed reads the ASCII
+  dash in the release heading. Checked the UTF-8 changelog, version and package hashes.
+- Used launcher 0.20.2 PackageStore in isolated folders for a fresh install and an
+  upgrade from 0.2.4. The previous version remained available and the configuration
+  hash did not change. Both packaged start programs launched CUSA15447 01.00 as
+  v.0.2.5 against loopback. Both logged 2,522 covered sites and matched at 60 fps
+  through 14:16 of period one on the 9800X3D. No claim about a mixed-CPU game.
+- Published as latest with launcher 0.20.2. All five GitHub asset hashes matched.
+  A separate install from the public latest feed produced the tested executable.
+  Runtime ZIP SHA-256 1b28938fa2cdb34c3a7bcbc86f26aca3af1a685c461ea2eb4e27d73db6e426e2.
