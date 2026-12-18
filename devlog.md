@@ -863,3 +863,14 @@ armed F8, and observed open play. Both local clocks reached 18:21 (33030 ticks)
 without increasing in 100 samples each. This did not reproduce the loop. It does
 not exclude timing differences across machines. Retest the failing pair at 60/60
 before changing the math patches or attributing the issue to a CPU feature.
+
+## 2026-12-18 - Matched frame rate retest
+
+Compared paired 0.2.6 F8 exports from CUSA15439 01.00 using compare_faceoff.py
+and replay_cpu.py. Checked the session metadata inside each file, then aligned
+clock rows by elapsed time from the first observed game clock. Repeated resets
+persisted at 60/60 with matching sampled puck coordinates and matching native
+math profiles. A mixed frame rate is not necessary for this failure. The trace
+cannot distinguish unobserved simulation divergence from a synchronization
+failure. Future instrumentation should align by game update and record when
+the peers first disagree or a resynchronization is requested, if observable.
