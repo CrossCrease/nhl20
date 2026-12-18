@@ -846,3 +846,20 @@ and 262 fallback sites with none missed. Both native tables validated. The
 comparison uses only fallback calls on SimThread. Rink data depends on a supported
 layout. No mixed hardware or second title ID was tested here. A paired failing
 capture is still needed. The separate dashboard service requires deployment.
+
+## 2026-12-18 - Mixed frame rate control for the opening faceoff
+
+Compared paired F8 captures with compare_faceoff.py and replay_cpu.py against the
+compiled reference. A repeated opening faceoff can occur even when the two native
+reciprocal models match the reference and the measured operation hashes agree.
+Matching fallback windows do not cover the whole simulation. Clock samples are
+asynchronous and cannot locate the first divergent game update.
+
+CrossCreaseNhl20.cs writes the requested frame rate to GPU.vblank_frequency and
+exports it as VblankFrequency. VideoOutDriver::PresentThread uses different
+pacing at 120 Hz. Tested packaged 0.2.6 on one Ryzen 7 9800X3D, local server,
+CUSA15447 01.00, one starter at 60 and one at 120. Confirmed both launch settings,
+armed F8, and observed open play. Both local clocks reached 18:21 (33030 ticks)
+without increasing in 100 samples each. This did not reproduce the loop. It does
+not exclude timing differences across machines. Retest the failing pair at 60/60
+before changing the math patches or attributing the issue to a CPU feature.

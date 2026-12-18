@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented the 0.2.6 mixed frame rate Online Versus control and the limits of CPU fingerprint comparisons.
+
 ## 0.2.6 - Press F8 at the main menu to diagnose repeated Online Versus faceoffs
 
 - Press F8 before Online Versus on Windows to save an optional local CPU and faceoff report after exit. Compare two reports with tools/diagnostics/compare_faceoff.py. The mixed-CPU loop remains under investigation.
