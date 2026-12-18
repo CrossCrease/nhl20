@@ -136,7 +136,10 @@ Windows x64. Keep the starter, `crosscrease-cpu.exe` and `VERSION` together in t
 The normal release packager builds all three. No additional launcher install is needed.
 
 After signing into the development board, open **CPU diagnostics**, select the 5600X
-or the supported desktop group, choose one, three or seven days, and start a request.
+or the supported desktop group, and start a request. **Until stopped** is the default.
+One, three and seven-day requests are also available. Server profiles still expire
+after 30 days. A standing request can then collect a missing model from another PC.
+The same installation skips a request it has already answered or declined.
 Refresh for results. Download a JSON profile and run locally from the repository root:
 
 ```text

@@ -818,3 +818,10 @@ The NHL 17 compact Discord view cut off the period in a single long status. NHL 
   Declining left no record. Automatic opt-in uploaded once. Verified the owner
   download and comparison. No player capture, production request or deployment.
   An actual mixed match and full in-game replay remain unverified.
+
+## 2026-12-18 - Standing CPU requests
+
+The board now defaults to Until stopped. Verified on loopback that the client
+accepts a null expiry, respects declines and skips answered request IDs.
+The API test retained the same ID through 31 days of simulated profile cleanup.
+No client protocol change or production request was needed.

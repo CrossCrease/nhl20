@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Document standing CPU requests and the separate 30-day profile expiry.
+
 - Add optional post-game CPU measurements for Online Versus on supported Ryzen 5000 desktop PCs, with sharing controls and an offline comparison tool.
 
 - Documented the 0.2.5 launcher upgrade, public download and local Online Versus checks in the development log.
