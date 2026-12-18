@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
+
 - Expand optional F8 reports for repeated faceoffs with frame-by-frame rink positions, packet checksums, random API call counts and paired analysis of clock resets and sampling gaps.
 
 - Recorded the matched 60 fps faceoff retest and remaining diagnostic gaps.
