@@ -793,3 +793,56 @@ The NHL 17 compact Discord view cut off the period in a single long status. NHL 
 - Published as latest with launcher 0.20.2. All five GitHub asset hashes matched.
   A separate install from the public latest feed produced the tested executable.
   Runtime ZIP SHA-256 1b28938fa2cdb34c3a7bcbc86f26aca3af1a685c461ea2eb4e27d73db6e426e2.
+
+## 2026-12-18 - Opt-in NHL 20 reciprocal measurements
+
+- Followed the launcher Play path through tools/start/CrossCreaseNhl20.cs. The
+  Windows starter waits for a successful exit and restored settings before checking.
+  The old tools/cpu_fingerprint program returns hashes. To let us replay actual
+  results, the new helper measures 128-bit AVX instructions, saves the response for
+  each of 4,096 RCP and 8,192 RSQRT normalized bins, and checks every 32-bit input
+  against rcp_model.h, including quieting NaNs separately. One mismatch makes the
+  compact profile incomplete. The probe uses AMD CPUID family 19h model 21h and a
+  desktop SKU allowlist. Real 5600X detection still needs a hardware check.
+- On the 9800X3D a native sweep took about two seconds with zero mismatches. The
+  49,152-byte little-endian table SHA-256 matched the v0.2.5 reference
+  (8c2e10204764ffab936af9e00069cde6d864b451435677f9a53491d045280e3c). Offline
+  replay matched all 1,769,344 run starts in an independent local AVX capture.
+  A one-bit change was located at the first RCP bin. Corrupt and incomplete profiles
+  were rejected. These are control measurements on Zen 5 only.
+- Installed a local package using the unchanged v0.2.5 emulator with the development
+  starter through launcher 0.20.2. CUSA15447 01.00 reached local sign-in and closed
+  with code zero, restored configuration and no prompt on the ineligible CPU.
+  Checked the native settings screenshot at 2x. In a separate loopback fixture
+  substituted a 5600X identity and the local endpoint with real Zen 5 math.
+  Declining left no record. Automatic opt-in uploaded once. Verified the owner
+  download and comparison. No player capture, production request or deployment.
+  An actual mixed match and full in-game replay remain unverified.
+
+## 2026-12-18 - Standing CPU requests
+
+The board now defaults to Until stopped. Verified on loopback that the client
+accepts a null expiry, respects declines and skips answered request IDs.
+The API test retained the same ID through 31 days of simulated profile cleanup.
+No client protocol change or production request was needed.
+
+## 2026-12-18 - Paired Online Versus faceoff captures
+
+Mixed-CPU testers reported the loop again on 0.2.5. That tag had the expanded
+reciprocal coverage but no CPU study client. Added an independent, opt-in Windows
+F8 trace for launcher sessions. The starter signals capture with a per-session event
+and extracts only known numeric records. The CPU test covers seven MXCSR settings,
+including 0x9fc0 from the game thread startup code, with 65,536 inputs per operation
+and mode (half conversion requires F16C). Replay checks all 32-bit input patterns.
+
+Two isolated launcher package installs played CUSA15447 01.00 on one 9800X3D
+through a local server. Pressed F8, closed each game, accepted and saved the two
+JSON files through the real dialogs. The initial 32-call shifting hash lost most
+bits of the oldest calls and flagged one apparent mismatch among 2,228 shared
+windows. Replaced it with a polynomial rolling hash retaining all 32 terms.
+A second packaged match yielded 73 clock samples per client, 1,006 common
+site/input windows with no differing results, 0x9fc0/0x037f controls, 2,260 inline
+and 262 fallback sites with none missed. Both native tables validated. The
+comparison uses only fallback calls on SimThread. Rink data depends on a supported
+layout. No mixed hardware or second title ID was tested here. A paired failing
+capture is still needed. The separate dashboard service requires deployment.
