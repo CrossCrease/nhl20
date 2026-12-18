@@ -9,10 +9,10 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.5** is available through the launcher. Both players should update
-> and use NHL 20 1.00 at 60 fps to test Online Versus across different CPUs. The opening
-> faceoff fix passed local testing on CUSA15447. A full Zen 3 versus Zen 5 match is still
-> needed. See [the changelog](CHANGELOG.md) and [development notes](devlog.md).
+> **CrossCrease NHL 20 0.2.6** adds optional Windows diagnostics. If Online Versus
+> keeps repeating the opening faceoff, both players can press **F8 at the main menu**
+> before a match. See [the report instructions](#repeated-online-versus-faceoffs).
+> The cause of the mixed-CPU loop is still under investigation.
 
 ## Frame rate
 
