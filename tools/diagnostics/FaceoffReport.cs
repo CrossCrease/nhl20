@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace CrossCrease.Diagnostics
+{
+    internal static partial class CpuStudy
+    {
+        const string ReportTitle = "CrossCrease NHL 20 | Faceoff diagnostics";
+
+        static string Hash(Stream input)
+        {
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+        }
+
+        static string FileHash(string path)
+        {
+            try
+            {
+                if (String.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+                using (var stream = File.OpenRead(path)) return Hash(stream);
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        static byte[] Measure(out long mismatches)
+        {
+            string[] lines = Run("measure").Split('\n');
+            if (lines.Length != 2 || lines[1].Length != 98304) throw new InvalidDataException();
+            byte[] table = new byte[49152];
+            for (int i = 0; i < table.Length; i += 4)
+            {
+                uint value = uint.Parse(lines[1].Substring(i * 2, 8), NumberStyles.HexNumber,
+                                        CultureInfo.InvariantCulture);
+                Buffer.BlockCopy(BitConverter.GetBytes(value), 0, table, i, 4);
+            }
+            mismatches = long.Parse(lines[0], CultureInfo.InvariantCulture);
+            return table;
+        }
+
+        static Dictionary<string, string> Arithmetic()
+        {
+            var values = new Dictionary<string, string>();
+            foreach (string line in Run("extended").Split('\n'))
+            {
+                var parts = line.Trim().Split(' ');
+                if (parts.Length != 2 || !Regex.IsMatch(parts[0], @"\A[a-z0-9-]{1,24}\z") ||
+                    !Regex.IsMatch(parts[1], @"\A[0-9a-f-]{8,19}\z")) throw new InvalidDataException();
+                values.Add(parts[0], parts[1]);
+            }
+            return values;
+        }
+
+        static void ReadLog(string path, string session, Dictionary<string, object> report)
+        {
+            if (!File.Exists(path)) return;
+            var clocks = new List<string>();
+            var math = new List<string>();
+            var begin = new Regex(@"CCD1 BEGIN ([a-f0-9]{32}) (CUSA[0-9]{5}) ([0-9]{1,2}\.[0-9]{2})");
+            var coverage = new Regex(@"Approximate reciprocals in eboot\.bin: (\d+) found \((\d+) outside listed functions\), (\d+) replaced .*?, (\d+) through the fault fallback, (\d+) not replaced");
+            var sample = new Regex(@"Native differences from CrossCrease reference \((\d+) samples\): RCP (\d+), RSQRT (\d+)");
+            var trace = new Regex(@"CCD1 S ([0-9]{1,12} [0-9]{1,20} [a-f0-9]{1,8} [a-f0-9]{1,8}(?: [a-f0-9]{16}){3})\s*$");
+            var clock = new Regex(@"CCD1 C ([0-9]{1,12} \d{1,8} \d \d{1,6} -?\d{1,5} -?\d{1,5})\s*$");
+            var title = new Regex(@"title_id = (CUSA[0-9]{5})_");
+            bool active = false;
+            using (var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var reader = new StreamReader(file))
+            {
+                if (file.Length > 67108864) file.Seek(-67108864, SeekOrigin.End);
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (line.Length > 1500) continue;
+                    if (line.Contains("CCD1 BEGIN "))
+                    {
+                        var b = begin.Match(line);
+                        active = b.Success && (session == null || b.Groups[1].Value == session);
+                        if (!active) continue;
+                        clocks.Clear();
+                        math.Clear();
+                        report["titleId"] = b.Groups[2].Value;
+                        report["gameVersion"] = b.Groups[3].Value;
+                    }
+                    else if (active && line.Contains("CCD1 S ") && math.Count < 8192)
+                    {
+                        var m = trace.Match(line);
+                        if (m.Success) math.Add(m.Groups[1].Value);
+                    }
+                    else if (active && line.Contains("CCD1 C ") && clocks.Count < 4096)
+                    {
+                        var m = clock.Match(line);
+                        if (m.Success) clocks.Add(m.Groups[1].Value);
+                    }
+                    else if (line.Contains("Approximate reciprocals in eboot.bin"))
+                    {
+                        var m = coverage.Match(line);
+                        if (m.Success) report["coverage"] = new { found = int.Parse(m.Groups[1].Value),
+                            outside = int.Parse(m.Groups[2].Value), table = int.Parse(m.Groups[3].Value),
+                            traps = int.Parse(m.Groups[4].Value), missed = int.Parse(m.Groups[5].Value) };
+                    }
+                    else if (line.Contains("Native differences from"))
+                    {
+                        var m = sample.Match(line);
+                        if (m.Success) report["nativeSample"] = new { total = int.Parse(m.Groups[1].Value),
+                            rcp = int.Parse(m.Groups[2].Value), rsqrt = int.Parse(m.Groups[3].Value) };
+                    }
+                    else if (session == null && line.Contains("title_id = "))
+                    {
+                        var m = title.Match(line);
+                        if (m.Success) report["titleId"] = m.Groups[1].Value;
+                    }
+                }
+            }
+            report["clock"] = clocks;
+            report["math"] = math;
+        }
+
+        static void Session(string data, string session, Dictionary<string, object> report)
+        {
+            try
+            {
+                string run = Path.Combine(data, "logs", "online.run.json");
+                if (File.Exists(run) && new FileInfo(run).Length < 65536)
+                {
+                    var fields = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(run));
+                    object value;
+                    if (fields.TryGetValue("ExecutableSha256", out value) && value is string &&
+                        Regex.IsMatch((string)value, @"\A[0-9a-fA-F]{64}\z")) report["runtimeSha256"] = value;
+                    DateTime start;
+                    if (fields.TryGetValue("StartedUtc", out value) && value is string &&
+                        DateTime.TryParse((string)value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out start))
+                        report["startedUtc"] = start.ToUniversalTime().ToString("s") + "Z";
+                    foreach (string key in new[] {"VblankFrequency","FastShaderMath","PatchEnabled","GpuReadbacksMode"})
+                        if (fields.TryGetValue(key, out value) && (value is int || value is bool)) report[key] = value;
+                }
+                ReadLog(Path.Combine(data, "user", "log", "nhl20_log.txt"), session, report);
+            }
+            catch (Exception) { report["partialLog"] = true; }
+        }
+
+        internal static int LocalReport(string data, string game, string session, bool baseOnly)
+        {
+            try
+            {
+                SetDpi();
+                if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
+                    "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
+                    "session time, patch counts, game clock, puck positions and simulation fingerprints. " +
+                    "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +
+                    "After saving, share the JSON with CrossCrease support if you choose.",
+                    ReportTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 0;
+                using (var save = new SaveFileDialog { Filter = "CrossCrease report (*.json)|*.json",
+                    Title = ReportTitle, InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                    FileName = "CrossCrease-nhl20-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" +
+                               Guid.NewGuid().ToString("N").Substring(0, 6) + ".json" })
+                {
+                    if (save.ShowDialog() != DialogResult.OK) return 0;
+                    var report = new Dictionary<string, object>();
+                    report["game"] = "nhl20";
+                    report["kind"] = Kind;
+                    report["format"] = "faceoff-1";
+                    report["source"] = session == null ? "last-launch" : "F8";
+                    if (session != null) {
+                        report["version"] = Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VERSION")).Trim();
+                        report["baseOnly"] = baseOnly;
+                        report["selectedEbootSha256"] = FileHash(Directory.Exists(game) ? Path.Combine(game, "eboot.bin") : game);
+                    }
+                    Session(data, session, report);
+                    var features = Arithmetic();
+                    report["features"] = features;
+                    report["processors"] = Environment.ProcessorCount;
+                    try { report["model"] = Run("probe").Split(' ')[0]; }
+                    catch (InvalidDataException) { report["model"] = "unavailable"; }
+                    long mismatches;
+                    byte[] table = Measure(out mismatches);
+                    report["mismatches"] = mismatches;
+                    report["table"] = Convert.ToBase64String(table);
+                    using (var stream = new MemoryStream(table)) report["sha256"] = Hash(stream);
+                    var json = new JavaScriptSerializer {MaxJsonLength = 4000000};
+                    File.WriteAllText(save.FileName, json.Serialize(report), new UTF8Encoding(false));
+                    MessageBox.Show("Report saved. Share this JSON and tell us whether the faceoff repeated " +
+                        "or the match played normally. Both players should send a report from the same match.", ReportTitle);
+                }
+                return 0;
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Could not save this report. Keep both diagnostic programs together, choose a writable folder and retry.", ReportTitle);
+                return 1;
+            }
+        }
+    }
+}
