@@ -5,6 +5,8 @@
 #include "core/desync.h"
 
 #include <algorithm>
+#include <bit>
+#include <xxhash.h>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -75,6 +77,8 @@ constexpr u64 SKATER_TARGET_GOAL = 0x28;
 constexpr u64 SKATER_POS = 0xf80;
 constexpr s32 HOME_TEAM = 0;
 
+std::atomic<const Layout*> capture_layout{nullptr};
+Clock::time_point capture_start;
 constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(16);
 constexpr s64 STILL_FRAME_MS = 250;
 constexpr s64 MIN_FRAME_MS = 30; // about 30 frames a second, as the website plays them back
@@ -1187,6 +1191,8 @@ void Start(u64 eboot_base) {
         return;
     }
     const auto start = Clock::now();
+    capture_start = start;
+    capture_layout.store(layout);
     std::thread(SampleLoop, eboot_base, layout, start).detach();
     std::thread(StatsLoop, eboot_base, layout, start).detach();
     std::thread(SendLoop, start).detach();
@@ -1194,3 +1200,82 @@ void Start(u64 eboot_base) {
 }
 
 } // namespace CrossCreaseLive
+
+namespace CrossCrease::Desync {
+using namespace CrossCreaseLive;
+
+static std::atomic<u32> frame_number{0};
+
+static s64 Micros() {
+    return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - capture_start).count();
+}
+
+void Datagram(char direction, const void* data, size_t size) {
+    static std::atomic<u32> packets{0};
+    const auto frame = frame_number.load(std::memory_order_relaxed);
+    if (!frame || frame > 7200 || !clock_key.load() || !data || size < 8 || size > 65535 ||
+        packets.fetch_add(1, std::memory_order_relaxed) >= 12288) {
+        return;
+    }
+    LOG_WARNING(Core, "CCD2 N {} {} {} {} {:016x}", Micros(), frame, direction, size,
+                XXH3_64bits(data, size));
+}
+
+void Frame() {
+    const auto* l = capture_layout.load();
+    const u32 match = g_match.load();
+    if (!l || !match || frame_number.load() >= 7201) {
+        return;
+    }
+    const auto frame = ++frame_number;
+    if (frame > 7200) {
+        return;
+    }
+    const auto us = Micros();
+    const auto origin = base.load();
+    Sample sample;
+    if (!ReadSample(origin, *l, &sample)) {
+        return;
+    }
+    // Preserve float bits for exact comparisons and slot order even for absent players.
+    std::array<u32, 45> values{};
+    u32 mask = 0;
+    const auto position = [&](int slot, u64 offset) {
+        float pos[3]{};
+        if (ReadGuest(origin + offset, pos, sizeof(pos)) && Plausible(pos[0], pos[2]) &&
+            std::isfinite(pos[1]) && std::fabs(pos[1]) < 32.0f) {
+            mask |= 1u << slot;
+            for (int i = 0; i < 3; ++i) {
+                values[slot * 3 + i] = std::bit_cast<u32>(pos[i]);
+            }
+        }
+    };
+    position(0, l->puck);
+    position(1, l->home_goalie);
+    position(2, l->away_goalie);
+    for (int i = 0; i < SKATER_SLOTS; ++i) {
+        const auto at = l->skaters + i * SKATER_SIZE;
+        u8 active = 0;
+        u64 head = 0;
+        s32 side = -1;
+        if (ReadGuest(origin + at, &head, 8) && head &&
+            ReadGuest(origin + at + SKATER_ON_ICE, &active, 1) && active &&
+            ReadGuest(origin + at + SKATER_TEAM, &side, 4) && side == i / 6) {
+            position(3 + i, at + SKATER_POS);
+        }
+    }
+    s32 end_ticks;
+    if (!(mask & 1) || !ReadGuest(origin + l->ticks, &end_ticks, 4) ||
+        end_ticks != sample.ticks || match != g_match.load()) {
+        return;
+    }
+    std::string hex;
+    hex.reserve(360);
+    for (const auto value : values) {
+        fmt::format_to(std::back_inserter(hex), "{:08x}", value);
+    }
+    LOG_WARNING(Core, "CCD2 F {} {} {} {} {} {} {} {} {:016x} {}", us, frame, match,
+                sample.period, sample.ticks, random_calls.load(), last_math.load(), mask,
+                XXH3_64bits(values.data(), sizeof(values)), hex);
+}
+} // namespace CrossCrease::Desync
