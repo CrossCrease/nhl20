@@ -793,3 +793,28 @@ The NHL 17 compact Discord view cut off the period in a single long status. NHL 
 - Published as latest with launcher 0.20.2. All five GitHub asset hashes matched.
   A separate install from the public latest feed produced the tested executable.
   Runtime ZIP SHA-256 1b28938fa2cdb34c3a7bcbc86f26aca3af1a685c461ea2eb4e27d73db6e426e2.
+
+## 2026-12-18 - Opt-in NHL 20 reciprocal measurements
+
+- Followed the launcher Play path through tools/start/CrossCreaseNhl20.cs. The
+  Windows starter waits for a successful exit and restored settings before checking.
+  The old tools/cpu_fingerprint program returns hashes. To let us replay actual
+  results, the new helper measures 128-bit AVX instructions, saves the response for
+  each of 4,096 RCP and 8,192 RSQRT normalized bins, and checks every 32-bit input
+  against rcp_model.h, including quieting NaNs separately. One mismatch makes the
+  compact profile incomplete. The probe uses AMD CPUID family 19h model 21h and a
+  desktop SKU allowlist. Real 5600X detection still needs a hardware check.
+- On the 9800X3D a native sweep took about two seconds with zero mismatches. The
+  49,152-byte little-endian table SHA-256 matched the v0.2.5 reference
+  (8c2e10204764ffab936af9e00069cde6d864b451435677f9a53491d045280e3c). Offline
+  replay matched all 1,769,344 run starts in an independent local AVX capture.
+  A one-bit change was located at the first RCP bin. Corrupt and incomplete profiles
+  were rejected. These are control measurements on Zen 5 only.
+- Installed a local package using the unchanged v0.2.5 emulator with the development
+  starter through launcher 0.20.2. CUSA15447 01.00 reached local sign-in and closed
+  with code zero, restored configuration and no prompt on the ineligible CPU.
+  Checked the native settings screenshot at 2x. In a separate loopback fixture
+  substituted a 5600X identity and the local endpoint with real Zen 5 math.
+  Declining left no record. Automatic opt-in uploaded once. Verified the owner
+  download and comparison. No player capture, production request or deployment.
+  An actual mixed match and full in-game replay remain unverified.

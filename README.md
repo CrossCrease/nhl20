@@ -105,3 +105,49 @@ Discord Rich Presence shows NHL 20, the cover with a CrossCrease logo badge and 
 Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses this name even with separate title logs enabled. A normal game session replaces startup output. Append mode keeps it and adds a hardware header for each launch. A failed hardware query reports `unavailable`.
 
 CrossCrease replaces detected host paths and the remainder of that line with `<path>` before writing runtime and launch logs. This covers paths with spaces. The game can still report virtual paths such as `/app0/eboot.bin`. Older files and previous entries kept by append mode are unchanged. Review old logs before sharing them.
+
+## Optional CPU diagnostics (development branch)
+
+CrossCrease NHL 20 for Windows can ask for a short CPU test after a clean exit from
+a launcher game. The first study is limited to selected AMD Ryzen 5000 desktop CPUs.
+A local model check comes first. Eligible PCs check the public list of open requests
+over HTTPS. This check carries no profile or player ID. The server sees a network
+connection as with any web request.
+
+The default is **Ask before each new request**. No is the default button. Declining
+skips this request on this PC. To disable requests or opt into automatic sharing for
+this specific test, open the installed package's `tools/crosscrease-nhl20.exe`
+directly and save your choice. Automatic sharing is off by default. Preferences and
+the last answered request are stored per user under
+`%LOCALAPPDATA%/CrossCrease/games/nhl20/diagnostics`. Changing your preference
+affects future submissions. It does not recall a completed upload.
+
+With permission the runtime sends the Ryzen model, CPUID signature (CPU type and
+revision), runtime version, the two arithmetic tables, a count of inputs the tables
+could not reproduce and the study ID. The helper does not read player files, memory
+from other processes, accounts, logs or saves. The owner can download profiles for
+offline comparison. Server records expire after 30 days. The study does not change
+game math. Direct emulator and PowerShell launches and Wine skip the check.
+
+### Developer workflow
+
+`tools/build_start_program.ps1` uses the .NET Framework compiler and LLVM clang for
+Windows x64. Keep the starter, `crosscrease-cpu.exe` and `VERSION` together in tools.
+The normal release packager builds all three. No additional launcher install is needed.
+
+After signing into the development board, open **CPU diagnostics**, select the 5600X
+or the supported desktop group, choose one, three or seven days, and start a request.
+Refresh for results. Download a JSON profile and run locally from the repository root:
+
+```text
+python tools/diagnostics/replay_cpu.py profile.json
+python tools/diagnostics/replay_cpu.py profile.json --against second.json --bits 3f800000 40000000
+```
+
+Inputs and results are single-precision bit patterns in hex. Each pair shows VRCPPS
+then VRSQRTPS. The default comparison uses this checkout's checked-in reference.
+Only profiles with zero mismatches and a valid table checksum are accepted. Verify
+the source independently, since the checksum is for data integrity and anyone can
+submit during an open request. Keep player downloads outside the repository and
+delete them after analysis. The tool replays individual lanes offline. It does not
+inject a CPU into a game or establish the cause of an online desync.
