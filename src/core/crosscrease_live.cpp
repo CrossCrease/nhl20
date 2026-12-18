@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "core/crosscrease_live.h"
+#include "core/desync.h"
 
 #include <algorithm>
 #include <array>
@@ -347,6 +348,7 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
             if (in_match) {
                 in_match = false;
                 g_match.store(0);
+                CrossCrease::Desync::clock_key.store(0);
                 std::lock_guard lock(g_mutex);
                 g_batch = Batch{};
                 g_score = {};
@@ -364,6 +366,16 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
         }
         const s64 ms =
             std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
+        if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
+            const u64 key = (u64{matches} << 32) | (static_cast<u64>(sample.period) << 24) |
+                            static_cast<u32>(sample.ticks);
+            static unsigned samples = 0;
+            if (CrossCrease::Desync::clock_key.exchange(key) != key && samples < 4096) {
+                ++samples;
+                LOG_WARNING(Core, "CCD1 C {} {} {} {} {} {}", ms, matches, sample.period,
+                            sample.ticks, Decimetres(sample.puck_x), Decimetres(sample.puck_z));
+            }
+        }
         if (sample.period != last_period) {
             last_period = sample.period;
             home_defends.clear(); // Ends swap every period.
@@ -1042,6 +1054,7 @@ void Start(u64 eboot_base) {
     if (eboot_base == 0 || g_started.exchange(true)) {
         return;
     }
+    CrossCrease::Desync::base.store(eboot_base);
     const Layout* layout = nullptr;
     for (const auto& l : LAYOUTS) {
         char text[11]{};

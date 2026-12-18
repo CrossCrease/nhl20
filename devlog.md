@@ -825,3 +825,24 @@ The board now defaults to Until stopped. Verified on loopback that the client
 accepts a null expiry, respects declines and skips answered request IDs.
 The API test retained the same ID through 31 days of simulated profile cleanup.
 No client protocol change or production request was needed.
+
+## 2026-12-18 - Paired Online Versus faceoff captures
+
+Mixed-CPU testers reported the loop again on 0.2.5. That tag had the expanded
+reciprocal coverage but no CPU study client. Added an independent, opt-in Windows
+F8 trace for launcher sessions. The starter signals capture with a per-session event
+and extracts only known numeric records. The CPU test covers seven MXCSR settings,
+including 0x9fc0 from the game thread startup code, with 65,536 inputs per operation
+and mode (half conversion requires F16C). Replay checks all 32-bit input patterns.
+
+Two isolated launcher package installs played CUSA15447 01.00 on one 9800X3D
+through a local server. Pressed F8, closed each game, accepted and saved the two
+JSON files through the real dialogs. The initial 32-call shifting hash lost most
+bits of the oldest calls and flagged one apparent mismatch among 2,228 shared
+windows. Replaced it with a polynomial rolling hash retaining all 32 terms.
+A second packaged match yielded 73 clock samples per client, 1,006 common
+site/input windows with no differing results, 0x9fc0/0x037f controls, 2,260 inline
+and 262 fallback sites with none missed. Both native tables validated. The
+comparison uses only fallback calls on SimThread. Rink data depends on a supported
+layout. No mixed hardware or second title ID was tested here. A paired failing
+capture is still needed. The separate dashboard service requires deployment.

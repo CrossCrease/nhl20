@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Press F8 before Online Versus on Windows to save an optional local CPU and faceoff report after exit. Compare two reports with tools/diagnostics/compare_faceoff.py. The mixed-CPU loop remains under investigation.
+
 - Document standing CPU requests and the separate 30-day profile expiry.
 
 - Add optional post-game CPU measurements for Online Versus on supported Ryzen 5000 desktop PCs, with sharing controls and an offline comparison tool.

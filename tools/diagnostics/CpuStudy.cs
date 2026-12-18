@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace CrossCrease.Diagnostics
 {
-    internal static class CpuStudy
+    internal static partial class CpuStudy
     {
         const string Endpoint = "https://crosscrease.com/dashboard/api/public/diagnostics";
         const string Kind = "avx-reciprocal-v1";
@@ -162,20 +162,13 @@ namespace CrossCrease.Diagnostics
                         return;
                     }
                     requested = !automatic;
-                    string[] lines = Run("measure").Split('\n');
-                    if (lines.Length != 2 || lines[1].Length != 98304) throw new InvalidDataException();
-                    byte[] table = new byte[49152];
-                    for (int i = 0; i < table.Length; i += 4)
-                    {
-                        uint value = uint.Parse(lines[1].Substring(i * 2, 8), NumberStyles.HexNumber,
-                                                CultureInfo.InvariantCulture);
-                        Buffer.BlockCopy(BitConverter.GetBytes(value), 0, table, i, 4);
-                    }
+                    long mismatches;
+                    byte[] table = Measure(out mismatches);
                     if (Read(Preference) != mode) return;
                     var result = Exchange(new {
                         request = id, game = "nhl20", kind = Kind, model = info[0], signature = signature,
                         version = Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VERSION")).Trim(),
-                        mismatches = long.Parse(lines[0], CultureInfo.InvariantCulture),
+                        mismatches = mismatches,
                         table = Convert.ToBase64String(table)
                     });
                     if ((bool)result["accepted"]) File.WriteAllText(marker, id);

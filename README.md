@@ -106,7 +106,39 @@ Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses th
 
 CrossCrease replaces detected host paths and the remainder of that line with `<path>` before writing runtime and launch logs. This covers paths with spaces. The game can still report virtual paths such as `/app0/eboot.bin`. Older files and previous entries kept by append mode are unchanged. Review old logs before sharing them.
 
-## Optional CPU diagnostics (development branch)
+## Repeated Online Versus faceoffs
+
+Both players should use the Windows launcher, NHL 20 1.00 and 60 fps. Press **F8**
+once at the main menu on each PC. Dismiss the confirmation, then play one match.
+If the faceoff repeats, let it happen twice and close NHL 20 normally. Choose **Yes**
+after exit to run the CPU checks, then save the JSON. Share both reports privately
+with CrossCrease support if you choose. Include the match time in UTC and whether
+the match progressed. A successful match is useful as a control.
+
+F8 records bounded numeric samples in the normal game log until exit. The local
+report includes session time, game and runtime identifiers and checksums, selected
+settings, patch coverage, CPU model where recognized, processor count, CPUID feature
+bits, arithmetic results, clock and puck samples and hashes of simulation operations.
+It excludes raw logs, names, account IDs, paths and game files. F8 never sends it.
+Declining skips the JSON. The sampled log remains subject to normal log rotation.
+
+For a CPU check without F8, extract the separate diagnostics ZIP from the release
+and run CrossCrease-NHL20-Diagnostics.exe with its companion files. This reads the
+last standard launcher session where available. Older versions lack match samples.
+For analysis use Python 3 from this checkout:
+
+```text
+python tools/diagnostics/compare_faceoff.py first.json second.json
+```
+
+The clock is sampled independently on each PC (30 ticks per game second). Check
+same-period increases and repeated returns to center ice. Each simulation sample
+covers up to 32 reciprocal fallback calls, including relative sites, input and
+output hashes, and MXCSR and x87 controls. Only compare equivalent builds. Clock
+and math samples are asynchronous. Missing matches between hashes do not establish
+desync. Inline replacements and unrelated operations are outside the trace.
+
+## Optional CPU requests (separate from F8)
 
 CrossCrease NHL 20 for Windows can ask for a short CPU test after a clean exit from
 a launcher game. The first study is limited to selected AMD Ryzen 5000 desktop CPUs.
@@ -135,7 +167,7 @@ game math. Direct emulator and PowerShell launches and Wine skip the check.
 Windows x64. Keep the starter, `crosscrease-cpu.exe` and `VERSION` together in tools.
 The normal release packager builds all three. No additional launcher install is needed.
 
-After signing into the development board, open **CPU diagnostics**, select the 5600X
+Once the study service is deployed, sign into the development board. Open **CPU diagnostics**, select the 5600X
 or the supported desktop group, and start a request. **Until stopped** is the default.
 One, three and seven-day requests are also available. Server profiles still expire
 after 30 days. A standing request can then collect a missing model from another PC.

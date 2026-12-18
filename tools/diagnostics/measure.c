@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fingerprint.h"
+
 static uint32_t reciprocal[4096], root[8192];
 #define RCP_MODEL_RCP_TABLE reciprocal
 #define RCP_MODEL_RSQRT_TABLE root
@@ -44,6 +46,10 @@ int main(int argc, char **argv) {
         return 1;
     if (!strcmp(argv[1], "probe"))
         return probe(regs[0]);
+    if (!strcmp(argv[1], "extended")) {
+        extended();
+        return 0;
+    }
     if (strcmp(argv[1], "measure"))
         return 1;
 
