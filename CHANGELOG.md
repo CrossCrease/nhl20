@@ -8,6 +8,14 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.8 - Capture NHL 20 sync checks during repeated Online Versus faceoffs
+
+- Expand Windows F8 diagnostics with NHL 20's native packet numbers, checksums, animation timers, position inputs and recorded mismatch reasons. The paired analyzer reconstructs and compares the checksums.
+
+- Documented the native Online Versus sync checks and reproduced the faceoff retry and disconnect sequence locally.
+
+- Documented the first repeatable rink position difference in paired 0.2.7 faceoff captures.
+
 ## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
 
 - Expand optional F8 reports for repeated faceoffs with frame-by-frame rink positions, packet checksums, random API call counts and paired analysis of clock resets and sampling gaps.
