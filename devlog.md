@@ -990,3 +990,110 @@ display gap in a successful match. Gap-aware bidirectional comparison removed
 that false alarm. An in-memory test changing the puck track and resetting the
 clock flagged both in either file order. Rechecked reading 0.2.6. No failing
 mixed-hardware 0.2.7 capture was available before release.
+
+## 2026-12-18 - Opening clock transition across Zen 3 and Zen 5
+
+Compared paired 0.2.7 F8 reports for 1.00 CUSA15439 at 60/60. Split frames
+at the clock increases, then compared the valid masks and all XYZ float32
+bits immediately before and at the first countdown in each attempt. In all
+three attempts the last 20:00 snapshots matched bit for bit. At 19:59 only
+the X coordinate of the home goalie slot (documents/live-rink.md) differed.
+The direction was consistent. The difference is far below the analyst
+tool's 5 cm movement threshold. The successful same-host CUSA15447 control
+matched at both samples, with a different starting formation.
+
+This is the earliest visible rink difference around the transition, not proof
+of the first divergent internal update or of the cause of the reset. Trace
+the computation feeding the goalie slot at the first clock change and compare
+its inputs before changing game math. Keep the two guest builds distinct.
+
+## 2026-12-19 - What trips Online Versus recovery at the opening faceoff
+
+Examined the local NHL 20 1.00 CUSA15447 executable. The selected eboot
+SHA-256 matches the CUSA15439 paired reports. Live tests here only ran
+CUSA15447. All code locations below are offsets from the loaded eboot base.
+For this SELF the executable segment starts at file offset 0x2b490. The
+embedded ELF's 0x4000 is not the container offset. Checked against Game_Clock
+at RVA 0x4e23e26 and the live data.
+
+### What gets compared
+
+- Followed the game's DesyncHunter and OutOfSyncUser formatting references
+  at 0x33c720 to the comparison at 0xcdf306. Each peer contributes a 12-byte
+  record. The queue reader at 0x3c1020 handles start markers and skips stale
+  timers. Comparison waits for pending records from the active participants.
+  It compares packet number (byte 0), checksum (u32 at +4), then animation
+  timer (u32 at +8), in that order. The first failed comparison wins.
+  The saved reason codes are 2, 3 and 4 respectively. The callback receives
+  1, 2 and 3 respectively. Do not mix the two numbering schemes.
+- On failure the comparing peer saves both records at receiver offsets
+  +0x2d0a0 and +0x2d0ac and the reason at +0x2d0b8. It clears comparison
+  readiness and resets queue bookkeeping. The path at 0xcdf611 requests
+  event 8, increments the match counter (+0x98) and requests event 16 at
+  the configured limit. See gNumDesyncsBeforeDisconnect initialization at
+  0x323ccf and the live limit read at 0xcdf647. Only one peer held the
+  receiver in the local head-to-head test. A missing receiver on the other
+  peer must not be interpreted as a clean comparison.
+- In the active path in 0x33cd30 the byte counter is tested modulo 10.
+  The sender uses a three-entry history and a 1,280-entry outgoing ring.
+  At 0x33cfbb the checksum starts from the float32 sum (X + Y) + Z of
+  the first vector (puck), reinterpreted as u32, plus the game countdown
+  word at 0x6182040. For each of 40 further vectors, add the raw float32
+  bit patterns of X and Z as integers. Addition wraps modulo 2^32.
+  This is exact equality, with no spatial tolerance. The game has gated
+  paths that skip this calculation, so use the actual queued value.
+  The observed opening match used the calculated value.
+
+### Verification with two local clients
+
+Used a temporary build based on ce7596d6. Located the tracking interface
+via its vtable (0x56177c8) in the existing game heap reader. Followed +0x18
+to the manager, then +0x88 for the sender and +0x90 for the optional receiver.
+Compared queued values with the stored inputs (sender +0x3c40, stride 0x2a0,
+previous index relative to +0x4420). No change to the comparison, recovery
+or packet contents. Isolated local server, 60 fps, one Ryzen 7 9800X3D.
+
+- Control: independently reconstructed 219 of 219 checksums per client.
+  All 219 pairs matched on packet, checksum, timer and the captured XYZ inputs.
+  No reset. The first vector tracked the puck. The 40 position records are
+  a different source from the F8 skater/goalie display slots. In particular
+  the two goal-area vectors did not exactly equal the two F8 goalie slots.
+- Negative control: on the second client only, inverted the low bit of each
+  normal finite reciprocal fallback result while the local capture was in a
+  match. That deliberately introduced a numerical difference. Across five
+  attempts the first 26 records matched each time, including packet 0 after
+  byte wrap. Record 27 (packet 10) differed every time. The first pair had
+  timer 8778 on both sides and checksums 79cc1838 and 79cc17f1. Differences
+  were in vectors 0, 4 and 24 counting the puck as 0. The comparing client
+  stored reason 3 at 19:58, then the queue reset and the clock went back
+  to 20:00. Four retries followed the opening attempt. At the fifth reason 3
+  the counter reached the live limit of five and both games showed Lost
+  Connection. The temporary changes were removed. No release was made.
+- This identifies a sufficient trigger in a controlled match. It does not
+  identify the exact first failure in the reported Zen 3 / Zen 5 sessions.
+  Version 0.2.7 captured display positions and datagram digests, not these
+  internal records. For the next paired capture, keep the game's original
+  check intact, record the sender inputs and the two compared records,
+  and align by attempt, packet and timer. Avoid exporting online IDs or
+  unrelated data.
+
+## 2026-12-19 - Native sync capture for F8
+
+Used the 1.00 interface and layout established above. Check sender and comparison
+instructions before locating the interface during the existing stats scan. Read
+the sender index before and after the snapshot. Only export XYZ history when
+the timer and checksum agree with the queued record. Read receiver failures
+independently, as only the comparing peer may have them. Keep numeric data local
+and separate from the optional CPU study.
+
+Verified candidate packages with the actual starter dialogs on CUSA15447 01.00,
+60 fps, two local clients on one 9800X3D. A successful match yielded 65 paired
+records with no gaps or differences. A separate disposable control build with
+a one-bit reciprocal variation enabled for one test player produced 135 records
+per player and five saved reason 3 events on one peer. The analyzer recomputed
+all 400 checksums across both runs. Every failed attempt differed at index 27,
+packet 10. The five saved pairs agreed with both outgoing queues. It reported
+the puck and contributing vector axes. Synthetic packet and timer mismatches,
+missing records and unverified inputs were also checked, along with older F8
+compatibility. No mixed CPU capture was available before release. The control
+is excluded from the tag and release.

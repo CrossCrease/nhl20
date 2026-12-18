@@ -486,6 +486,9 @@ void ScanHeap(Use&& use) {
     }
 }
 
+constexpr u64 SYNC_TABLE = 0x56177c8;
+std::atomic<u64> sync_tracker{0};
+
 // Value records of the game's variables, 0 where none is found yet. Several bindings
 // may name the score; the live ones carry the flag word 1 << 32 and agree on one record. Each stat
 // is taken from the variable set of that score: the object nearest to the score's own.
@@ -500,8 +503,15 @@ void FindStats(u64 base, const Layout& l, Records* records) {
     };
     std::array<std::vector<Candidate>, VARS> candidates;
     std::vector<u64> bound_scores;
+    u64 sender_code{}, compare_code{};
+    const bool find_sync = CrossCrease::Desync::armed.load() &&
+        ReadGuest(base + 0x33d04f, &sender_code, 8) && sender_code == 0x00003ed8069c8943ull &&
+        ReadGuest(base + 0xcdf306, &compare_code, 8) && compare_code == 0x3a43c6014d0ab60full;
     ScanHeap([&](u64 part, const u64* chunk, size_t words) {
         for (size_t w = 1; w + 2 < words; w++) {
+            if (find_sync && chunk[w] == base + SYNC_TABLE) {
+                sync_tracker.store(part + w * 8);
+            }
             if (chunk[w] == binding && chunk[w + 2] == (1ull << 32) && chunk[w - 1] == hashes[0]) {
                 bound_scores.push_back(chunk[w + 1]);
                 continue;
@@ -1221,6 +1231,101 @@ void Datagram(char direction, const void* data, size_t size) {
                 XXH3_64bits(data, size));
 }
 
+struct SyncRecord {
+    u8 packet;
+    u8 reserved[3];
+    u32 checksum;
+    u32 timer;
+};
+static_assert(sizeof(SyncRecord) == 12);
+
+struct SyncFailure {
+    SyncRecord reference;
+    SyncRecord peer;
+    u32 reason;
+};
+
+struct SyncHistory {
+    std::array<std::array<u32, 4>, 41> positions;
+    u32 countdown;
+    u32 timer;
+    u32 checksum;
+};
+static_assert(sizeof(SyncHistory) == 0x29c);
+
+template <typename T>
+static bool ReadField(u64 object, u64 offset, T& value) {
+    return object && ReadGuest(object + offset, &value, sizeof(value));
+}
+
+static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
+    static u32 last_match{}, attempt{}, previous{}, failures{}, sent{}, events{};
+    if (match != last_match) {
+        last_match = match;
+        attempt = 1;
+        previous = failures = 0;
+    }
+    const auto tracker = sync_tracker.load();
+    u64 table{}, manager{}, sender{}, receiver{};
+    u32 count{}, index{};
+    if (!ReadField(tracker, 0, table) || table != origin + SYNC_TABLE ||
+        !ReadField(tracker, 0x18, manager) || !ReadField(manager, 0x88, sender) ||
+        !ReadField(manager, 0x90, receiver) || !ReadField(manager, 0x98, count) ||
+        !ReadField(sender, 0x3c10, index) || index >= 1280) {
+        return;
+    }
+    if (receiver && count > failures && events < 32) {
+        SyncFailure failure{};
+        u64 setting{};
+        u32 limit{};
+        if (ReadField(receiver, 0x2d0a0, failure) && failure.reason >= 2 &&
+            failure.reason <= 4 && ReadField(origin, 0x600a850, setting) &&
+            ReadField(setting, 0x34, limit)) {
+            const auto& a = failure.reference;
+            const auto& b = failure.peer;
+            LOG_WARNING(Core, "CCD3 E {} {} {} {} {} {} {} {:08x} {} {} {:08x} {}",
+                        frame, match, count, limit, ticks, failure.reason, a.packet, a.checksum,
+                        a.timer, b.packet, b.checksum, b.timer);
+            failures = count;
+            ++events;
+        }
+    }
+    if (sent >= 512 || index == previous) {
+        return;
+    }
+    if (index < previous) {
+        ++attempt;
+        previous = 0;
+    }
+    if (!index) {
+        return;
+    }
+    SyncRecord record{};
+    SyncHistory history{};
+    u32 next{}, verify{};
+    if (!ReadField(sender, 0x4420, next) || next >= 3 ||
+        !ReadField(sender, 0x10 + index * sizeof(record), record) ||
+        !ReadField(sender, 0x3c40 + ((next + 2) % 3) * 0x2a0, history) ||
+        !ReadField(sender, 0x3c10, verify) || verify != index) {
+        return;
+    }
+    // Never export padding, addresses or stale history from a skipped checksum.
+    std::string hex;
+    if (record.checksum == history.checksum && record.timer == history.timer) {
+        hex.reserve(984);
+        for (const auto& xyz : history.positions) {
+            fmt::format_to(std::back_inserter(hex), "{:08x}{:08x}{:08x}", xyz[0], xyz[1], xyz[2]);
+        }
+    } else {
+        hex = "-";
+        history.countdown = 0;
+    }
+    LOG_WARNING(Core, "CCD3 S {} {} {} {} {} {} {:08x} {} {:08x} {}", frame, match, attempt,
+                ticks, index, record.packet, record.checksum, record.timer, history.countdown, hex);
+    previous = index;
+    ++sent;
+}
+
 void Frame() {
     const auto* l = capture_layout.load();
     const u32 match = g_match.load();
@@ -1237,6 +1342,7 @@ void Frame() {
     if (!ReadSample(origin, *l, &sample)) {
         return;
     }
+    CaptureSync(origin, match, frame, sample.ticks);
     // Preserve float bits for exact comparisons and slot order even for absent players.
     std::array<u32, 45> values{};
     u32 mask = 0;
