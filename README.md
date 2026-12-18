@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.6** adds optional Windows diagnostics. If Online Versus
+> **CrossCrease NHL 20 0.2.7** expands optional Windows diagnostics. If Online Versus
 > keeps repeating the opening faceoff, both players can press **F8 at the main menu**
 > before a match. See [the report instructions](#repeated-online-versus-faceoffs).
 > The cause of the mixed-CPU loop is still under investigation.
@@ -137,6 +137,31 @@ covers up to 32 reciprocal fallback calls, including relative sites, input and
 output hashes, and MXCSR and x87 controls. Only compare equivalent builds. Clock
 and math samples are asynchronous. Missing matches between hashes do not establish
 desync. Inline replacements and unrelated operations are outside the trace.
+
+### Expanded F8 reports in 0.2.7
+
+On supported 1.00 layouts the first 7,200 in-match display frames include a
+timestamp, local frame number, period and clock, last sampled SimThread math
+counter, a counter of successful sceRandomGetRandomNumber calls since F8,
+a valid-slot mask, an XXH3 position checksum and 15 XYZ triples in float32 hex
+(puck, two goalie slots and 12 skater slots). A frame can be skipped if a read
+fails or the clock changes while reading. Positions are sampled asynchronously.
+A goalie slot can remain populated when a goalie has been pulled.
+
+The local report also includes up to 12,288 successful in-match UDP sends and
+non-peek receives of 8 to 65,535 bytes, including any unrelated guest UDP traffic.
+Only time, frame number, direction, size and XXH3 checksum are recorded.
+No packet contents, network addresses, random values or seeds are saved.
+Use one match per launch. The capture can end before a long match finishes.
+
+The comparison groups by local match, period, clock reset and clock reading.
+It searches both directions within 50 ms of the relative time in each clock
+reading, skipping the initial 20:00 hold. It flags a separation of at least
+5 cm over three distinct positions or 100 ms. It reports gaps, the last sampled
+math counter and nearby traffic at clock resets. Unmatched datagrams alone
+do not establish packet loss. A displayed frame can differ from a simulation
+step. The game's RNG state, internal sync checksums, resync messages and exact
+first divergent simulation step have not been identified.
 
 ## Optional CPU requests (separate from F8)
 
