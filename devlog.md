@@ -979,3 +979,24 @@ or packet contents. Isolated local server, 60 fps, one Ryzen 7 9800X3D.
   check intact, record the sender inputs and the two compared records,
   and align by attempt, packet and timer. Avoid exporting online IDs or
   unrelated data.
+
+## 2026-12-19 - Native sync capture for F8
+
+Used the 1.00 interface and layout established above. Check sender and comparison
+instructions before locating the interface during the existing stats scan. Read
+the sender index before and after the snapshot. Only export XYZ history when
+the timer and checksum agree with the queued record. Read receiver failures
+independently, as only the comparing peer may have them. Keep numeric data local
+and separate from the optional CPU study.
+
+Verified candidate packages with the actual starter dialogs on CUSA15447 01.00,
+60 fps, two local clients on one 9800X3D. A successful match yielded 65 paired
+records with no gaps or differences. A separate disposable control build with
+a one-bit reciprocal variation enabled for one test player produced 135 records
+per player and five saved reason 3 events on one peer. The analyzer recomputed
+all 400 checksums across both runs. Every failed attempt differed at index 27,
+packet 10. The five saved pairs agreed with both outgoing queues. It reported
+the puck and contributing vector axes. Synthetic packet and timer mismatches,
+missing records and unverified inputs were also checked, along with older F8
+compatibility. No mixed CPU capture was available before release. The control
+is excluded from the tag and release.
