@@ -66,6 +66,10 @@ namespace CrossCrease.Diagnostics
             if (!File.Exists(path)) return;
             var clocks = new List<string>();
             var math = new List<string>();
+            var frames = new List<string>();
+            var packets = new List<string>();
+            var frame = new Regex(@"CCD2 F ([0-9]{1,14} [0-9]{1,4} [0-9]{1,8} [0-9] [0-9]{1,6} [0-9]{1,10} [0-9]{1,16} [0-9]{1,5} [a-f0-9]{16} [a-f0-9]{360})\s*$");
+            var packet = new Regex(@"CCD2 N ([0-9]{1,14} [0-9]{1,4} [sr] [0-9]{1,5} [a-f0-9]{16})\s*$");
             var begin = new Regex(@"CCD1 BEGIN ([a-f0-9]{32}) (CUSA[0-9]{5}) ([0-9]{1,2}\.[0-9]{2})");
             var coverage = new Regex(@"Approximate reciprocals in eboot\.bin: (\d+) found \((\d+) outside listed functions\), (\d+) replaced .*?, (\d+) through the fault fallback, (\d+) not replaced");
             var sample = new Regex(@"Native differences from CrossCrease reference \((\d+) samples\): RCP (\d+), RSQRT (\d+)");
@@ -88,8 +92,20 @@ namespace CrossCrease.Diagnostics
                         if (!active) continue;
                         clocks.Clear();
                         math.Clear();
+                        frames.Clear();
+                        packets.Clear();
                         report["titleId"] = b.Groups[2].Value;
                         report["gameVersion"] = b.Groups[3].Value;
+                    }
+                    else if (active && line.Contains("CCD2 F ") && frames.Count < 7200)
+                    {
+                        var m = frame.Match(line);
+                        if (m.Success) frames.Add(m.Groups[1].Value);
+                    }
+                    else if (active && line.Contains("CCD2 N ") && packets.Count < 12288)
+                    {
+                        var m = packet.Match(line);
+                        if (m.Success) packets.Add(m.Groups[1].Value);
                     }
                     else if (active && line.Contains("CCD1 S ") && math.Count < 8192)
                     {
@@ -123,6 +139,8 @@ namespace CrossCrease.Diagnostics
             }
             report["clock"] = clocks;
             report["math"] = math;
+            report["frames"] = frames;
+            report["datagrams"] = packets;
         }
 
         static void Session(string data, string session, Dictionary<string, object> report)
@@ -155,7 +173,8 @@ namespace CrossCrease.Diagnostics
                 SetDpi();
                 if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
                     "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
-                    "session time, patch counts, game clock, puck positions and simulation fingerprints. " +
+                    "session time, patch counts, game clock, player and puck positions, simulation fingerprints, " +
+                    "random API call counts and packet timing, sizes and checksums. No packet contents. " +
                     "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +
                     "After saving, share the JSON with CrossCrease support if you choose.",
                     ReportTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
@@ -187,7 +206,7 @@ namespace CrossCrease.Diagnostics
                     report["mismatches"] = mismatches;
                     report["table"] = Convert.ToBase64String(table);
                     using (var stream = new MemoryStream(table)) report["sha256"] = Hash(stream);
-                    var json = new JavaScriptSerializer {MaxJsonLength = 4000000};
+                    var json = new JavaScriptSerializer {MaxJsonLength = 8000000};
                     File.WriteAllText(save.FileName, json.Serialize(report), new UTF8Encoding(false));
                     MessageBox.Show("Report saved. Share this JSON and tell us whether the faceoff repeated " +
                         "or the match played normally. Both players should send a report from the same match.", ReportTitle);

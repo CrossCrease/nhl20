@@ -9,6 +9,7 @@
 #include "common/input_latency.h"
 #include "common/thread.h"
 #include "core/debug_state.h"
+#include "core/desync.h"
 #include "core/emulator_settings.h"
 #include "core/libraries/kernel/time.h"
 #include "core/libraries/videoout/driver.h"
@@ -240,6 +241,9 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
 }
 
 void VideoOutDriver::Flip(const Request& req) {
+    if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
+        CrossCrease::Desync::Frame();
+    }
     if (!req.presented) {
         // Update HDR status before presenting.
         presenter->SetHDR(req.port->is_hdr);

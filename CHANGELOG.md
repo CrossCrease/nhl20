@@ -11,6 +11,14 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 - **Less input lag.** A finished frame no longer waits for the next emulated vblank before it is shown. By default (`paced`) the runtime presents each frame at a steady point just after the host GPU has finished drawing most frames (the 95th percentile of recent GPU-done times after the vblank), so frames stay evenly spaced; the game still sees the flip at the vblank, so its timing is unchanged. Measured in one NHL 20 1.00 Play Now match, switching timings live (pad pipe, RTX 5090, 240 Hz): pad to screen went from 62–67 ms to 43–47 ms, the runtime's part from about 50 ms to 35–38 ms; in the 30 fps language screen from 73 ms to 42 ms. `SHADPS4_PRESENT_TIMING=ready` presents as soon as a frame is handed over (pad to screen about 40 ms, frames a little less evenly spaced); `vblank` restores the old timing. The pad pipe command `present <vblank|ready|paced>` switches it while the game runs.
 - Input latency probe for developers: `SHADPS4_LOG_INPUT_LATENCY=1` logs, for every pad press, how long each stage took (pad to game read, game read to frame, frame to ready, ready to presented, presented to on screen via Vulkan present wait), a median/p90 summary every 16 presses, how the game reads the pad, and frame pacing.
 
+## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
+
+- Expand optional F8 reports for repeated faceoffs with frame-by-frame rink positions, packet checksums, random API call counts and paired analysis of clock resets and sampling gaps.
+
+- Recorded the matched 60 fps faceoff retest and remaining diagnostic gaps.
+
+- Documented the 0.2.6 mixed frame rate Online Versus control and the limits of CPU fingerprint comparisons.
+
 ## 0.2.6 - Press F8 at the main menu to diagnose repeated Online Versus faceoffs
 
 - Press F8 before Online Versus on Windows to save an optional local CPU and faceoff report after exit. Compare two reports with tools/diagnostics/compare_faceoff.py. The mixed-CPU loop remains under investigation.
