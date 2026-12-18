@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented the native Online Versus sync checks and reproduced the faceoff retry and disconnect sequence locally.
+
 - Documented the first repeatable rink position difference in paired 0.2.7 faceoff captures.
 
 ## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
