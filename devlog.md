@@ -750,3 +750,20 @@ Read the named Team_AbbrName value alongside Team_Score in the isolated Windows 
 ## 2026-12-17 - Two-line Discord match display
 
 The NHL 17 compact Discord view cut off the period in a single long status. NHL 20 now uses details for the mode and optional rival and state for the score and period. Both fields participate in change detection. No build or test requested for this revision.
+
+## 2026-12-18 - Online Versus opening faceoff on mixed CPUs
+
+- Compared the v0.2.4 tag to main. The scheduled switch resolver (a5c7347e) is on main
+  but absent from v0.2.4. The archived Windows package boot log records 2,423 sites,
+  2,257 rewrites and 166 traps. Zero unsupported only describes sites that were found.
+- Rechecked the local CUSA15447 01.00 ELF with iced-x86 1.22, scanning the executable
+  segment at file offset 0x4000. Counted 753 VRCPPS and 1,769 VRSQRTPS. The apparent
+  VRSQRTSS at 0x4e5249a is surrounded by descending byte values in data. No blind patch.
+  See the December 15 negative control for the effect of changing one bit on the new paths.
+- Removed the development environment override. Compare native packed operations with
+  the actual reference tables once at startup, at both ends of all 8,192 bins in [1,4).
+  A nonzero difference identifies native variation, not a patch failure. A zero sample
+  does not prove equivalence for all inputs. Neither count changes guest execution.
+  Collect both native counts and the eboot replacement line from each nhl20_log.txt.
+  A failure before puck drop needs separate connection evidence. No attribution of the
+  earlier failed pairing report to a CPU, build or network type.
