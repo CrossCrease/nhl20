@@ -236,6 +236,7 @@ static void RecordSimulationMath(void* ctx, uintptr_t address, const u32* in, co
     }
     state.control = control;
     state.last = state.count;
+    last_math.store(state.count, std::memory_order_relaxed);
     ++state.samples;
     LOG_WARNING(Core, "CCD1 S {} {} {:x} {:x} {:016x} {:016x} {:016x}",
                 state.count, clock_key.load(std::memory_order_relaxed), offset, control,
