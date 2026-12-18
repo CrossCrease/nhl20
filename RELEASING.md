@@ -44,3 +44,11 @@ The release tag must contain the exact source of the published `shadPS4.exe`. sh
 ## How the installed runtime runs
 
 The launcher's **Play** runs `tools\crosscrease-nhl20.exe play -Game <eboot.bin> -DataDirectory <data>` (with `-ServerAddress`, `-OnlineId`, and `-BaseOnly` unless the player starts the game update) from the installed package, with the data folder `%LOCALAPPDATA%\CrossCrease\games\nhl20`. shadPS4 keeps its `user` folder in its working directory, so the program starts the emulator from that data folder; saves, settings and shader caches survive runtime updates. On first start it copies the default `config.json` / `users.json` and creates the empty player home folders (otherwise shadPS4 asks a "Save Migration" question nobody can see). It points the game's redirector and system HTTP hosts at the server, signs in over TLS against the CrossCrease CA, applies the trust patch, changes the player's network configuration only for that session and restores it when the game closes, and writes `logs\online-<time>\launch.log`. `tools\run_nhl20_online.ps1` does the same for developers; keep the two in step. The program needs no PowerShell, so it also runs under Wine/Proton.
+
+## CPU diagnostics packaging
+
+The Windows start-program build needs LLVM clang in addition to the .NET Framework
+compiler. Check that the archive includes tools/crosscrease-cpu.exe and tools/VERSION
+beside the starter. Check the version matches the feed. Keep all submitted profiles
+out of the release. Deploy the diagnostics API and verify the owner board before
+opening a request. Without a matching request there should be no consent prompt.

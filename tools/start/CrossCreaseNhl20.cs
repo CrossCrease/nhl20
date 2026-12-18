@@ -59,6 +59,11 @@ namespace CrossCrease.Nhl20
         static int Main(string[] args)
         {
             string command = args.Length > 0 ? args[0].ToLowerInvariant() : "";
+            if (command == "faceoff" || AppDomain.CurrentDomain.FriendlyName.Equals(
+                "CrossCrease-NHL20-Diagnostics.exe", StringComparison.OrdinalIgnoreCase))
+                return CrossCrease.Diagnostics.CpuStudy.LocalReport(Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "CrossCrease", "games", "nhl20"), null, null, false);
+            if (args.Length == 0 || command == "diagnostics") return CrossCrease.Diagnostics.CpuStudy.Settings();
             if (command == "rename") return Rename(args);
             if (command == "play") return Play(args);
             const string usage = "Usage:\n  crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
@@ -231,6 +236,10 @@ namespace CrossCrease.Nhl20
             Log((baseOnly ? "Base game" : "Game") + "; server " + server +
                 "; resolution " + resolution + "; frame rate " + frameRate);
 
+            bool cleanExit = false;
+            string diagnosticId = Guid.NewGuid().ToString("N");
+            EventWaitHandle capture = null;
+            bool report = false;
             foreach (var running in Process.GetProcessesByName("shadPS4"))
             {
                 string path = null;
@@ -343,6 +352,15 @@ namespace CrossCrease.Nhl20
                     RedirectStandardError = true
                 };
                 var environment = start.EnvironmentVariables;
+                if (WineVersion() == null)
+                {
+                    try
+                    {
+                        capture = new EventWaitHandle(false, EventResetMode.ManualReset, diagnosticId);
+                        environment["CROSSCREASE_DESYNC_SESSION"] = diagnosticId;
+                    }
+                    catch (SystemException) { Log("Optional faceoff diagnostics unavailable."); }
+                }
                 environment["SDL_WINDOW_ACTIVATE_WHEN_SHOWN"] = "0";
                 environment["SDL_WINDOW_ACTIVATE_WHEN_RAISED"] = "0";
                 environment["SHADPS4_ENABLE_IPC"] = "false";
@@ -375,6 +393,7 @@ namespace CrossCrease.Nhl20
                     // cannot catch, write one from the exit code so the launcher can still offer to report it.
                     string crashFile = Path.Combine(userPath, "log", "crash.txt");
                     bool caught = File.Exists(crashFile) && File.GetLastWriteTime(crashFile) >= started;
+                    cleanExit = exitCode == 0 && !caught;
                     if (exitCode != 0 && !caught)
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(crashFile));
@@ -386,11 +405,18 @@ namespace CrossCrease.Nhl20
             }
             finally
             {
+                if (capture != null)
+                {
+                    report = capture.WaitOne(0);
+                    capture.Dispose();
+                }
                 File.Copy(configBackup, configPath, true);
                 File.Copy(usersBackup, usersPath, true);
                 Log("Restored the player's config.json and users.json.");
             }
             log.Dispose();
+            if (report) CrossCrease.Diagnostics.CpuStudy.LocalReport(dataPath, gamePath, diagnosticId, baseOnly);
+            else if (cleanExit && WineVersion() == null) CrossCrease.Diagnostics.CpuStudy.AfterPlay();
             return 0;
         }
 
