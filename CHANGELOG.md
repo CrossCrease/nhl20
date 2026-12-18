@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented the first repeatable rink position difference in paired 0.2.7 faceoff captures.
+
 ## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
 
 - Expand optional F8 reports for repeated faceoffs with frame-by-frame rink positions, packet checksums, random API call counts and paired analysis of clock resets and sampling gaps.

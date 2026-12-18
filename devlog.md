@@ -893,3 +893,19 @@ display gap in a successful match. Gap-aware bidirectional comparison removed
 that false alarm. An in-memory test changing the puck track and resetting the
 clock flagged both in either file order. Rechecked reading 0.2.6. No failing
 mixed-hardware 0.2.7 capture was available before release.
+
+## 2026-12-18 - Opening clock transition across Zen 3 and Zen 5
+
+Compared paired 0.2.7 F8 reports for 1.00 CUSA15439 at 60/60. Split frames
+at the clock increases, then compared the valid masks and all XYZ float32
+bits immediately before and at the first countdown in each attempt. In all
+three attempts the last 20:00 snapshots matched bit for bit. At 19:59 only
+the X coordinate of the home goalie slot (documents/live-rink.md) differed.
+The direction was consistent. The difference is far below the analyst
+tool's 5 cm movement threshold. The successful same-host CUSA15447 control
+matched at both samples, with a different starting formation.
+
+This is the earliest visible rink difference around the transition, not proof
+of the first divergent internal update or of the cause of the reset. Trace
+the computation feeding the goalie slot at the first clock change and compare
+its inputs before changing game math. Keep the two guest builds distinct.
