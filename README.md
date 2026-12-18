@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.7** expands optional Windows diagnostics. If Online Versus
+> **CrossCrease NHL 20 0.2.8** adds native sync checks to Windows diagnostics. If Online Versus
 > keeps repeating the opening faceoff, both players can press **F8 at the main menu**
 > before a match. See [the report instructions](#repeated-online-versus-faceoffs).
 > The cause of the mixed-CPU loop is still under investigation.
@@ -160,8 +160,42 @@ reading, skipping the initial 20:00 hold. It flags a separation of at least
 5 cm over three distinct positions or 100 ms. It reports gaps, the last sampled
 math counter and nearby traffic at clock resets. Unmatched datagrams alone
 do not establish packet loss. A displayed frame can differ from a simulation
-step. The game's RNG state, internal sync checksums, resync messages and exact
-first divergent simulation step have not been identified.
+step. The game's RNG state and exact first divergent simulation step remain unknown.
+
+### Native sync records in 0.2.8
+
+Press F8 before entering Online Versus. For the supported 1.00 executable, F8
+also samples NHL 20's own outgoing sync queue and failure records. This is
+read-only and uses the existing local report and save prompt. The earlier CPU
+study never receives these data. Share both reports from one match privately.
+The separate portable tool cannot reconstruct records missing from an old log.
+
+The new fields are optional arrays of space-separated numeric rows in faceoff-1:
+
+- `nativeSync` contains up to 512 rows. Fields are display frame, match number,
+  attempt, clock ticks, sender index, packet number, game checksum (hex),
+  animation timer, countdown (hex), then 41 XYZ triples as float32 hex. When
+  history does not match the queued timer and checksum, the final field is
+  `-` and the countdown placeholder is zero.
+- `syncFailures` contains up to 32 rows. Fields are display frame, match number,
+  mismatch count, limit, clock ticks, saved reason, then two sets of packet
+  number, checksum and animation timer. Reason 2 means packet number, 3 means
+  checksum and 4 means animation timer. Only the comparing peer may have this
+  record. No user identifiers are exported from the comparison.
+
+Run the paired analyzer above. It aligns by match, queue restart and index.
+A packet number can wrap within one attempt. The analyzer compares packet
+numbers and timers before attributing coordinate differences. It independently
+reconstructs both checksums and reports contributing axes and float bits for
+the first observed mismatch in each attempt. Vector 0 tracks the puck. Other
+indices are native slots, not verified player identities. Displayed coordinates
+may differ from the native inputs. See the December 19 investigation in
+[devlog.md](devlog.md) for calculation details.
+
+Capture runs within the existing 7,200-frame window. Missing data can result
+from unsupported layouts, a late F8 press, dropped display frames, log rotation,
+or the game clearing a record before the next sample. Check both reports and
+the saved reasons before drawing conclusions.
 
 ## Optional CPU requests (separate from F8)
 
