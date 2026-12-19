@@ -1,5 +1,6 @@
 """Pair the two bounded F8 SimThread traces by game clock and call order."""
 import struct
+from projections import compare_projections
 from collections import defaultdict
 
 
@@ -130,6 +131,8 @@ def compare_drops(a, b):
         print("Different or missing build IDs. Skipping puck-drop trace.")
         return
     left, right = windows(a), windows(b)
+    if "projections" in a or "projections" in b:
+        compare_projections(a, b, left, right)
     if left.keys() != right.keys() or not left:
         print("Missing or unpaired puck-drop windows", sorted(left), sorted(right))
     for attempt in sorted(left.keys() & right.keys()):

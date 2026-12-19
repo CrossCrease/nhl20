@@ -8,6 +8,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.11 - Capture position and projection inputs around puck drop with F8
+
+- Extend local Windows reports with the inputs to two distance calculations. The paired analyzer reconstructs each distance before comparing the components. The faceoff loop can still occur.
+
+- Documented a repeatable opening faceoff calculation difference on identical 0.2.10 builds.
+
 ## 0.2.10 - Trace individual math calls around the opening faceoff with F8
 
 - Save up to two windows of simulation reciprocal and reciprocal square root fallback calls on Windows. The paired analyzer checks the first observed difference in aligned calls. The faceoff loop can still occur.
