@@ -5,6 +5,15 @@
 #include <cstddef>
 #include "common/types.h"
 
+#if defined(_WIN32)
+namespace Core {
+void SetHeadingCapture(bool enabled);
+}
+namespace CrossCrease::Desync {
+void RecordHeading(const void* context, u32 site);
+}
+#endif
+
 namespace CrossCrease::Desync {
 inline std::atomic<bool> armed{false};
 inline std::atomic<u64> base{0};

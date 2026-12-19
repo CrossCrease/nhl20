@@ -68,6 +68,8 @@ namespace CrossCrease.Diagnostics
             var math = new List<string>();
             var frames = new List<string>();
             var packets = new List<string>();
+            var headingWrites = new List<string>();
+            var heading = new Regex(@"CCD7 H ([12] [01] (?:[1-9]|1[0-6]) (?:[0-9]|1[0-5]) [0-9]{1,10} [0-9a-f]{304})\s*$");
             var goalChanges = new List<string>();
             var goal = new Regex(@"CCD6 G ([12](?: [0-9]{1,10}){4} [0-9a-f]{8} [0-9]{1,10} [0-9a-f]{8} (?:36000|359[147]0) [0-9]{1,10} [0-9]{1,10} [0-9a-f]{112}(?:[0-9a-f]{64})?)\s*$");
             var projections = new List<string>();
@@ -104,6 +106,7 @@ namespace CrossCrease.Diagnostics
                         math.Clear();
                         frames.Clear();
                         packets.Clear();
+                        headingWrites.Clear();
                         goalChanges.Clear();
                         projections.Clear();
                         drops.Clear();
@@ -111,6 +114,11 @@ namespace CrossCrease.Diagnostics
                         failures.Clear();
                         report["titleId"] = b.Groups[2].Value;
                         report["gameVersion"] = b.Groups[3].Value;
+                    }
+                    else if (active && line.Contains("CCD7 H ") && headingWrites.Count < 64)
+                    {
+                        var m = heading.Match(line);
+                        if (m.Success) headingWrites.Add(m.Groups[1].Value);
                     }
                     else if (active && line.Contains("CCD6 G ") && goalChanges.Count < 2048)
                     {
@@ -181,6 +189,7 @@ namespace CrossCrease.Diagnostics
             report["math"] = math;
             report["frames"] = frames;
             report["datagrams"] = packets;
+            report["headingWrites"] = headingWrites;
             report["goalChanges"] = goalChanges;
             report["projections"] = projections;
             report["dropCalls"] = drops;
@@ -219,7 +228,7 @@ namespace CrossCrease.Diagnostics
                 if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
                     "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
                     "session time, patch counts, game clock, player and puck positions, simulation fingerprints, " +
-                    "puck-drop math inputs and outputs, position and projection components, goal-area movement, angles and speed, " +
+                    "puck-drop math inputs and outputs, position and projection components, goal-area movement, angles, speed, destinations and heading calculations, " +
                     "native sync positions, timers, packet numbers, mismatch reasons, " +
                     "random API call counts and packet timing, sizes and checksums. No packet contents. " +
                     "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +

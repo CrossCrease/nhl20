@@ -1322,3 +1322,94 @@ changed fields and invalid floats, plus both previous mixed CPU attempts
 (still diverge at -1). Samples may miss intermediate writes. Need a new
 mixed pair to distinguish different inputs from different conversion
 or another write. No change to gameplay or checksum decisions.
+
+## 2026-12-19 - Paired 0.2.13 heading and speed at first motion
+
+Compared Windows F8 captures from Zen 5 and Zen 3, identical runtime and
+CUSA15447 01.00 hashes, both 60 Hz. Used compare_faceoff.py and checked
+goal_changes.steps, motion_error and integrates on both closed histories.
+Zero failed reads. All observed fields in both tracked slots agreed
+through counter 211 (210 and 211 shared preceding steps respectively).
+Counter 212, still at 36000 ticks, was the first observed movement on
+both attempts. The same headings repeated on each attempt. In degrees,
+side zero was 201.52130 vs 200.76627 and side one 338.48013 vs 339.23528.
+The two other angle fields first differed later, at relative step 6 or
+later. Speed was equal or one float32 step apart at onset.
+
+The sine/cosine reference reconstructed X/Z exactly for all 104 moving
+samples (13 steps x two sides x two attempts x two peers), as did the
+position additions. Replaying first motion with the same heading and
+the two original speeds reduced the gap from about 0.163 mm to less
+than 0.000002 mm in either direction. This isolates the stored heading
+as sufficient to explain the observed gap, without identifying its writer.
+The last sampled +3326c8e before each first moving observation had
+identical inputs and outputs, one to four fallback calls earlier. Neither
+the sampling interval nor the two candidate paths prove which store ran.
+Trace the first heading write and its source vector and target next.
+
+native_sync.read_native verified all 220 checks. The first 21 records
+including raw inputs matched on each of five attempts. All saved reason
+3 pairs reproduced at entry 22, packet 220. Puck, countdown and timer
+matched. In both detailed attempts the monitored positions matched
+vectors 19 and 40 at step +7. In an offline recomputation with
+native_sync.contributions, replacing only those two vectors at entry
+22 left six differing vectors and a checksum mismatch on every attempt.
+That late substitution cannot predict the effect of fixing an earlier
+shared cause. No evidence yet identifies the initiating CPU instruction
+or independently establishes player roles. No gameplay change.
+
+## 2026-12-19 - 0.2.14 first heading writer
+
+CUSA15447 01.00, same local executable hash as the 0.2.13 analysis.
+A lab-only data watchpoint on SimThread saw +7bc0b7 under +3d6930
+(return to +3d690e), but first observed nonzero stores two and five
+steps late compared with the state histories. Removed the watchpoint.
+Disassembled the caller and setter with iced-x86. Captured the actual
+path independently of thread assignment, using per-worker ordering,
+same frame, state, counter, slot, table and return to +3d768e.
+
++3d7179 subtracts state position from the vector loaded at +3d7155.
++3d71f0 divides to get a scale. +3d7202 subtracts existing motion from
+the scaled difference. +3d720b supplies the correction to the direction
+test. +3d7321 holds the applied change before addition. +3d7640 has
+the candidate and cap. +3d7684 supplies the vector passed via +3d768b.
++7bbda1 has the absolute division result. +7bc0bf sees the heading just
+stored at +7bc0b7 and the effective movement vector. No raw register
+dump, stack data or pointers in CCD7. Retain up to 16 complete moving
+chains per side per opening window. Zero-vector paths can skip division.
+
+An early read found no installed sites. Switched to explicit
+fixed-length jump encoding. Verified all nine bypass targets before F8,
+recording targets at opening and bypass again after freezing. The sites
+are prepared at load, with an aligned destination switch during F8.
+Replay displaced instructions once. Disabled recording still has branch
+overhead. Other paths can be missed. Developer tests on one Windows
+9800X3D, upgrade and fresh launcher installations, logged 26 and 28
+writes. All 54 matched the reference subtraction, scale, scaled vector,
+correction and ratio. 13 writes per side per peer linked to closed
+steps including first movement at -1. All 38 fields matched at onset.
+One extra write per side on one client lay beyond the shared steps.
+The first correction normalized to the first limit matched the applied
+change, atan2 residual below 0.000024 degrees. All 54 paired native
+checks agreed. Tested missing and duplicate records, one-bit changes,
+two attempts and older reports. Mixed CPUs and destination selection
+upstream still need evidence. No change to movement or sync decisions.
+
+## 2026-12-19 - Packaged 0.2.14 heading check
+
+The module becomes readable before static patching completes. Verify
+the sites after loading. A pre-load read alone cannot establish that
+the first candidate skipped installation. With release 50a25bd3, both
+packaged clients reached the opening faceoff. All 50 paired native
+records, 243 shared closed steps per side and the 38 fields per first
+heading write agreed. Two later projection groups lacked alignment.
+The first target was roughly X -0.32322, absolute Z 26.512522.
+The earlier candidate match saw X near -0.01802 with the same absolute
+target Z. Match-to-match variation on one host is not a desync.
+
+Conditional prediction for the previous 0.2.13 pair only. If target Z
+was the same as in both local matches, initial motion was zero and
+the direction followed the target, X = start X + tan(heading) times
+(target Z - start Z) implies a lateral target difference of 12.43 mm
+on both sides. No target was recorded in 0.2.13. Compare actual paired
+destinations and all intervening operands before drawing conclusions.
