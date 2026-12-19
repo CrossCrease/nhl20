@@ -8,6 +8,10 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.13 - Trace the direction of the first movement with F8
+
+- Record angles and speed near both goals more frequently before the clock starts. Compare the stored heading with the actual movement to investigate faceoff resets. The loop can still occur.
+
 - Documented a difference in the direction of the first goal-area movement before the opening clock starts.
 
 ## 0.2.12 - Trace goal-area movement before puck drop resets with F8
