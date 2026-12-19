@@ -1056,3 +1056,24 @@ to four on initial attempts and three on retries. The retry vector sets
 map exactly between matches by swapping the two 20-slot halves. Identities
 are unconfirmed. Trace simulation steps around clock start irrespective of
 packet number. Neither the initiating operation nor CPU causality is known.
+
+## 2026-12-19 - 0.2.10 opening faceoff trace
+
+Added bounded Windows F8 capture at the existing packed reciprocal and
+reciprocal square root fallback on SimThread. The first two 20-minute
+opening windows retain 32,768 calls each with four numeric input and result
+lanes, relative site, operation, FP controls and a game clock read. The
+presentation thread drains frozen buffers in small batches. No arithmetic
+or game comparison is changed. The read and logging can affect timing.
+
+Local CUSA15447 01.00 control on one 9800X3D, two launcher installs at
+60 Hz. The initial candidate ending at 35940 ticks produced 2731 chunks
+per side through the packaged report reader. All 68 paired native records
+matched, but the peers executed 2147 vs 1267 fallback calls at tick 35970.
+Call order alone would give a false lead. At 35940 the first 1952 calls
+from four sites agreed. Extended the final window to 35910 or reset.
+Compare per tick, stable per-site sequences, unique matching contexts and
+identical operands independently. Input differences are leads only. The
+trace does not cover inline table calls or other arithmetic. Tested synthetic
+input, result and order changes, missing chunks, mixed versions and two
+windows. A mixed CPU run remains necessary.

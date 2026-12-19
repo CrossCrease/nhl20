@@ -8,6 +8,10 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.10 - Trace individual math calls around the opening faceoff with F8
+
+- Save up to two windows of simulation reciprocal and reciprocal square root fallback calls on Windows. The paired analyzer checks the first observed difference in aligned calls. The faceoff loop can still occur.
+
 - Confirmed the faceoff checksum mismatch on identical 0.2.9 builds as the game clock starts.
 
 - Documented the first paired Zen 5 and Zen 3 native checksum failures during Online Versus faceoff retries.
