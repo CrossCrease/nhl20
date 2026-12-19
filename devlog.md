@@ -1270,3 +1270,55 @@ shared closed steps agreed on both sides and 196 paired native checks
 matched. Tested missing and duplicate records, one-bit position and motion
 changes, two attempts and older F8 reports. Earlier fallback sampling can
 miss writes. Mixed CPU onset and player role remain unverified.
+
+## 2026-12-19 - Paired 0.2.12 first movement directions
+
+Identical release and game hashes on Zen 5 and Zen 3, CUSA15447 01.00,
+60 Hz. The paired F8 analyzer reconstructed all 220 native records. In
+all five attempts the first 21 checks matched. Entry 22 (packet 220)
+reproduced the five saved reason 3 pairs with matching timer and puck.
+Eight vectors differed. The monitored slots matched vectors 19 and 40.
+
+Both detailed attempts had zero failed source reads. Using goal_changes
+step ends, both slots matched for 210 common counter steps through 211,
+with zero motion at 211. At 212 (step -1, still 36000 ticks) the first
+movement on each peer repeated bit for bit across both attempts. The
+XZ magnitudes round to 12.356 mm. The angles between peers computed
+from the normalized dot product were 0.75506 and 0.75509 degrees. The
+initial separation of about 0.163 mm reached 6.46 and 7.04 mm by the
+first failed check. All 13 consecutive position additions on each side
+of both clients in both traces reproduced in float32.
+
+Trace how heading and the first motion are produced before the position
+add. The fallback sample intervals do not resolve individual writes.
+The pair does not establish a specific instruction, CPU cause or player
+role. No gameplay changes.
+
+## 2026-12-19 - NHL 20 0.2.13 opening movement heading
+
+Disassembled CUSA15447 01.00 (82ea5a63af999ed18d9800928f980f88b1aba7007aa0b4af94a292a7c2729adc)
+and checked both slot-zero state tables live in local Online Versus.
+Player +30 points to state with table at image +5630a58. Table +30
+(+7bbb70) can take a movement vector, store it at state +50, derive
+an angle with packed atan2-style arithmetic and write the wrapped angle
+at +7bc0b7 to state +88 and magnitude to +90. Other writers exist,
+including +3dec21. Table +68 (+7bc6a0) converts radians to X and Z
+using +4afbbf0 and +4afb000, multiplies by speed, clears components
+below 2^-16 in magnitude and writes +50 at +7bc755. Zero speed clears
+both. This does not establish which path first supplied the angle.
+
+F8 checks instruction signatures, state table and ranges. Optional CCD6
+suffix per side is +80, +84 (angle-like fields with uncertain roles),
++88 and +90 in float bits. Pre-clock stride reduced from 16 to 4.
+Use paired closed steps, excluding stationary placement from movement
+counts. Reference trig is a consistency check, not a native bit guarantee.
+
+Local upgrade and fresh candidate on one host gave 279 and 274 changes,
+zero failed reads and 268 aligned steps per side. First motion at step
+-1 matched the reference exactly for both slots on both clients. All
+13 moving additions per slot reproduced. 53 paired native checks agreed.
+Some projection groups could not be aligned. Tested missing, duplicate,
+changed fields and invalid floats, plus both previous mixed CPU attempts
+(still diverge at -1). Samples may miss intermediate writes. Need a new
+mixed pair to distinguish different inputs from different conversion
+or another write. No change to gameplay or checksum decisions.

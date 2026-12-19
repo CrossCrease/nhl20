@@ -1274,6 +1274,9 @@ struct Projection {
 struct GoalSource {
     u32 index;
     std::array<u32, 3> position, motion;
+    // Two orientation fields, movement heading (radians), speed.
+    std::array<u32, 4> direction{};
+    bool has_direction{};
     bool operator==(const GoalSource&) const = default;
 };
 
@@ -1309,8 +1312,15 @@ static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
     if (!supported || call.ticks < 35910 || call.ticks > 36000) {
         return;
     }
-    // Sample every fallback from the first moving clock until projection.
-    if ((call.ticks == 36000 || window.captured) && window.total % 16 != 1) {
+    static const bool direction_supported = [image] {
+        u64 setter{}, heading{}, motion{};
+        return ReadField(image, 0x7bc0b7, setter) && setter == 0x888711fac5ULL &&
+               ReadField(image, 0x7bc6d0, heading) && heading == 0x888310fac5ULL &&
+               ReadField(image, 0x7bc755, motion) && motion == 0xc48348504311f8c5ULL;
+    }();
+    // Increase sampling before the first clock change. Movement starts at 20:00.
+    const u32 stride = window.captured ? 16 : (call.ticks == 36000 ? 4 : 1);
+    if ((window.total - 1) % stride != 0) {
         return;
     }
     GoalEvent e{};
@@ -1340,6 +1350,17 @@ static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
             return;
         }
         source.index = static_cast<u32>(it - entities.begin()) + 1;
+        u64 table{};
+        std::array<u32, 3> angles{};
+        u32 speed{};
+        if (direction_supported && ReadField(state, 0, table) && table == image + 0x5630a58 &&
+            ReadField(state, 0x80, angles) && ReadField(state, 0x90, speed) &&
+            (speed & 0x7fffffffu) <= 0x42000000u &&
+            std::all_of(angles.begin(), angles.end(),
+                        [](u32 v) { return (v & 0x7fffffffu) <= 0x41800000u; })) {
+            source.direction = {angles[0], angles[1], angles[2], speed};
+            source.has_direction = true;
+        }
         for (size_t i = 0; i < 3; ++i) {
             if ((source.position[i] & 0x7fffffffu) > 0x42000000u ||
                 (source.motion[i] & 0x7fffffffu) > 0x42000000u) {
@@ -1458,6 +1479,11 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
                 fmt::format_to(it, "{:08x}", source.index);
                 for (u32 v : source.position) fmt::format_to(it, "{:08x}", v);
                 for (u32 v : source.motion) fmt::format_to(it, "{:08x}", v);
+            }
+            if (e.sources[0].has_direction && e.sources[1].has_direction) {
+                for (const auto& source : e.sources) {
+                    for (u32 v : source.direction) fmt::format_to(it, "{:08x}", v);
+                }
             }
             LOG_WARNING(Core, "CCD6 G {} {} {} {} {} {:08x} {} {:08x} {} {} {} {}",
                         window.attempt, window.change_count, idx, window.skipped, e.ordinal,

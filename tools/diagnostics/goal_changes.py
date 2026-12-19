@@ -1,5 +1,6 @@
 """Compare NHL 20 1.00 slot-zero source histories from paired Windows F8 reports."""
 from collections import defaultdict
+import math
 import struct
 from typing import NamedTuple
 
@@ -15,6 +16,7 @@ class Event(NamedTuple):
     counter: int
     countdown: int
     sides: tuple
+    direction: tuple = ()
 
 
 def history(doc, windows, label):
@@ -26,9 +28,18 @@ def history(doc, windows, label):
     for row in rows:
         a, total, index, skipped, n, site, prev, before, tick, counter, countdown, data = row.split()
         a, total, index, skipped = map(int, (a, total, index, skipped))
-        raw = struct.unpack(">14I", bytes.fromhex(data))
+        if len(data) not in (112, 176):
+            raise ValueError("Invalid movement record length")
+        raw = struct.unpack(">14I", bytes.fromhex(data[:112]))
+        direction = ()
+        if len(data) == 176:
+            words = struct.unpack(">8I", bytes.fromhex(data[112:]))
+            direction = (words[:4], words[4:])
+            if any(not abs(as_float(v)) <= (32 if i == 3 else 16)
+                   for side in direction for i, v in enumerate(side)):
+                raise ValueError("Invalid angle or speed")
         e = Event(int(n), int(site, 16), int(prev), int(before, 16), int(tick),
-                  int(counter), int(countdown), (raw[:7], raw[7:]))
+                  int(counter), int(countdown), (raw[:7], raw[7:]), direction)
         if (a not in (1, 2) or not 1 <= total <= 0xffffffff or
                 not max(0, total-1024) <= index < total or index in events[a] or
                 headers.setdefault(a, (total, skipped)) != (total, skipped) or
@@ -115,6 +126,52 @@ def integrates(before, after):
                for i in (1, 3))
 
 
+def motion_error(e, side):
+    # Reference only. Native game trig may round differently.
+    angle, speed = map(as_float, e.direction[side][2:])
+    errors = []
+    for i, fn in ((4, math.sin), (6, math.cos)):
+        component = as_float(round32(speed * as_float(round32(fn(angle)))))
+        if abs(component) < 2**-16:
+            component = 0.0
+        errors.append(as_float(e.sides[side][i]) - component)
+    return max(map(abs, errors))
+
+
+def compare_direction(first, second, common, side):
+    aligned = []
+    for k in common:
+        a, b = first[k], second[k]
+        if (a.tick, a.countdown, a.sides[side][0]) != (b.tick, b.countdown, b.sides[side][0]):
+            break
+        if a.direction and b.direction:
+            aligned.append(k)
+    print("Side", side, "paired direction samples", len(aligned), "of", len(common))
+    if not aligned:
+        return
+    for label, series in (("A", first), ("B", second)):
+        moving = [k for k in aligned if any(as_float(i) for i in series[k].sides[side][4::2])]
+        if moving:
+            k = moving[0]
+            e = series[k]
+            angle, speed = map(as_float, e.direction[side][2:])
+            x, z = map(as_float, e.sides[side][4::2])
+            print(label, "first moving step", k, "heading degrees", math.degrees(angle),
+                  "speed", speed, "observed degrees", math.degrees(math.atan2(x, z)),
+                  "max absolute X/Z reference error", motion_error(e, side))
+            if k-1 in series and series[k-1].direction:
+                print(label, "prior angles and speed", *map(as_float, series[k-1].direction[side]))
+    for i, name in enumerate(("angle +80", "angle +84", "heading", "speed")):
+        for k in aligned:
+            x, y = (s[k].direction[side][i] for s in (first, second))
+            if x != y:
+                delta = as_float(x) - as_float(y)
+                print("First", name, "difference at step", k, f"{x:08x}/{y:08x}",
+                      as_float(x), as_float(y), "delta A-B" if i == 3 else "degrees A-B",
+                      delta if i == 3 else math.degrees(math.remainder(delta, math.tau)))
+                break
+
+
 def compare_goals(a, b, left, right, native):
     x, y = history(a, left, "A"), history(b, right, "B")
     if not x.keys() & y.keys():
@@ -130,14 +187,16 @@ def compare_goals(a, b, left, right, native):
             print("No common pre-drop baseline. Skipping source comparison.")
             continue
         for side in range(2):
+            compare_direction(first, second, common, side)
             last = None
             for label, series in (("A", first), ("B", second)):
                 moves = [k for k in common if k-1 in series and
-                         series[k].sides[side][1:4] != series[k-1].sides[side][1:4]]
+                         series[k].sides[side][1:4] != series[k-1].sides[side][1:4] and
+                         any(as_float(v) for v in series[k].sides[side][4::2])]
                 if moves:
                     ok = sum(integrates(series[k-1].sides[side], series[k].sides[side])
                              for k in moves)
-                    print(label, "side", side, "first observed movement at step", moves[0],
+                    print(label, "side", side, "first position change with X/Z motion at step", moves[0],
                           "position additions reproduced", ok, "of", len(moves))
             for k in common:
                 p, q = first[k], second[k]
@@ -148,6 +207,11 @@ def compare_goals(a, b, left, right, native):
                 if u != v:
                     print("Relative step", k, "previous matching step", last)
                     show_change(side, p, q)
+                    if p.direction and q.direction:
+                        for label, e in (("A", p), ("B", q)):
+                            print(label, "angles and speed at difference",
+                                  *map(as_float, e.direction[side]),
+                                  "max absolute X/Z reference error", motion_error(e, side))
                     if last == k-1 and first[last].sides[side][0] == u[0]:
                         for label, series in (("A", first), ("B", second)):
                             prior = series[last].sides[side]

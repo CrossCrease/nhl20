@@ -232,6 +232,19 @@ An incomplete window, a failed read or different slot order can prevent
 attribution. A reset can precede the second tick. These are observations
 at the sampled sites and cannot establish the initial cause by themselves.
 
+### Movement direction in 0.2.13
+
+Use the paired F8 procedure above. The Windows 1.00 trace now samples every
+fourth fallback before the clock moves, every fallback until projection
+starts and every sixteenth afterwards. Where the state layout matches,
+each change includes two angle fields, movement heading and speed per side.
+The comparator reports the first observed difference per field at aligned
+step ends and the first moving sample on each side. It compares motion
+to a sine and cosine reference using the stored heading and speed. Small
+rounding differences are possible. A mismatch can also reflect a different
+write path or a partial update. Missing direction samples count as unknown.
+This investigation leaves gameplay and sync checks unchanged.
+
 ### Goal-area movement history in 0.2.12
 
 On Windows with the supported NHL 20 1.00 layout, F8 follows the team slot
@@ -239,7 +252,7 @@ at index zero on each side during the two opening
 windows. It checks each player object against the native 40-entry list
 and saves the numeric index, XYZ position and XYZ motion, clock, game
 counter, countdown and surrounding simulation math site offsets. The
-last 1,024 changes per window are retained. The capture samples every
+last 1,024 changes per window are retained. The 0.2.12 capture samples every
 16th fallback call before clock movement and after projection starts,
 and every fallback between those boundaries. A change between observations
 can include multiple writes. The reported sites bound an observation and
