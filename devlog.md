@@ -1225,3 +1225,38 @@ changed fields and invalid floats, plus both previous mixed CPU attempts
 (still diverge at -1). Samples may miss intermediate writes. Need a new
 mixed pair to distinguish different inputs from different conversion
 or another write. No change to gameplay or checksum decisions.
+
+## 2026-12-19 - Paired 0.2.13 heading and speed at first motion
+
+Compared Windows F8 captures from Zen 5 and Zen 3, identical runtime and
+CUSA15447 01.00 hashes, both 60 Hz. Used compare_faceoff.py and checked
+goal_changes.steps, motion_error and integrates on both closed histories.
+Zero failed reads. All observed fields in both tracked slots agreed
+through counter 211 (210 and 211 shared preceding steps respectively).
+Counter 212, still at 36000 ticks, was the first observed movement on
+both attempts. The same headings repeated on each attempt. In degrees,
+side zero was 201.52130 vs 200.76627 and side one 338.48013 vs 339.23528.
+The two other angle fields first differed later, at relative step 6 or
+later. Speed was equal or one float32 step apart at onset.
+
+The sine/cosine reference reconstructed X/Z exactly for all 104 moving
+samples (13 steps x two sides x two attempts x two peers), as did the
+position additions. Replaying first motion with the same heading and
+the two original speeds reduced the gap from about 0.163 mm to less
+than 0.000002 mm in either direction. This isolates the stored heading
+as sufficient to explain the observed gap, without identifying its writer.
+The last sampled +3326c8e before each first moving observation had
+identical inputs and outputs, one to four fallback calls earlier. Neither
+the sampling interval nor the two candidate paths prove which store ran.
+Trace the first heading write and its source vector and target next.
+
+native_sync.read_native verified all 220 checks. The first 21 records
+including raw inputs matched on each of five attempts. All saved reason
+3 pairs reproduced at entry 22, packet 220. Puck, countdown and timer
+matched. In both detailed attempts the monitored positions matched
+vectors 19 and 40 at step +7. In an offline recomputation with
+native_sync.contributions, replacing only those two vectors at entry
+22 left six differing vectors and a checksum mismatch on every attempt.
+That late substitution cannot predict the effect of fixing an earlier
+shared cause. No evidence yet identifies the initiating CPU instruction
+or independently establishes player roles. No gameplay change.
