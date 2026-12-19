@@ -232,6 +232,28 @@ An incomplete window, a failed read or different slot order can prevent
 attribution. A reset can precede the second tick. These are observations
 at the sampled sites and cannot establish the initial cause by themselves.
 
+### Heading calculations in 0.2.14
+
+For repeated Online Versus faceoffs, both players should use the same
+Windows runtime, NHL 20 1.00 and 60 Hz. Each presses F8 once at the main
+menu before playing one match. Let it finish or disconnect, exit normally
+and choose Yes to save the report. Share the pair privately if you wish.
+
+F8 traces one verified movement path near each goal on CUSA15447 01.00.
+It keeps up to 16 completed calculations per side in each of the first
+two opening windows. The trace includes the destination used in the
+subtraction, current position, previous motion, scaling and correction,
+movement limits, setter input, effective vector, absolute X/Z ratio and
+stored heading. It adds work during recording. It does not collect raw
+addresses, full register dumps or stack contents.
+
+Run the paired comparison above. The analyzer links a calculation to a
+step by counter, previous position and motion, and resulting heading.
+Missing, ambiguous or incomplete sequences cannot establish agreement.
+The first differing field only locates a difference within this path.
+Other writers and the logic choosing the destination can be upstream.
+An observed slot is not proof of a player's role.
+
 ### Movement direction in 0.2.13
 
 Use the paired F8 procedure above. The Windows 1.00 trace now samples every

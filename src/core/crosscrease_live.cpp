@@ -1165,7 +1165,15 @@ struct GoalEvent {
     std::array<GoalSource, 2> sources;
 };
 
+struct HeadingWrite {
+    u32 counter;
+    std::array<u32, 38> values;
+};
+
 struct DropWindow {
+    std::array<std::array<HeadingWrite, 16>, 2> writes;
+    std::array<u32, 2> write_count{};
+    bool writes_logged{};
     std::array<GoalEvent, 1024> changes;
     u32 change_count{}, changes_written{}, skipped{}, last_sample{}, last_site{};
     std::array<Projection, 8192> projections;
@@ -1179,6 +1187,127 @@ static std::array<DropWindow, 2> drops{};
 static u32 frozen{};
 
 #if defined(_WIN32)
+static std::atomic<u32> heading_attempt{};
+
+static void SetHeadingWindow(u32 attempt) {
+    if (heading_attempt.exchange(attempt) != attempt) {
+        Core::SetHeadingCapture(attempt != 0);
+    }
+}
+
+void RecordHeading(const void* context, u32 site) {
+    const auto attempt = heading_attempt.load();
+    if (!attempt) {
+        return;
+    }
+    const auto& c = *static_cast<const CONTEXT*>(context);
+    const auto image = base.load();
+    struct Pending {
+        u64 state, frame;
+        u32 attempt, side, stage;
+        HeadingWrite event;
+    };
+    static thread_local Pending p{};
+    auto& e = p.event;
+    auto& v = e.values;
+    const auto take = [&](int index, int reg, int count = 3) {
+        std::memcpy(&v[index], &c.FltSave.XmmRegisters[reg], sizeof(u32) * count);
+    };
+    if (site == 0x3d7179) {
+        p = {};
+        if (c.Rax != c.R15) {
+            return;
+        }
+        std::array<u64, 2> teams{};
+        if (!ReadField(image, 0x61c4388, teams)) {
+            return;
+        }
+        for (u32 side = 0; side < teams.size(); ++side) {
+            u64 player{}, state{}, table{};
+            if (!ReadField(teams[side], 0x288, player) || player != c.Rdi ||
+                !ReadField(player, 0x30, state) || state != c.R15 ||
+                !ReadField(state, 0, table) || table != image + 0x5630a58) {
+                continue;
+            }
+            if (!ReadField(image, 0x6181eb4, e.counter) ||
+                !ReadGuest(state + 0x30, &v[3], 12) || !ReadGuest(state + 0x50, &v[6], 12)) {
+                return;
+            }
+            take(0, 2);
+            take(35, 0, 1);
+            take(36, 1, 1);
+            p.state = state;
+            p.frame = c.Rbp;
+            p.attempt = attempt;
+            p.side = side;
+            p.stage = 1;
+            return;
+        }
+        return;
+    }
+    if (p.attempt != attempt || !p.stage || p.frame != c.Rbp || p.state != c.R15) {
+        return;
+    }
+    // Require one ordered chain on one worker, through the verified virtual call.
+    if (site == 0x3d71f0 && p.stage == 1) {
+        take(9, 2);
+        take(12, 5, 1);
+        take(13, 3, 1);
+    } else if (site == 0x3d7202 && p.stage == 2) {
+        take(14, 2);
+    } else if (site == 0x3d720b && p.stage == 3) {
+        take(17, 5);
+        take(37, 3, 1);
+    } else if (site == 0x3d7321 && p.stage == 4) {
+        take(20, 0);
+    } else if (site == 0x3d7640 && p.stage == 5) {
+        take(23, 1);
+        take(26, 0, 1);
+    } else if (site == 0x3d7684 && p.stage == 6) {
+        if (!ReadGuest(c.Rbp - 0x50, &v[27], 12)) {
+            p.stage = 0;
+            return;
+        }
+    } else if (site == 0x7bbda1 || site == 0x7bc0bf) {
+        u64 caller{};
+        if (c.Rdi != p.state || !ReadField(c.Rsp, 0, caller) || caller != image + 0x3d768e) {
+            return;
+        }
+        if (site == 0x7bbda1 && p.stage == 7) {
+            take(30, 0, 1);
+        } else if (site == 0x7bc0bf) {
+            const bool ratio = p.stage == 8;
+            p.stage = 0;
+            u32 counter{};
+            take(32, 8);
+            if (!ratio || !ReadField(p.state, 0x88, v[31]) ||
+                !ReadField(image, 0x6181eb4, counter) || counter != e.counter ||
+                (v[31] & 0x7fffffffu) > 0x41000000u) {
+                return;
+            }
+            for (size_t i = 0; i < v.size(); ++i) {
+                if (i != 30 && (v[i] & 0x7fffffffu) > 0x47800000u) {
+                    return;
+                }
+            }
+            std::lock_guard lock{drop_mutex};
+            if (recording.load() && frozen < drops.size() && frozen + 1 == attempt) {
+                auto& w = drops[frozen];
+                auto& count = w.write_count[p.side];
+                if (count < w.writes[p.side].size()) {
+                    w.writes[p.side][count++] = e;
+                }
+            }
+            return;
+        } else {
+            return;
+        }
+    } else {
+        return;
+    }
+    ++p.stage;
+}
+
 // Observe the objects copied into both 1.00 projection loops at +ac9ed1
 // and +ac9f6c. Require membership in the native sync array on every read.
 static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
@@ -1335,12 +1464,18 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
             current.last_sample = current.last_site = 0;
             moving = false;
             recording.store(true);
+#if defined(_WIN32)
+            SetHeadingWindow(attempt);
+#endif
         }
         moving |= sample.ticks < 36000;
         if (recording.load() && (sample.ticks <= 35910 || (moving && sample.ticks == 36000) ||
                                  match != 1 || frame == 7200)) {
             std::lock_guard lock{drop_mutex};
             recording.store(false);
+#if defined(_WIN32)
+            SetHeadingWindow(0);
+#endif
             auto& window = drops[frozen++];
             window.match = 1;
             window.attempt = attempt;
@@ -1349,6 +1484,18 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
     }
     for (u32 n = 0; n < frozen; ++n) {
         auto& window = drops[n];
+        if (!window.writes_logged) {
+            window.writes_logged = true;
+            for (u32 side = 0; side < 2; ++side) {
+                for (u32 i = 0; i < window.write_count[side]; ++i) {
+                    const auto& e = window.writes[side][i];
+                    std::string hex;
+                    for (auto v : e.values) fmt::format_to(std::back_inserter(hex), "{:08x}", v);
+                    LOG_WARNING(Core, "CCD7 H {} {} {} {} {} {}", window.attempt, side,
+                                window.write_count[side], i, e.counter, hex);
+                }
+            }
+        }
         const u32 retained = std::min(window.change_count, static_cast<u32>(window.changes.size()));
         for (int batch = 0; batch < 16 && window.changes_written < retained; ++batch) {
             const auto idx = window.change_count - retained + window.changes_written++;
@@ -1474,6 +1621,9 @@ void Frame() {
     const u32 match = g_match.load();
     if (!l || !match || frame_number.load() >= 7201) {
         recording.store(false, std::memory_order_relaxed);
+#if defined(_WIN32)
+        SetHeadingWindow(0);
+#endif
         return;
     }
     const auto frame = ++frame_number;
