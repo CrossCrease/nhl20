@@ -8,7 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- Traced the opening movement limit to NHL 20 Game Style in paired 0.2.15 reports and documented the reported success of the Online Versus retest.
+- Documented how matching Game Style stopped the Online Versus faceoff loop in a 0.2.15 retest with different frame rates.
 
 ## 0.2.15 - Trace how movement targets are calculated at puck drop
 

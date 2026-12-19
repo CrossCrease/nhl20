@@ -1429,14 +1429,11 @@ agreed including raw inputs. All five saved reason 3 failures matched
 entry 23, packet 230. In offline replay matching vectors 19 and 40
 restored equality in four attempts. Attempt five also differed at 25.
 
-Next control the frame setting first, then compare matching gameplay
-presets at 60 Hz with paired reports. Verify the actual index on both
-machines. Neither CPU causation nor a working fix follows from this pair.
+## 2026-12-20 - Matching Game Style stopped the Online Versus loop
 
-## 2026-12-20 - Online Versus retest passed puck drop
-
-The tester reported that the faceoff loop stopped in the follow-up
-to the Game Style comparison. The failing pair had different Game Style
-indices and frame settings. The successful run has no paired reports
-attached yet. Confirm which settings changed before attributing the
-result to one change alone. No runtime changes were made for this note.
+The tester confirmed that the two players changed only Game Style to
+match. They kept their respective 60 and 120 fps settings. The opening
+faceoff stopped repeating on the same pair of PCs. This isolates Game
+Style as the effective workaround in this retest. The evidence for the
+successful run is the tester's confirmation. The numeric indices above
+come from the failing match. Other CPU pairings remain unverified.
