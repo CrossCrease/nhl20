@@ -1223,3 +1223,50 @@ points, so the analyzer withheld attribution. All 42 paired native checks
 agreed. Checked missing chunks, duplicates, invalid components, slot
 changes, multiplier changes, two windows and older reports. F8 can affect
 timing. Cross-CPU accuracy and the original source of divergence remain open.
+
+## 2026-12-19 - Paired 0.2.11 projection origins and native checks
+
+Identical release binaries on Zen 5 and Zen 3, CUSA15447 01.00 at 60 Hz.
+The paired F8 analyzer reconstructed 270 native records and 21097 distance
+observations. Entry 26 matched exactly on all five attempts. Entry 27,
+packet 10, reproduced each saved reason 3 pair. Only X and Z of vectors
+20 and 39 differed on attempt one (6.05 and 5.59 mm planar separation).
+Retries also differed at 13, 21, 28 and 38. Puck, timer and countdown agreed.
+
+At tick 35940 all 4158 pairs per captured attempt shared identical target
+bits and multiplier 8. Where inputs differed, both origin and motion
+differed. Each peer repeated its own complete tick trace exactly. Compared
+the first slot-zero origin at each site directly with native_sync.read_native
+XYZ words for the first failure. Both matched exactly on both clients
+(+0xacb280 to vector 20 and +0xad0c19 to vector 39). In the initial 154
+target groups per site only slot zero differed. Positions are near the
+goals, but no exact display goalie match establishes identity. Later tick
+35910 coverage was unequal. Trace the updates producing the initial
+position and motion between native entries 26 and 27. The initiating
+instruction and whether CPU generation causes this remain unresolved.
+
+## 2026-12-19 - 0.2.12 team slot source history
+
+Decoded the matching CUSA15447 01.00 executable with iced-x86. +ac9d46
+selects the team pointer array at +61c4388. +ac9ea4 and +ac9f49 walk
+team +288h with stride eight. The player's +30h pointer supplies XYZ
+position at +30h and motion at +50h. +ac9ed1 and +ac9f6c copy these
+into the two projection arrays. +33d020 reads the same position through
+the array at +61c43a0. Check three code signatures and verify slot zero
+membership in the 40-entry list on every observation. No pointers leave
+the reader. Sample the +6181eb4 counter used at +ac9df9, the countdown
+and clock. Keep the two surrounding fallback ordinals and relative sites.
+These bound each observed change, not the exact writing instruction.
+
+Candidate update paths at +28e4d1 and +3daa44 add +50h motion to +30h
+position and clamp negative Y. Exact execution path remains unconfirmed.
+Two local launcher clients on a 9800X3D at 60 Hz produced 286 and 283
+events with no failed reads. Slot zero matched native vectors 19 and 39
+in this match. The indices can change between matches. Both moved one
+counter step before 35970 ticks/countdown 5. All 13 successive X/Z
+updates per side per client reproduced using float32 addition. A window
+can freeze mid-update, so exclude the last unclosed counter. All 277
+shared closed steps agreed on both sides and 196 paired native checks
+matched. Tested missing and duplicate records, one-bit position and motion
+changes, two attempts and older F8 reports. Earlier fallback sampling can
+miss writes. Mixed CPU onset and player role remain unverified.

@@ -68,6 +68,8 @@ namespace CrossCrease.Diagnostics
             var math = new List<string>();
             var frames = new List<string>();
             var packets = new List<string>();
+            var goalChanges = new List<string>();
+            var goal = new Regex(@"CCD6 G ([12](?: [0-9]{1,10}){4} [0-9a-f]{8} [0-9]{1,10} [0-9a-f]{8} (?:36000|359[147]0) [0-9]{1,10} [0-9]{1,10} [0-9a-f]{112})\s*$");
             var projections = new List<string>();
             var projection = new Regex(@"CCD5 P ([12] [0-9]{1,4} (?:[0-9a-f]{96}){1,10})\s*$");
             var drops = new List<string>();
@@ -102,12 +104,18 @@ namespace CrossCrease.Diagnostics
                         math.Clear();
                         frames.Clear();
                         packets.Clear();
+                        goalChanges.Clear();
                         projections.Clear();
                         drops.Clear();
                         sync.Clear();
                         failures.Clear();
                         report["titleId"] = b.Groups[2].Value;
                         report["gameVersion"] = b.Groups[3].Value;
+                    }
+                    else if (active && line.Contains("CCD6 G ") && goalChanges.Count < 2048)
+                    {
+                        var m = goal.Match(line);
+                        if (m.Success) goalChanges.Add(m.Groups[1].Value);
                     }
                     else if (active && line.Contains("CCD5 P ") && projections.Count < 1640)
                     {
@@ -173,6 +181,7 @@ namespace CrossCrease.Diagnostics
             report["math"] = math;
             report["frames"] = frames;
             report["datagrams"] = packets;
+            report["goalChanges"] = goalChanges;
             report["projections"] = projections;
             report["dropCalls"] = drops;
             report["nativeSync"] = sync;
@@ -210,7 +219,7 @@ namespace CrossCrease.Diagnostics
                 if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
                     "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
                     "session time, patch counts, game clock, player and puck positions, simulation fingerprints, " +
-                    "puck-drop math inputs and outputs, position and projection components, " +
+                    "puck-drop math inputs and outputs, position and projection components, goal-area movement history, " +
                     "native sync positions, timers, packet numbers, mismatch reasons, " +
                     "random API call counts and packet timing, sizes and checksums. No packet contents. " +
                     "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +

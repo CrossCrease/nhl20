@@ -1271,7 +1271,20 @@ struct Projection {
     u32 target[3], origin[3], motion[3];
 };
 
+struct GoalSource {
+    u32 index;
+    std::array<u32, 3> position, motion;
+    bool operator==(const GoalSource&) const = default;
+};
+
+struct GoalEvent {
+    u32 ordinal, site, previous, previous_site, ticks, counter, countdown;
+    std::array<GoalSource, 2> sources;
+};
+
 struct DropWindow {
+    std::array<GoalEvent, 1024> changes;
+    u32 change_count{}, changes_written{}, skipped{}, last_sample{}, last_site{};
     std::array<Projection, 8192> projections;
     u32 captured{}, written{};
     std::array<DropCall, DropCapacity> calls;
@@ -1283,6 +1296,70 @@ static std::array<DropWindow, 2> drops{};
 static u32 frozen{};
 
 #if defined(_WIN32)
+// Observe the objects copied into both 1.00 projection loops at +ac9ed1
+// and +ac9f6c. Require membership in the native sync array on every read.
+static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
+    const auto image = base.load();
+    static const bool supported = [image] {
+        u64 a{}, b{}, sync{};
+        return ReadField(image, 0xac9ed1, a) && a == 0x4010f8c530478b49ULL &&
+               ReadField(image, 0xac9f6c, b) && b == 0x4110f8c530488b48ULL &&
+               ReadField(image, 0x33d020, sync) && sync == 0x30498b483e0c8b48ULL;
+    }();
+    if (!supported || call.ticks < 35910 || call.ticks > 36000) {
+        return;
+    }
+    // Sample every fallback from the first moving clock until projection.
+    if ((call.ticks == 36000 || window.captured) && window.total % 16 != 1) {
+        return;
+    }
+    GoalEvent e{};
+    e.ordinal = window.total;
+    e.site = call.site;
+    e.previous = window.last_sample;
+    e.previous_site = window.last_site;
+    e.ticks = call.ticks;
+    std::array<u64, 2> teams{};
+    std::array<u64, 40> entities{};
+    if (!ReadField(image, 0x61c4388, teams) || !ReadField(image, 0x61c43a0, entities) ||
+        !ReadField(image, 0x6181eb4, e.counter) || !ReadField(image, 0x6182040, e.countdown)) {
+        ++window.skipped;
+        return;
+    }
+    for (size_t side = 0; side < teams.size(); ++side) {
+        u64 player{}, state{};
+        if (!ReadField(teams[side], 0x288, player) || !player) {
+            ++window.skipped;
+            return;
+        }
+        const auto it = std::find(entities.begin(), entities.end(), player);
+        auto& source = e.sources[side];
+        if (it == entities.end() || !ReadField(player, 0x30, state) ||
+            !ReadField(state, 0x30, source.position) || !ReadField(state, 0x50, source.motion)) {
+            ++window.skipped;
+            return;
+        }
+        source.index = static_cast<u32>(it - entities.begin()) + 1;
+        for (size_t i = 0; i < 3; ++i) {
+            if ((source.position[i] & 0x7fffffffu) > 0x42000000u ||
+                (source.motion[i] & 0x7fffffffu) > 0x42000000u) {
+                ++window.skipped;
+                return;
+            }
+        }
+    }
+    window.last_sample = e.ordinal;
+    window.last_site = e.site;
+    if (window.change_count) {
+        const auto& last = window.changes[(window.change_count - 1) % window.changes.size()];
+        if (last.sources == e.sources && last.ticks == e.ticks && last.counter == e.counter &&
+            last.countdown == e.countdown) {
+            return;
+        }
+    }
+    window.changes[window.change_count++ % window.changes.size()] = e;
+}
+
 // NHL 20 1.00. The two distance loops advance RSI by 16 and leave their
 // source addresses live at VRSQRTPS. Never serialize the addresses.
 static void CaptureProjection(DropWindow& window, const CONTEXT& c, u32 site) {
@@ -1335,6 +1412,7 @@ void RecordDrop(const void* context, u32 site, bool root, u32 control, const u32
         call.ticks = UINT32_MAX;
     }
 #if defined(_WIN32)
+    CaptureGoalSources(window, call);
     if (root && (site == 0xacb280 || site == 0xad0c19) &&
         (call.ticks == 35940 || call.ticks == 35910)) {
         CaptureProjection(window, *static_cast<const CONTEXT*>(context), site);
@@ -1351,7 +1429,9 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
         if (match == 1 && sample.period == 0 && sample.ticks == 36000 && !recording.load()) {
             std::lock_guard lock{drop_mutex};
             attempt = frozen + 1;
-            drops[frozen].total = drops[frozen].captured = 0;
+            auto& current = drops[frozen];
+            current.total = current.captured = current.change_count = current.skipped = 0;
+            current.last_sample = current.last_site = 0;
             moving = false;
             recording.store(true);
         }
@@ -1368,6 +1448,21 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
     }
     for (u32 n = 0; n < frozen; ++n) {
         auto& window = drops[n];
+        const u32 retained = std::min(window.change_count, static_cast<u32>(window.changes.size()));
+        for (int batch = 0; batch < 16 && window.changes_written < retained; ++batch) {
+            const auto idx = window.change_count - retained + window.changes_written++;
+            const auto& e = window.changes[idx % window.changes.size()];
+            std::string hex;
+            auto it = std::back_inserter(hex);
+            for (const auto& source : e.sources) {
+                fmt::format_to(it, "{:08x}", source.index);
+                for (u32 v : source.position) fmt::format_to(it, "{:08x}", v);
+                for (u32 v : source.motion) fmt::format_to(it, "{:08x}", v);
+            }
+            LOG_WARNING(Core, "CCD6 G {} {} {} {} {} {:08x} {} {:08x} {} {} {} {}",
+                        window.attempt, window.change_count, idx, window.skipped, e.ordinal,
+                        e.site, e.previous, e.previous_site, e.ticks, e.counter, e.countdown, hex);
+        }
         for (int batch = 0; batch < 12 && window.written < window.captured; ++batch) {
             std::string hex;
             hex.reserve(960);

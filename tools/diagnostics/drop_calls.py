@@ -1,6 +1,7 @@
 """Pair the two bounded F8 SimThread traces by game clock and call order."""
 import struct
 from projections import compare_projections
+from goal_changes import compare_goals
 from collections import defaultdict
 
 
@@ -125,12 +126,14 @@ def compare_tick(tick, x, y):
     print("Call order diverges after shared runs. No aligned operand difference.")
 
 
-def compare_drops(a, b):
+def compare_drops(a, b, native=None):
     fields = ("runtimeSha256", "selectedEbootSha256", "gameVersion", "version")
     if any(not a.get(k) or a[k] != b.get(k) for k in fields):
         print("Different or missing build IDs. Skipping puck-drop trace.")
         return
     left, right = windows(a), windows(b)
+    if "goalChanges" in a or "goalChanges" in b:
+        compare_goals(a, b, left, right, native)
     if "projections" in a or "projections" in b:
         compare_projections(a, b, left, right)
     if left.keys() != right.keys() or not left:
