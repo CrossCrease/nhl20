@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Traced the opening movement limit to NHL 20 Game Style in paired 0.2.15 reports and documented the remaining test controls.
+
 ## 0.2.15 - Trace how movement targets are calculated at puck drop
 
 - F8 captures the source vectors, distance limits and destination used for opening movement near both goals. Paired reports help locate differences before the heading calculation. The faceoff loop can still occur.
