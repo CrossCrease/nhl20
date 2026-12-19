@@ -1316,3 +1316,43 @@ the direction followed the target, X = start X + tan(heading) times
 (target Z - start Z) implies a lateral target difference of 12.43 mm
 on both sides. No target was recorded in 0.2.13. Compare actual paired
 destinations and all intervening operands before drawing conclusions.
+
+## 2026-12-19 - Paired 0.2.14 target X confirmed
+
+Windows 60 Hz Zen 5 and Zen 3, matching runtime and CUSA15447 01.00
+hashes. Compared F8 exports with compare_faceoff.py, read_writes and
+the goal histories. Both traced attempts had matching closed samples
+through counter 238. Use counter 239 for onset, still at 36000 ticks.
+Here step zero lands at 246 because the earlier countdown 5 is sampled
+at 36000. Some windows include a reset counter. Verified onset against
+the raw event order and previous motion, independent of the anchor.
+
+Of the inputs to the first recorded calculation only destination X
+differed. Slot zero on the two sides differed by 12.42995 and 12.42903
+mm, Zen 5 more negative. Both repeated across attempts. Absolute target
+Z was 26.512522 m and absolute origin Z was 25.692101 m, with zero X
+origin and zero motion. The previous 12.43 mm prediction holds in this
+pair. Stored heading gaps were +0.755105 and -0.755091 degrees.
+
+All 64 records passed heading_writes.check_math. Replayed first movement
+with float32 rounding after each operation. Subtract origin, scale by
+1/5, subtract existing motion, normalize to the first limit, add existing
+motion and check the cap. Exchanging only destination X reproduced the
+other peer's correction, applied change, setter and effective vectors
+and absolute X/Z ratio bit for bit both ways. First positions separated
+by 0.163 mm. This isolates an upstream target difference, not its cause.
+
+native_sync reconstructed 240 checks. First 23 entries matched including
+raw inputs each attempt. All five saved reason 3 pairs matched entry 24,
+packet 240, with identical timer, puck and countdown. Only vectors 19
+and 40 differed. Their XYZ matched the observed slots at counters 240
+and 241 on attempts one and two respectively. Replacing both in offline
+checksum replay restored equality all five times. Neither alone did.
+This earlier check differs from the 0.2.13 match with eight differing
+vectors. It does not justify forcing positions or skipping sync checks.
+
+Rechecked the matching local executable with iced-x86. +3d6973 loads
+player +78h, +3d697c follows +58h, +3d7145 copies that pointer and
++3d7155 reads the destination at offset zero. Trace the writes feeding
+that vector before counter 239. The writer, target selection inputs,
+player roles and CPU causality are still open. No gameplay change.

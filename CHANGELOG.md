@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented the first target difference and its effect on opening movement in paired 0.2.14 reports.
+
 - Recorded the packaged 0.2.14 heading trace check and a prediction to test with paired reports.
 
 ## 0.2.14 - Trace the calculation of the opening movement heading
