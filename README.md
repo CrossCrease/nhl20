@@ -232,6 +232,27 @@ An incomplete window, a failed read or different slot order can prevent
 attribution. A reset can precede the second tick. These are observations
 at the sampled sites and cannot establish the initial cause by themselves.
 
+### Movement targets in 0.2.15
+
+Use the same paired F8 procedure below. A completed match without a reset
+is useful too. Keep each pair together and note whether the faceoff loop
+occurred. Reports stay local until you share them.
+
+On Windows with CUSA15447 01.00 the opening trace now follows the target
+point and reference, lateral adjustment when present, direction, distance
+limits, projected position and final destination write. Each side retains
+up to 16 writes in each of two opening windows. Only selected numeric
+fields are saved. The trace adds work while recording.
+
+The paired comparison joins the target producer by side, counter and
+exact point and reference values. It links the final write to the heading
+by counter and destination bits on that side. A mask marks the stages seen.
+A missing stage, ambiguous match or incomplete group leaves a gap.
+The comparison lists the first observed difference in calculation order
+and replays selected operations with single-precision rounding. Other
+branches can change the result. A mismatch alone cannot identify a CPU
+fault or justify changing the game's synchronization decisions.
+
 ### Heading calculations in 0.2.14
 
 For repeated Online Versus faceoffs, both players should use the same

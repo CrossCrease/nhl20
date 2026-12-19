@@ -1290,7 +1290,15 @@ struct HeadingWrite {
     std::array<u32, 38> values;
 };
 
+struct DestinationTrace {
+    u32 counter{}, mask{};
+    std::array<u32, 87> values{};
+};
+
 struct DropWindow {
+    std::array<DestinationTrace, 2> sources{};
+    std::array<std::array<DestinationTrace, 16>, 2> targets{};
+    std::array<u32, 2> target_count{};
     std::array<std::array<HeadingWrite, 16>, 2> writes;
     std::array<u32, 2> write_count{};
     bool writes_logged{};
@@ -1315,6 +1323,213 @@ static void SetHeadingWindow(u32 attempt) {
     }
 }
 
+static int DestinationSide(u64 image, u64 destination, u64 expected_player) {
+    std::array<u64, 2> teams{};
+    if (!destination || !ReadField(image, 0x61c4388, teams)) {
+        return -1;
+    }
+    for (int i = 0; i < 2; ++i) {
+        u64 player{}, data{}, target{};
+        if (ReadField(teams[i], 0x288, player) && (!expected_player || expected_player == player) &&
+            ReadField(player, 0x78, data) && ReadField(data, 0x58, target) && target == destination) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void RecordDestination(const CONTEXT& c, u32 site, u32 attempt, u64 image) {
+    struct Pending {
+        u64 frame, target;
+        u32 attempt;
+        int side;
+        DestinationTrace trace;
+    };
+    static thread_local Pending producer{}, consumer{};
+    const bool upstream = site >= 0x410000;
+    auto& p = upstream ? producer : consumer;
+    auto& e = p.trace;
+    auto& v = e.values;
+    const auto take = [&](int index, int reg, int count = 3) {
+        std::memcpy(&v[index], &c.FltSave.XmmRegisters[reg], sizeof(u32) * count);
+    };
+    if (site == 0x41fdcc || site == 0x3d1446) {
+        p = {};
+        const auto target = upstream ? c.R15 : c.R10;
+        const int side = DestinationSide(image, target, upstream ? 0 : c.R15);
+        if (side < 0 || !ReadField(image, 0x6181eb4, e.counter)) {
+            return;
+        }
+        p.frame = c.Rbp;
+        p.target = target;
+        p.side = side;
+        p.attempt = attempt;
+    }
+    if (p.attempt != attempt || p.frame != c.Rbp) {
+        return;
+    }
+    switch (site) {
+    case 0x41fdcc:
+        take(0, 3);
+        take(3, 0);
+        if (ReadGuest(c.Rbp - 0x180, &v[6], 12)) e.mask |= 1;
+        break;
+    case 0x420ab9:
+        take(72, 0, 1);
+        take(73, 1, 1);
+        take(74, 2, 1);
+        e.mask |= 1u << 16;
+        break;
+    case 0x420b01:
+        take(75, 0, 1);
+        take(76, 1, 1);
+        e.mask |= 1u << 17;
+        break;
+    case 0x420b1a:
+        take(77, 0, 1);
+        e.mask |= 1u << 18;
+        break;
+    case 0x420b37:
+        take(78, 0, 1);
+        e.mask |= 1u << 19;
+        break;
+    case 0x420b47:
+        take(79, 0, 1);
+        e.mask |= 1u << 20;
+        break;
+    case 0x420b7a:
+        take(80, 11, 1);
+        take(81, 9, 1);
+        e.mask |= 1u << 21;
+        break;
+    case 0x420bca:
+        take(82, 0, 1);
+        e.mask |= 1u << 22;
+        break;
+    case 0x420c02:
+        // R13 indexes the table at +420beb. Only retain a small numeric selector.
+        if (c.R13 <= 255) {
+            v[85] = std::bit_cast<u32>(static_cast<float>(c.R13));
+            take(86, 0, 1);
+            e.mask |= 1u << 24;
+        }
+        break;
+    case 0x423222:
+        take(83, 1, 1);
+        if (ReadGuest(c.Rbp - 0xf0, &v[84], 4)) e.mask |= 1u << 23;
+        break;
+    case 0x423253:
+        take(9, 1, 1);
+        take(10, 0, 1);
+        e.mask |= 2;
+        break;
+    case 0x423fa6:
+        take(11, 0);
+        e.mask |= 4;
+        break;
+    case 0x4250f8:
+        take(14, 1);
+        take(17, 3);
+        take(20, 9);
+        e.mask |= 8;
+        break;
+    case 0x42512c:
+        take(23, 1);
+        e.mask |= 16;
+        break;
+    case 0x4259ee:
+        take(26, 9);
+        take(29, 11);
+        take(32, 5, 1);
+        take(33, 1, 1);
+        e.mask |= 32;
+        break;
+    case 0x425ab8: {
+        p.attempt = 0;
+        if (c.R15 != p.target || !ReadGuest(c.Rbp - 0x140, &v[37], 12)) return;
+        take(34, 9);
+        e.mask |= 64;
+        for (size_t i = 0; i < v.size(); ++i) {
+            if ((v[i] & 0x7fffffffu) > 0x47800000u) return;
+        }
+        std::lock_guard lock{drop_mutex};
+        if (frozen < drops.size() && heading_attempt.load() == attempt) {
+            drops[frozen].sources[p.side] = e;
+        }
+        break;
+    }
+    case 0x3d1446: {
+        take(40, 0);
+        take(43, 1);
+        take(46, 3);
+        std::lock_guard lock{drop_mutex};
+        if (frozen < drops.size() && heading_attempt.load() == attempt) {
+            const auto& src = drops[frozen].sources[p.side];
+            if (src.counter == e.counter && (src.mask & 64) &&
+                std::equal(src.values.begin() + 34, src.values.begin() + 40, v.begin() + 40)) {
+                std::copy_n(src.values.begin(), 40, v.begin());
+                std::copy(src.values.begin() + 72, src.values.end(), v.begin() + 72);
+                e.mask = src.mask;
+            }
+        }
+        e.mask |= 128;
+        break;
+    }
+    case 0x3d149d:
+        take(49, 3);
+        take(52, 0, 1);
+        e.mask |= 256;
+        break;
+    case 0x3d29fc:
+        take(53, 0, 1);
+        if (ReadField(c.Rax, c.Rcx * 4, v[54])) e.mask |= 512;
+        break;
+    case 0x3d2a19:
+        take(55, 0, 1);
+        take(56, 1, 1);
+        take(57, 3, 1);
+        take(58, 10, 1);
+        e.mask |= 1024;
+        break;
+    case 0x3d2a26:
+        take(59, 4, 1);
+        take(60, 2);
+        e.mask |= 2048;
+        break;
+    case 0x3d2a30:
+        take(63, 0);
+        e.mask |= 4096;
+        break;
+    case 0x3d2ae0:
+        take(66, 3, 1);
+        take(67, 2, 1);
+        e.mask |= 8192;
+        break;
+    case 0x3d32d1:
+        take(68, 0, 1);
+        e.mask |= 16384;
+        break;
+    case 0x3d4c6f: {
+        p.attempt = 0;
+        u32 counter{};
+        if (c.Rcx != p.target || !ReadField(image, 0x6181eb4, counter) ||
+            counter != e.counter || DestinationSide(image, c.Rcx, c.R15) != p.side) return;
+        take(69, 7);
+        e.mask |= 32768;
+        for (size_t i = 40; i < v.size(); ++i) {
+            if ((v[i] & 0x7fffffffu) > 0x47800000u) return;
+        }
+        std::lock_guard lock{drop_mutex};
+        if (frozen < drops.size() && heading_attempt.load() == attempt) {
+            auto& w = drops[frozen];
+            auto& count = w.target_count[p.side];
+            if (count < w.targets[p.side].size()) w.targets[p.side][count++] = e;
+        }
+        break;
+    }
+    }
+}
+
 void RecordHeading(const void* context, u32 site) {
     const auto attempt = heading_attempt.load();
     if (!attempt) {
@@ -1322,6 +1537,10 @@ void RecordHeading(const void* context, u32 site) {
     }
     const auto& c = *static_cast<const CONTEXT*>(context);
     const auto image = base.load();
+    if (site < 0x3d7179 || (site >= 0x410000 && site < 0x7bbb70)) {
+        RecordDestination(c, site, attempt, image);
+        return;
+    }
     struct Pending {
         u64 state, frame;
         u32 attempt, side, stage;
@@ -1607,6 +1826,13 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
         if (!window.writes_logged) {
             window.writes_logged = true;
             for (u32 side = 0; side < 2; ++side) {
+                for (u32 i = 0; i < window.target_count[side]; ++i) {
+                    const auto& e = window.targets[side][i];
+                    std::string hex;
+                    for (auto v : e.values) fmt::format_to(std::back_inserter(hex), "{:08x}", v);
+                    LOG_WARNING(Core, "CCD8 T {} {} {} {} {} {:07x} {}", window.attempt, side,
+                                window.target_count[side], i, e.counter, e.mask, hex);
+                }
                 for (u32 i = 0; i < window.write_count[side]; ++i) {
                     const auto& e = window.writes[side][i];
                     std::string hex;
