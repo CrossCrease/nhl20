@@ -1104,3 +1104,25 @@ another vector, square components and horizontally sum after a lane
 blend. Compare both source vectors, projection multiplier and velocity
 before those operations next. This identifies a repeatable observation
 point, not the earliest causal operation or the identity of a player.
+
+## 2026-12-19 - 0.2.11 projection inputs at puck drop
+
+On the same CUSA15447 01.00 binary decoded with iced-x86, both distance
+loops zero the fourth square and use two horizontal additions. At +0xacb280
+the point is at RDI, the signed scale at RCX+34h and the loop index in RAX.
+At +0xad0c19 these are RAX, RDX+34h and RDI. Both use RSI for XYZ and
+RSI+70h for the vector multiplied by the scale. Both advance by 10h up to
+seven slots. Read only these numbers after checking both instruction
+signatures. The local F8 report stores no host addresses. It links up to
+8192 observations per attempt by ordinal to the existing two math windows.
+
+Windows launcher candidate, two local clients on a 9800X3D at 60 Hz.
+The packaged session reader exported 6734 and 7427 projections. Python
+reproduced all 14161 squared distances in four lanes with separate float32
+multiplies and adds. Both peers agreed on 1848 and 3080 inputs respectively
+at the two sites at tick 35940. The first slot was near a goal in this
+sample. Player identity is unconfirmed. Tick 35910 ended at different
+points, so the analyzer withheld attribution. All 42 paired native checks
+agreed. Checked missing chunks, duplicates, invalid components, slot
+changes, multiplier changes, two windows and older reports. F8 can affect
+timing. Cross-CPU accuracy and the original source of divergence remain open.

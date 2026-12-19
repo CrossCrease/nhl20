@@ -213,7 +213,7 @@ static void RecordSimulationMath(void* ctx, uintptr_t address, bool root,
     const auto& c = *static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
     const u32 control = ((c.MxCsr & 0xffc0u) << 16) | c.FltSave.ControlWord;
     const auto offset = static_cast<u32>(address - origin);
-    RecordDrop(offset, root, control, in, out);
+    RecordDrop(&c, offset, root, control, in, out);
     if (state.samples >= 8192) {
         return;
     }
