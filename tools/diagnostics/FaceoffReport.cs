@@ -68,6 +68,8 @@ namespace CrossCrease.Diagnostics
             var math = new List<string>();
             var frames = new List<string>();
             var packets = new List<string>();
+            var projections = new List<string>();
+            var projection = new Regex(@"CCD5 P ([12] [0-9]{1,4} (?:[0-9a-f]{96}){1,10})\s*$");
             var drops = new List<string>();
             var drop = new Regex(@"CCD4 D (1 [12] [0-9]{1,4} [0-9]{1,10} [0-9]{1,5} (?:[0-9a-f]{88}){1,12})\s*$");
             var sync = new List<string>();
@@ -100,11 +102,17 @@ namespace CrossCrease.Diagnostics
                         math.Clear();
                         frames.Clear();
                         packets.Clear();
+                        projections.Clear();
                         drops.Clear();
                         sync.Clear();
                         failures.Clear();
                         report["titleId"] = b.Groups[2].Value;
                         report["gameVersion"] = b.Groups[3].Value;
+                    }
+                    else if (active && line.Contains("CCD5 P ") && projections.Count < 1640)
+                    {
+                        var m = projection.Match(line);
+                        if (m.Success) projections.Add(m.Groups[1].Value);
                     }
                     else if (active && line.Contains("CCD4 D ") && drops.Count < 5462)
                     {
@@ -165,6 +173,7 @@ namespace CrossCrease.Diagnostics
             report["math"] = math;
             report["frames"] = frames;
             report["datagrams"] = packets;
+            report["projections"] = projections;
             report["dropCalls"] = drops;
             report["nativeSync"] = sync;
             report["syncFailures"] = failures;
@@ -201,7 +210,8 @@ namespace CrossCrease.Diagnostics
                 if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
                     "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
                     "session time, patch counts, game clock, player and puck positions, simulation fingerprints, " +
-                    "puck-drop math inputs and outputs, native sync positions, timers, packet numbers, mismatch reasons, " +
+                    "puck-drop math inputs and outputs, position and projection components, " +
+                    "native sync positions, timers, packet numbers, mismatch reasons, " +
                     "random API call counts and packet timing, sizes and checksums. No packet contents. " +
                     "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +
                     "After saving, share the JSON with CrossCrease support if you choose.",

@@ -1265,7 +1265,15 @@ struct DropCall {
     u32 in[4], out[4];
 };
 constexpr u32 DropCapacity = 32768;
+struct Projection {
+    u32 ordinal, slot;
+    s32 multiplier;
+    u32 target[3], origin[3], motion[3];
+};
+
 struct DropWindow {
+    std::array<Projection, 8192> projections;
+    u32 captured{}, written{};
     std::array<DropCall, DropCapacity> calls;
     u32 total{}, match{}, attempt{}, frame{}, emitted{};
 };
@@ -1274,7 +1282,42 @@ static std::atomic<bool> recording{false};
 static std::array<DropWindow, 2> drops{};
 static u32 frozen{};
 
-void RecordDrop(u32 site, bool root, u32 control, const u32* in, const u32* out) {
+#if defined(_WIN32)
+// NHL 20 1.00. The two distance loops advance RSI by 16 and leave their
+// source addresses live at VRSQRTPS. Never serialize the addresses.
+static void CaptureProjection(DropWindow& window, const CONTEXT& c, u32 site) {
+    if (window.captured == window.projections.size()) {
+        return;
+    }
+    const bool first = site == 0xacb280;
+    const auto slot = first ? c.Rax : c.Rdi;
+    const auto target = first ? c.Rdi : c.Rax;
+    const auto parameter = first ? c.Rcx : c.Rdx;
+    if (slot >= 7 || !target || !parameter || !c.Rsi) {
+        return;
+    }
+    const auto image = base.load();
+    static const bool supported = [image] {
+        u64 a{}, b{};
+        return ReadField(image, 0xacb19f, a) && a == 0x854834411879e2c4ULL &&
+               ReadField(image, 0xad0be5, b) && b == 0xf8c5344a1879e2c4ULL;
+    }();
+    if (!supported) {
+        return;
+    }
+    auto& p = window.projections[window.captured];
+    if (!ReadField(parameter, 0x34, p.multiplier) || !ReadField(target, 0, p.target) ||
+        !ReadField(c.Rsi, 0, p.origin) || !ReadField(c.Rsi, 0x70, p.motion)) {
+        return;
+    }
+    p.slot = static_cast<u32>(slot);
+    p.ordinal = window.total;
+    ++window.captured;
+}
+#endif
+
+void RecordDrop(const void* context, u32 site, bool root, u32 control, const u32* in,
+                const u32* out) {
     if (!recording.load(std::memory_order_relaxed) || site >= 0x80000000u) {
         return;
     }
@@ -1291,6 +1334,12 @@ void RecordDrop(u32 site, bool root, u32 control, const u32* in, const u32* out)
         call.ticks > 216000) {
         call.ticks = UINT32_MAX;
     }
+#if defined(_WIN32)
+    if (root && (site == 0xacb280 || site == 0xad0c19) &&
+        (call.ticks == 35940 || call.ticks == 35910)) {
+        CaptureProjection(window, *static_cast<const CONTEXT*>(context), site);
+    }
+#endif
     std::memcpy(call.in, in, sizeof(call.in));
     std::memcpy(call.out, out, sizeof(call.out));
 }
@@ -1302,7 +1351,7 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
         if (match == 1 && sample.period == 0 && sample.ticks == 36000 && !recording.load()) {
             std::lock_guard lock{drop_mutex};
             attempt = frozen + 1;
-            drops[frozen].total = 0;
+            drops[frozen].total = drops[frozen].captured = 0;
             moving = false;
             recording.store(true);
         }
@@ -1319,6 +1368,20 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
     }
     for (u32 n = 0; n < frozen; ++n) {
         auto& window = drops[n];
+        for (int batch = 0; batch < 12 && window.written < window.captured; ++batch) {
+            std::string hex;
+            hex.reserve(960);
+            for (int i = 0; i < 10 && window.written < window.captured; ++i) {
+                const auto& p = window.projections[window.written++];
+                auto it = std::back_inserter(hex);
+                fmt::format_to(it, "{:08x}{:08x}{:08x}", p.ordinal, p.slot,
+                               static_cast<u32>(p.multiplier));
+                for (u32 v : p.target) fmt::format_to(it, "{:08x}", v);
+                for (u32 v : p.origin) fmt::format_to(it, "{:08x}", v);
+                for (u32 v : p.motion) fmt::format_to(it, "{:08x}", v);
+            }
+            LOG_WARNING(Core, "CCD5 P {} {} {}", window.attempt, window.captured, hex);
+        }
         const u32 size = std::min(window.total, DropCapacity);
         for (int batch = 0; batch < 32 && window.emitted < size; ++batch) {
             const u32 start = window.emitted;

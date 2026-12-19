@@ -218,6 +218,20 @@ investigation upstream. The trace cannot identify instructions outside the
 instrumented fallback sites, including inline table lookups. Missing chunks
 invalidate a window. Older reports still work without these comparisons.
 
+### Puck-drop projections in 0.2.11
+
+On the supported Windows NHL 20 1.00 layout, F8 also records the XYZ
+target, starting point, motion vector and signed multiplier used by two
+squared-distance calculations at 35,940 and 35,910 ticks. The first 8,192
+eligible calls per window are linked to the existing math trace by ordinal.
+The player identity of a loop slot is unknown. The report stays local.
+
+The same paired comparison command checks each reconstructed float32
+distance against all four recorded lanes before comparing components.
+An incomplete window, a failed read or different slot order can prevent
+attribution. A reset can precede the second tick. These are observations
+at the sampled sites and cannot establish the initial cause by themselves.
+
 ## Optional CPU requests (separate from F8)
 
 CrossCrease NHL 20 for Windows can ask for a short CPU test after a clean exit from
