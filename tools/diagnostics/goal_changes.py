@@ -4,6 +4,7 @@ import math
 import struct
 from typing import NamedTuple
 
+from destination_writes import read_targets
 from heading_writes import read_writes, compare_writes
 from native_sync import as_float, round32
 
@@ -174,6 +175,9 @@ def compare_direction(first, second, common, side):
 
 
 def compare_goals(a, b, left, right, native):
+    targets = None
+    if "destinationWrites" in a or "destinationWrites" in b:
+        targets = read_targets(a), read_targets(b)
     writes = None
     if "headingWrites" in a or "headingWrites" in b:
         writes = read_writes(a), read_writes(b)
@@ -191,7 +195,7 @@ def compare_goals(a, b, left, right, native):
             print("No common pre-drop baseline. Skipping source comparison.")
             continue
         for side in range(2):
-            compare_writes(writes, attempt, side, first, second, common)
+            compare_writes(writes, attempt, side, first, second, common, targets)
             compare_direction(first, second, common, side)
             last = None
             for label, series in (("A", first), ("B", second)):

@@ -4,6 +4,7 @@ from collections import defaultdict
 import math
 import struct
 
+from destination_writes import compare_targets
 from native_sync import as_float, round32
 
 
@@ -69,7 +70,7 @@ def linked_writes(rows, series, side):
     return result
 
 
-def compare_writes(writes, attempt, side, first, second, common):
+def compare_writes(writes, attempt, side, first, second, common, targets=None):
     if not writes:
         return
     pairs = []
@@ -89,6 +90,7 @@ def compare_writes(writes, attempt, side, first, second, common):
             print("No unique paired writer for first movement at step", k)
             return
         x, y = left[k], right[k]
+        compare_targets(targets, (attempt, side), (a.counter, b.counter), (x, y))
         for label, words in (("A", x), ("B", y)):
             errors = check_math(words)
             x_input, _, z_input = map(as_float, words[32:35])
