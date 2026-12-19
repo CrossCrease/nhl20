@@ -1112,3 +1112,65 @@ the puck and contributing vector axes. Synthetic packet and timer mismatches,
 missing records and unverified inputs were also checked, along with older F8
 compatibility. No mixed CPU capture was available before release. The control
 is excluded from the tag and release.
+
+## 2026-12-19 - Mixed CPU faceoff retries at packet 210
+
+Paired F8 reports for CUSA15447 01.00 at 60 Hz shared the same game
+executable and over 1,100 datagram fingerprints each way. Zen 5 ran
+0.2.8 and Zen 3 ran 0.2.9. The source change was confined to live rink
+reads, but the builds differ. Repeat on identical runtimes for CPU attribution.
+
+The standard comparison correctly skipped cross-build attribution. For an
+exploratory check, used native_sync.read_native separately and aligned by
+match, attempt and queue index. All 210 checksums reconstructed. On each
+of five attempts the first 20 pairs matched down to all captured coordinates.
+Pair 21 matched the receiving game's saved reason 3 pair exactly at packet
+210. Packet numbers, animation timers, countdown and puck agreed across
+clients. Attempts two through five repeated the same checksum pair.
+
+Summing contributions showed differences in vectors 20, 21, 28, 31, 38
+and 39, plus 16 on retries. Goal-area vectors 20 and 39 differed by about
+7 to 9 mm in the X/Z plane. Their identities remain unverified. Excluding
+both still left nonzero checksum differences on every attempt. Trace the
+simulation between queue entries 20 and 21 to find the earliest divergence.
+
+## 2026-12-19 - Same-build confirmation at the opening clock transition
+
+Compared a second Zen 5 and Zen 3 F8 pair with compare_faceoff.py and
+native_sync.py. Both ran identical 0.2.9 binaries and CUSA15447 01.00
+executables at 60 Hz. Over 1,280 datagram fingerprints matched each way.
+All 240 native checksums reconstructed with no gaps. On all five attempts
+the first 23 records matched including every position bit. Entry 24 at
+packet 240 reproduced each saved reason 3 pair. Puck, countdown, packet and
+animation timer matched. Vectors 1, 8, 11, 18, 19, 36 and 40 contributed.
+Goal-area vectors 19 and 40 differed by 6.5 to 7.7 mm. The remaining five
+still gave a nonzero difference. Attempts 2 through 5 repeated the same
+per-axis bit deltas even when the absolute checksums changed.
+
+Across both matches the first mismatch followed the transition from
+36000 to 35940 sampled ticks, with the countdown word changing from zero
+to four on initial attempts and three on retries. The retry vector sets
+map exactly between matches by swapping the two 20-slot halves. Identities
+are unconfirmed. Trace simulation steps around clock start irrespective of
+packet number. Neither the initiating operation nor CPU causality is known.
+
+## 2026-12-19 - 0.2.10 opening faceoff trace
+
+Added bounded Windows F8 capture at the existing packed reciprocal and
+reciprocal square root fallback on SimThread. The first two 20-minute
+opening windows retain 32,768 calls each with four numeric input and result
+lanes, relative site, operation, FP controls and a game clock read. The
+presentation thread drains frozen buffers in small batches. No arithmetic
+or game comparison is changed. The read and logging can affect timing.
+
+Local CUSA15447 01.00 control on one 9800X3D, two launcher installs at
+60 Hz. The initial candidate ending at 35940 ticks produced 2731 chunks
+per side through the packaged report reader. All 68 paired native records
+matched, but the peers executed 2147 vs 1267 fallback calls at tick 35970.
+Call order alone would give a false lead. At 35940 the first 1952 calls
+from four sites agreed. Extended the final window to 35910 or reset.
+Compare per tick, stable per-site sequences, unique matching contexts and
+identical operands independently. Input differences are leads only. The
+trace does not cover inline table calls or other arithmetic. Tested synthetic
+input, result and order changes, missing chunks, mixed versions and two
+windows. A mixed CPU run remains necessary.

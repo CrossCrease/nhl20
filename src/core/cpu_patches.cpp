@@ -174,7 +174,8 @@ static bool InstallReciprocalTrap(uintptr_t address, const ZydisDecodedInstructi
 }
 
 #if defined(_WIN32)
-static void RecordSimulationMath(void* ctx, uintptr_t address, const u32* in, const u32* out) {
+static void RecordSimulationMath(void* ctx, uintptr_t address, bool root,
+                                 const u32* in, const u32* out) {
     using namespace CrossCrease::Desync;
     const auto origin = base.load(std::memory_order_relaxed);
     if (!origin || address < origin || address - origin > UINT32_MAX) {
@@ -209,12 +210,13 @@ static void RecordSimulationMath(void* ctx, uintptr_t address, const u32* in, co
         u32 control{UINT32_MAX};
     };
     static thread_local Trace state;
-    if (state.samples >= 8192) {
-        return;
-    }
     const auto& c = *static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
     const u32 control = ((c.MxCsr & 0xffc0u) << 16) | c.FltSave.ControlWord;
     const auto offset = static_cast<u32>(address - origin);
+    RecordDrop(offset, root, control, in, out);
+    if (state.samples >= 8192) {
+        return;
+    }
     const auto mix = [](u64 value) {
         value ^= value >> 30;
         value *= 0xbf58476d1ce4e5b9ull;
@@ -320,7 +322,8 @@ static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
     std::memcpy(GetXmmPointer(ctx, trap.dst), out, sizeof(out));
 #if defined(_WIN32)
     if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
-        RecordSimulationMath(ctx, reinterpret_cast<uintptr_t>(code_address), in, out);
+        RecordSimulationMath(ctx, reinterpret_cast<uintptr_t>(code_address),
+                             trap.rsqrt, in, out);
     }
     if (trap.vex) {
         // VEX.128 forms clear the upper half of the YMM register.

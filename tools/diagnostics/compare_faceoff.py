@@ -7,11 +7,12 @@ import struct
 import json
 from pathlib import Path
 from native_sync import compare_native
+from drop_calls import compare_drops
 from replay_cpu import load, evaluate
 
 
 def inspect(path):
-    if path.stat().st_size > 8_000_000:
+    if path.stat().st_size > 16_000_000:
         raise ValueError("Oversized capture")
     doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("format") != "faceoff-1" or doc.get("game") != "nhl20":
@@ -177,6 +178,8 @@ def main():
                       f"{evaluate(y, bits)[index]:08x}")
     if "nativeSync" in a or "nativeSync" in b:
         compare_native(a, b)
+    if "dropCalls" in a or "dropCalls" in b:
+        compare_drops(a, b)
     if "frames" in a or "frames" in b:
         compare_motion(a, b)
         compare_packets(a, b)

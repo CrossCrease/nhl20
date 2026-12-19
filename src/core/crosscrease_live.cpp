@@ -1258,6 +1258,85 @@ static bool ReadField(u64 object, u64 offset, T& value) {
     return object && ReadGuest(object + offset, &value, sizeof(value));
 }
 
+// Only the SimThread fallback path supplies numeric SIMD operands. Keep logging
+// and formatting off that thread and bound the work on each display frame.
+struct DropCall {
+    u32 site, control, ticks;
+    u32 in[4], out[4];
+};
+constexpr u32 DropCapacity = 32768;
+struct DropWindow {
+    std::array<DropCall, DropCapacity> calls;
+    u32 total{}, match{}, attempt{}, frame{}, emitted{};
+};
+static std::mutex drop_mutex;
+static std::atomic<bool> recording{false};
+static std::array<DropWindow, 2> drops{};
+static u32 frozen{};
+
+void RecordDrop(u32 site, bool root, u32 control, const u32* in, const u32* out) {
+    if (!recording.load(std::memory_order_relaxed) || site >= 0x80000000u) {
+        return;
+    }
+    std::lock_guard lock{drop_mutex};
+    if (!recording.load() || frozen >= drops.size()) {
+        return;
+    }
+    auto& window = drops[frozen];
+    auto& call = window.calls[window.total++ % DropCapacity];
+    call.site = site | (root ? 0x80000000u : 0);
+    call.control = control;
+    const auto* layout = capture_layout.load();
+    if (!layout || !ReadGuest(base.load() + layout->ticks, &call.ticks, sizeof(call.ticks)) ||
+        call.ticks > 216000) {
+        call.ticks = UINT32_MAX;
+    }
+    std::memcpy(call.in, in, sizeof(call.in));
+    std::memcpy(call.out, out, sizeof(call.out));
+}
+
+static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
+    static u32 attempt{};
+    static bool moving{};
+    if (frozen < drops.size()) {
+        if (match == 1 && sample.period == 0 && sample.ticks == 36000 && !recording.load()) {
+            std::lock_guard lock{drop_mutex};
+            attempt = frozen + 1;
+            drops[frozen].total = 0;
+            moving = false;
+            recording.store(true);
+        }
+        moving |= sample.ticks < 36000;
+        if (recording.load() && (sample.ticks <= 35910 || (moving && sample.ticks == 36000) ||
+                                 match != 1 || frame == 7200)) {
+            std::lock_guard lock{drop_mutex};
+            recording.store(false);
+            auto& window = drops[frozen++];
+            window.match = 1;
+            window.attempt = attempt;
+            window.frame = frame;
+        }
+    }
+    for (u32 n = 0; n < frozen; ++n) {
+        auto& window = drops[n];
+        const u32 size = std::min(window.total, DropCapacity);
+        for (int batch = 0; batch < 32 && window.emitted < size; ++batch) {
+            const u32 start = window.emitted;
+            std::string hex;
+            hex.reserve(1056);
+            while (window.emitted < size && window.emitted - start < 12) {
+                const auto& c = window.calls[(window.total - size + window.emitted++) % DropCapacity];
+                auto it = std::back_inserter(hex);
+                fmt::format_to(it, "{:08x}{:08x}{:08x}", c.site, c.control, c.ticks);
+                for (u32 v : c.in) fmt::format_to(it, "{:08x}", v);
+                for (u32 v : c.out) fmt::format_to(it, "{:08x}", v);
+            }
+            LOG_WARNING(Core, "CCD4 D {} {} {} {} {} {}", window.match, window.attempt,
+                        window.frame, window.total, start, hex);
+        }
+    }
+}
+
 static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
     static u32 last_match{}, attempt{}, previous{}, failures{}, sent{}, events{};
     if (match != last_match) {
@@ -1330,6 +1409,7 @@ void Frame() {
     const auto* l = capture_layout.load();
     const u32 match = g_match.load();
     if (!l || !match || frame_number.load() >= 7201) {
+        recording.store(false, std::memory_order_relaxed);
         return;
     }
     const auto frame = ++frame_number;
@@ -1342,6 +1422,7 @@ void Frame() {
     if (!ReadSample(origin, *l, &sample)) {
         return;
     }
+    UpdateDrops(match, frame, sample);
     CaptureSync(origin, match, frame, sample.ticks);
     // Preserve float bits for exact comparisons and slot order even for absent players.
     std::array<u32, 45> values{};

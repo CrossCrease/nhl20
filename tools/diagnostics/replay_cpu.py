@@ -11,7 +11,7 @@ REFERENCE = Path(__file__).resolve().parents[2] / "src/core/rcp_reference_tables
 
 
 def load(path):
-    if path.stat().st_size > 8_000_000:
+    if path.stat().st_size > 16_000_000:
         raise ValueError("Oversized profile")
     doc = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or doc.get("kind") != "avx-reciprocal-v1" or doc.get("game") != "nhl20":
