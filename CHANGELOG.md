@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Confirmed the faceoff checksum mismatch on identical 0.2.9 builds as the game clock starts.
+
 - Documented the first paired Zen 5 and Zen 3 native checksum failures during Online Versus faceoff retries.
 
 ## 0.2.9 - Fix skater and puck movement in live rink broadcasts

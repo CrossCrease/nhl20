@@ -1036,3 +1036,23 @@ and 39, plus 16 on retries. Goal-area vectors 20 and 39 differed by about
 7 to 9 mm in the X/Z plane. Their identities remain unverified. Excluding
 both still left nonzero checksum differences on every attempt. Trace the
 simulation between queue entries 20 and 21 to find the earliest divergence.
+
+## 2026-12-19 - Same-build confirmation at the opening clock transition
+
+Compared a second Zen 5 and Zen 3 F8 pair with compare_faceoff.py and
+native_sync.py. Both ran identical 0.2.9 binaries and CUSA15447 01.00
+executables at 60 Hz. Over 1,280 datagram fingerprints matched each way.
+All 240 native checksums reconstructed with no gaps. On all five attempts
+the first 23 records matched including every position bit. Entry 24 at
+packet 240 reproduced each saved reason 3 pair. Puck, countdown, packet and
+animation timer matched. Vectors 1, 8, 11, 18, 19, 36 and 40 contributed.
+Goal-area vectors 19 and 40 differed by 6.5 to 7.7 mm. The remaining five
+still gave a nonzero difference. Attempts 2 through 5 repeated the same
+per-axis bit deltas even when the absolute checksums changed.
+
+Across both matches the first mismatch followed the transition from
+36000 to 35940 sampled ticks, with the countdown word changing from zero
+to four on initial attempts and three on retries. The retry vector sets
+map exactly between matches by swapping the two 20-slot halves. Identities
+are unconfirmed. Trace simulation steps around clock start irrespective of
+packet number. Neither the initiating operation nor CPU causality is known.
