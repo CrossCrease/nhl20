@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Recorded the packaged 0.2.14 heading trace check and a prediction to test with paired reports.
+
 ## 0.2.14 - Trace the calculation of the opening movement heading
 
 - F8 now follows the target, movement vector and intermediate calculations through the heading write near both goals. The faceoff loop can still occur.

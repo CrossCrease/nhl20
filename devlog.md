@@ -1281,7 +1281,7 @@ stored at +7bc0b7 and the effective movement vector. No raw register
 dump, stack data or pointers in CCD7. Retain up to 16 complete moving
 chains per side per opening window. Zero-vector paths can skip division.
 
-The first candidate skipped instrumentation. Switched to explicit
+An early read found no installed sites. Switched to explicit
 fixed-length jump encoding. Verified all nine bypass targets before F8,
 recording targets at opening and bypass again after freezing. The sites
 are prepared at load, with an aligned destination switch during F8.
@@ -1297,3 +1297,22 @@ change, atan2 residual below 0.000024 degrees. All 54 paired native
 checks agreed. Tested missing and duplicate records, one-bit changes,
 two attempts and older reports. Mixed CPUs and destination selection
 upstream still need evidence. No change to movement or sync decisions.
+
+## 2026-12-19 - Packaged 0.2.14 heading check
+
+The module becomes readable before static patching completes. Verify
+the sites after loading. A pre-load read alone cannot establish that
+the first candidate skipped installation. With release 50a25bd3, both
+packaged clients reached the opening faceoff. All 50 paired native
+records, 243 shared closed steps per side and the 38 fields per first
+heading write agreed. Two later projection groups lacked alignment.
+The first target was roughly X -0.32322, absolute Z 26.512522.
+The earlier candidate match saw X near -0.01802 with the same absolute
+target Z. Match-to-match variation on one host is not a desync.
+
+Conditional prediction for the previous 0.2.13 pair only. If target Z
+was the same as in both local matches, initial motion was zero and
+the direction followed the target, X = start X + tan(heading) times
+(target Z - start Z) implies a lateral target difference of 12.43 mm
+on both sides. No target was recorded in 0.2.13. Compare actual paired
+destinations and all intervening operands before drawing conclusions.
