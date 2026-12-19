@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Fix live rink broadcasts showing skaters ahead of the play and the puck freezing or jumping during passes and clears.
+
 - Document the offline replay pose mapping tests and playback limitations.
 
 - Document the verified replay scene timing and limits of automatic goal extraction.

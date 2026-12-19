@@ -61,12 +61,12 @@ struct Layout {
     u64 event_log;   // vtable of that log
 };
 constexpr std::array<Layout, 1> LAYOUTS{{
-    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x6183be0, 0x6228730, 0x62080a0, 0x620b3d0,
+    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x623ae90, 0x6228730, 0x62080a0, 0x620b3d0,
      0x56ae620, 0x5795530, 0x56ae3a8, 0x5fdfc68, 0x5630cf8},
 }};
 // Skater slots: six a team (home 0-5, away 6-11), the last of each team unused. A slot in use
 // starts with a non-zero pointer; byte +0x10 is 1 while the player is on the ice (0 in the penalty
-// box); int32 team at +0x1c (0 home, 1 away); float X, Y, Z at +0xf80.
+// box); int32 team at +0x1c (0 home, 1 away); float X, Y, Z at +0x160.
 constexpr int SKATER_SLOTS = 12;
 constexpr u64 SKATER_SIZE = 0x1870;
 constexpr u64 SKATER_ON_ICE = 0x10;
@@ -74,7 +74,7 @@ constexpr u64 SKATER_TEAM = 0x1c;
 // The z of the goal line the player's team attacks (about +-27.2, the other team's goal); it
 // changes sides every period, as does the attack direction (+0x38, +-1).
 constexpr u64 SKATER_TARGET_GOAL = 0x28;
-constexpr u64 SKATER_POS = 0xf80;
+constexpr u64 SKATER_POS = 0x160;
 constexpr s32 HOME_TEAM = 0;
 
 std::atomic<const Layout*> capture_layout{nullptr};
