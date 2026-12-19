@@ -1432,3 +1432,11 @@ restored equality in four attempts. Attempt five also differed at 25.
 Next control the frame setting first, then compare matching gameplay
 presets at 60 Hz with paired reports. Verify the actual index on both
 machines. Neither CPU causation nor a working fix follows from this pair.
+
+## 2026-12-20 - Online Versus retest passed puck drop
+
+The tester reported that the faceoff loop stopped in the follow-up
+to the Game Style comparison. The failing pair had different Game Style
+indices and frame settings. The successful run has no paired reports
+attached yet. Confirm which settings changed before attributing the
+result to one change alone. No runtime changes were made for this note.
