@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented a difference in the direction of the first goal-area movement before the opening clock starts.
+
 ## 0.2.12 - Trace goal-area movement before puck drop resets with F8
 
 - Capture position and motion changes for the two opening goal-area slots and link them to the native sync checks. The faceoff loop can still occur.
