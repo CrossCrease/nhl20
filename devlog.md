@@ -1260,3 +1260,40 @@ native_sync.contributions, replacing only those two vectors at entry
 That late substitution cannot predict the effect of fixing an earlier
 shared cause. No evidence yet identifies the initiating CPU instruction
 or independently establishes player roles. No gameplay change.
+
+## 2026-12-19 - 0.2.14 first heading writer
+
+CUSA15447 01.00, same local executable hash as the 0.2.13 analysis.
+A lab-only data watchpoint on SimThread saw +7bc0b7 under +3d6930
+(return to +3d690e), but first observed nonzero stores two and five
+steps late compared with the state histories. Removed the watchpoint.
+Disassembled the caller and setter with iced-x86. Captured the actual
+path independently of thread assignment, using per-worker ordering,
+same frame, state, counter, slot, table and return to +3d768e.
+
++3d7179 subtracts state position from the vector loaded at +3d7155.
++3d71f0 divides to get a scale. +3d7202 subtracts existing motion from
+the scaled difference. +3d720b supplies the correction to the direction
+test. +3d7321 holds the applied change before addition. +3d7640 has
+the candidate and cap. +3d7684 supplies the vector passed via +3d768b.
++7bbda1 has the absolute division result. +7bc0bf sees the heading just
+stored at +7bc0b7 and the effective movement vector. No raw register
+dump, stack data or pointers in CCD7. Retain up to 16 complete moving
+chains per side per opening window. Zero-vector paths can skip division.
+
+The first candidate skipped instrumentation. Switched to explicit
+fixed-length jump encoding. Verified all nine bypass targets before F8,
+recording targets at opening and bypass again after freezing. The sites
+are prepared at load, with an aligned destination switch during F8.
+Replay displaced instructions once. Disabled recording still has branch
+overhead. Other paths can be missed. Developer tests on one Windows
+9800X3D, upgrade and fresh launcher installations, logged 26 and 28
+writes. All 54 matched the reference subtraction, scale, scaled vector,
+correction and ratio. 13 writes per side per peer linked to closed
+steps including first movement at -1. All 38 fields matched at onset.
+One extra write per side on one client lay beyond the shared steps.
+The first correction normalized to the first limit matched the applied
+change, atan2 residual below 0.000024 degrees. All 54 paired native
+checks agreed. Tested missing and duplicate records, one-bit changes,
+two attempts and older reports. Mixed CPUs and destination selection
+upstream still need evidence. No change to movement or sync decisions.

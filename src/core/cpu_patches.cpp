@@ -3149,6 +3149,120 @@ static void PatchUncoveredReciprocals(u64 segment_addr, u64 segment_size,
     }
 }
 
+#if defined(_WIN32)
+struct HeadingSite {
+    u32 offset, length;
+    u64 signature;
+    u64* gate{};
+    const u8* trap{};
+};
+
+// CUSA15447 01.00. Each span contains only complete, position-independent
+// instructions with no interior branch targets. Never rewrite running code.
+static HeadingSite heading_sites[] = {
+    {0x3d7179, 5, 0x30505ce8c5ULL},
+    {0x3d71f0, 8, 0xe457d8c5db5ed2c5ULL},
+    {0x3d7202, 5, 0x50685ce8c5ULL},
+    {0x3d720b, 6, 0x505f5950c1c4ULL},
+    {0x3d7321, 8, 0xffffff008529f8c5ULL},
+    {0x3d7640, 6, 0x08d30c69e3c4ULL},
+    {0x3d7684, 7, 0xff894cb0758d48ULL},
+    {0x7bbda1, 6, 0x10ee4a79c3c4ULL},
+    {0x7bc0bf, 5, 0xc0593ac1c4ULL},
+};
+static std::atomic<u64> heading_image{};
+
+static void PrepareHeadingSites(u64 segment, u64 size) {
+    auto* module = GetContainingModule(reinterpret_cast<void*>(segment));
+    if (!module || module->trampoline_exhausted || heading_image.load()) {
+        return;
+    }
+    const auto image = reinterpret_cast<u64>(module->start);
+    if (image + 0x3d7179 < segment || image + 0x7bc75d > segment + size) {
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        if (std::memcmp(module->start + site.offset, &site.signature, site.length) != 0) {
+            return;
+        }
+    }
+    constexpr u64 store = 0x888711fac5ULL;
+    if (std::memcmp(module->start + 0x7bc0b7, &store, sizeof(store)) != 0) {
+        LOG_WARNING(Core, "Heading trace store unavailable");
+        return;
+    }
+    auto& gen = module->trampoline_gen;
+    const auto initial = gen.getSize();
+    try {
+        for (auto& site : heading_sites) {
+            gen.align(8);
+            auto* start = gen.getCurr();
+            auto* code = module->start + site.offset;
+            const auto displacement = reinterpret_cast<s64>(start) - reinterpret_cast<s64>(code);
+            if (displacement < INT32_MIN + 64 || displacement > INT32_MAX - 64) {
+                gen.setSize(initial);
+                return;
+            }
+            // Indirect jump through aligned data. Bypass UD2 unless F8 is
+            // recording. Both paths replay the original instructions once.
+            gen.dq(0x90660000000225ffULL); // jmp [rip+2], two bytes of padding
+            site.gate = reinterpret_cast<u64*>(const_cast<u8*>(gen.getCurr()));
+            site.trap = start + 16;
+            gen.dq(reinterpret_cast<u64>(site.trap + 2));
+            if (gen.getCurr() != site.trap) {
+                LOG_WARNING(Core, "Heading trace layout unavailable");
+                gen.setSize(initial);
+                return;
+            }
+            gen.ud2();
+            gen.db(code, site.length);
+            gen.jmp(code + site.length, Xbyak::CodeGenerator::T_NEAR);
+        }
+    } catch (const Xbyak::Error& error) {
+        LOG_WARNING(Core, "Heading trace unavailable: {}", error.what());
+        gen.setSize(initial);
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        auto* code = module->start + site.offset;
+        const s32 rel = static_cast<s32>(reinterpret_cast<s64>(site.trap - 16) -
+                                         reinterpret_cast<s64>(code + 5));
+        code[0] = 0xe9;
+        std::memcpy(code + 1, &rel, sizeof(rel));
+    }
+    heading_image.store(image);
+    LOG_INFO(Core, "Heading trace sites ready");
+}
+
+void SetHeadingCapture(bool enabled) {
+    if (!heading_image.load()) {
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        std::atomic_ref<u64>(*site.gate).store(
+            reinterpret_cast<u64>(site.trap + (enabled ? 0 : 2)));
+    }
+}
+
+static bool TryHeadingSite(void* context, const void* address) {
+    const auto image = heading_image.load();
+    if (!image || reinterpret_cast<u64>(address) < reinterpret_cast<u64>(heading_sites[0].trap)) {
+        return false;
+    }
+    for (const auto& site : heading_sites) {
+        if (site.trap == address) {
+            auto* c = static_cast<EXCEPTION_POINTERS*>(context)->ContextRecord;
+            c->Rip += 2;
+            if (CrossCrease::Desync::base.load() == image) {
+                CrossCrease::Desync::RecordHeading(c, site.offset);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
                                                         std::span<const uintptr_t> function_starts) {
     // Approximate reciprocals never fault, so on Windows (where patches are otherwise applied on
@@ -3159,6 +3273,9 @@ RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 s
         PatchSegmentStatically(segment_addr, segment_size, function_starts, false, &covered_ranges);
     static_pass_reciprocal_only = false;
     PatchUncoveredReciprocals(segment_addr, segment_size, covered_ranges, result);
+#if defined(_WIN32)
+    PrepareHeadingSites(segment_addr, segment_size);
+#endif
     return result;
 }
 
@@ -3172,6 +3289,11 @@ static bool PatchesAccessViolationHandler(void* context, void* /* fault_address 
 
 static bool PatchesIllegalInstructionHandler(void* context) {
     void* code_address = Common::GetRip(context);
+#if defined(_WIN32)
+    if (TryHeadingSite(context, code_address)) {
+        return true;
+    }
+#endif
     if (TryExecuteReciprocalTrap(context, code_address)) {
         return true;
     }
