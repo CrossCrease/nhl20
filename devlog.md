@@ -1,5 +1,20 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-19 — Live rink positions on PS4 1.00
+
+An offline report showed a stationary puck followed by a 17 m jump while the
+clock ran. Reproduced on Pittsburgh at Edmonton in Play Now. Compared two
+sets of simultaneous position reads with the separate game position table
+(see documents/live-rink.md). Switched the reader from a stale puck and a
+skater trajectory point to the current puck and skater body positions.
+The feed format and the shared website renderer are unchanged.
+
+Windows Release build and a second offline match passed. In 400 paired
+reads the old puck jumped 14.26 m, the new one at most 1.62 m. The local
+server parser, store and snapshot plus website live cleaner preserved all
+509 reported frames with their coordinates and timestamps. Online Versus
+and production broadcast playback were not tested.
+
 2026-12-17 — 0.2.4 release from v0.2.3. Compared the previous package default (discord_rpc_enabled false) with its Windows build (RPC compiled out). The launcher seeds missing files only. General.crosscrease_discord_presence defaults to true independently of that unused flag. Set it to false to opt out. Includes the log fixes. Excludes unrelated pending gameplay work.
 
 2026-12-17 — Discord logo badge. Verified the public square CC icon matches the website source by SHA-256. Checked the NHL 20 serialized activity includes the icon URL as small_image, CrossCrease as small_text and the original cover, details and timer. Built and checked the extracted Windows package. Badge rendering depends on Discord fetching the external image. The owner visually confirmed the badge in Discord Desktop during the isolated Windows test of CUSA15447 01.00 on 2026-12-17.

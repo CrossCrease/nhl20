@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Fix live rink broadcasts showing skaters ahead of the play and the puck freezing or jumping during passes and clears.
+
 ## 0.2.8 - Capture NHL 20 sync checks during repeated Online Versus faceoffs
 
 - Expand Windows F8 diagnostics with NHL 20's native packet numbers, checksums, animation timers, position inputs and recorded mismatch reasons. The paired analyzer reconstructs and compares the checksums.
