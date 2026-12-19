@@ -176,10 +176,11 @@ def main():
                 bits = 0x3f800000 + (diff[0] << 11)
                 print(f"Input {bits:08x} gives {evaluate(x, bits)[index]:08x} / "
                       f"{evaluate(y, bits)[index]:08x}")
+    native = None
     if "nativeSync" in a or "nativeSync" in b:
-        compare_native(a, b)
+        native = compare_native(a, b)
     if "dropCalls" in a or "dropCalls" in b:
-        compare_drops(a, b)
+        compare_drops(a, b, native)
     if "frames" in a or "frames" in b:
         compare_motion(a, b)
         compare_packets(a, b)
