@@ -69,7 +69,7 @@ namespace CrossCrease.Diagnostics
             var frames = new List<string>();
             var packets = new List<string>();
             var goalChanges = new List<string>();
-            var goal = new Regex(@"CCD6 G ([12](?: [0-9]{1,10}){4} [0-9a-f]{8} [0-9]{1,10} [0-9a-f]{8} (?:36000|359[147]0) [0-9]{1,10} [0-9]{1,10} [0-9a-f]{112})\s*$");
+            var goal = new Regex(@"CCD6 G ([12](?: [0-9]{1,10}){4} [0-9a-f]{8} [0-9]{1,10} [0-9a-f]{8} (?:36000|359[147]0) [0-9]{1,10} [0-9]{1,10} [0-9a-f]{112}(?:[0-9a-f]{64})?)\s*$");
             var projections = new List<string>();
             var projection = new Regex(@"CCD5 P ([12] [0-9]{1,4} (?:[0-9a-f]{96}){1,10})\s*$");
             var drops = new List<string>();
@@ -219,7 +219,7 @@ namespace CrossCrease.Diagnostics
                 if (MessageBox.Show("Run a CPU test and save a local report for this NHL 20 session?\n\n" +
                     "Includes CPU type and features, arithmetic results, runtime and game checksums when available, " +
                     "session time, patch counts, game clock, player and puck positions, simulation fingerprints, " +
-                    "puck-drop math inputs and outputs, position and projection components, goal-area movement history, " +
+                    "puck-drop math inputs and outputs, position and projection components, goal-area movement, angles and speed, " +
                     "native sync positions, timers, packet numbers, mismatch reasons, " +
                     "random API call counts and packet timing, sizes and checksums. No packet contents. " +
                     "No player names, paths, raw logs or game files. Nothing is uploaded.\n\n" +
