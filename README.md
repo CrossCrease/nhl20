@@ -200,6 +200,24 @@ from unsupported layouts, a late F8 press, dropped display frames, log rotation,
 or the game clearing a record before the next sample. Check both reports and
 the saved reasons before drawing conclusions.
 
+### Puck-drop calls in 0.2.10
+
+F8 also records two bounded windows on Windows for the first 20-minute period.
+Let the game run through the retries or at least five seconds beyond puck drop
+so the log can finish writing. The report stays local. Each window retains
+the last 32,768 SimThread fallback calls up to the display sample at 35,910
+ticks or a reset. The log contains numeric inputs and outputs, relative code
+sites, reciprocal or reciprocal square root operation, floating-point controls
+and game ticks. No game code or absolute addresses are included.
+
+Run `python tools/diagnostics/compare_faceoff.py first.json second.json`
+on two reports from the same match and build. Inspect both native comparisons
+and the earliest differences in shared call sequences. Different scheduling
+can change the order even on matching PCs. A different input directs the
+investigation upstream. The trace cannot identify instructions outside the
+instrumented fallback sites, including inline table lookups. Missing chunks
+invalidate a window. Older reports still work without these comparisons.
+
 ## Optional CPU requests (separate from F8)
 
 CrossCrease NHL 20 for Windows can ask for a short CPU test after a clean exit from

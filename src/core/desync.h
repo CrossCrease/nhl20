@@ -11,6 +11,7 @@ inline std::atomic<u64> base{0};
 inline std::atomic<u64> clock_key{0};
 inline std::atomic<u32> random_calls{0};
 inline std::atomic<u64> last_math{0};
+void RecordDrop(u32 site, bool root, u32 control, const u32* in, const u32* out);
 void Frame();
 void Datagram(char direction, const void* data, size_t size);
 } // namespace CrossCrease::Desync
