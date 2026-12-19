@@ -1015,3 +1015,24 @@ the puck and contributing vector axes. Synthetic packet and timer mismatches,
 missing records and unverified inputs were also checked, along with older F8
 compatibility. No mixed CPU capture was available before release. The control
 is excluded from the tag and release.
+
+## 2026-12-19 - Mixed CPU faceoff retries at packet 210
+
+Paired F8 reports for CUSA15447 01.00 at 60 Hz shared the same game
+executable and over 1,100 datagram fingerprints each way. Zen 5 ran
+0.2.8 and Zen 3 ran 0.2.9. The source change was confined to live rink
+reads, but the builds differ. Repeat on identical runtimes for CPU attribution.
+
+The standard comparison correctly skipped cross-build attribution. For an
+exploratory check, used native_sync.read_native separately and aligned by
+match, attempt and queue index. All 210 checksums reconstructed. On each
+of five attempts the first 20 pairs matched down to all captured coordinates.
+Pair 21 matched the receiving game's saved reason 3 pair exactly at packet
+210. Packet numbers, animation timers, countdown and puck agreed across
+clients. Attempts two through five repeated the same checksum pair.
+
+Summing contributions showed differences in vectors 20, 21, 28, 31, 38
+and 39, plus 16 on retries. Goal-area vectors 20 and 39 differed by about
+7 to 9 mm in the X/Z plane. Their identities remain unverified. Excluding
+both still left nonzero checksum differences on every attempt. Trace the
+simulation between queue entries 20 and 21 to find the earliest divergence.

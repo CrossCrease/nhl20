@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Documented the first paired Zen 5 and Zen 3 native checksum failures during Online Versus faceoff retries.
+
 ## 0.2.9 - Fix skater and puck movement in live rink broadcasts
 
 - Fix live rink broadcasts showing skaters ahead of the play and the puck freezing or jumping during passes and clears.
