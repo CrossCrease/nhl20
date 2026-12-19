@@ -232,6 +232,24 @@ An incomplete window, a failed read or different slot order can prevent
 attribution. A reset can precede the second tick. These are observations
 at the sampled sites and cannot establish the initial cause by themselves.
 
+### Goal-area movement history in 0.2.12
+
+On Windows with the supported NHL 20 1.00 layout, F8 follows the team slot
+at index zero on each side during the two opening
+windows. It checks each player object against the native 40-entry list
+and saves the numeric index, XYZ position and XYZ motion, clock, game
+counter, countdown and surrounding simulation math site offsets. The
+last 1,024 changes per window are retained. The capture samples every
+16th fallback call before clock movement and after projection starts,
+and every fallback between those boundaries. A change between observations
+can include multiple writes. The reported sites bound an observation and
+do not identify the instruction that wrote the value.
+
+Compare both reports with the same command as above. Match identity,
+slot mapping, timing and missing observations matter. The first team
+slot is a goal-area candidate, not an independently verified player role.
+Only share the local reports privately with support if you choose.
+
 ## Optional CPU requests (separate from F8)
 
 CrossCrease NHL 20 for Windows can ask for a short CPU test after a clean exit from

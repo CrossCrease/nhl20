@@ -8,6 +8,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.12 - Trace goal-area movement before puck drop resets with F8
+
+- Capture position and motion changes for the two opening goal-area slots and link them to the native sync checks. The faceoff loop can still occur.
+
+- Traced a repeated faceoff reset to position and motion differences already present before distance projection.
+
 ## 0.2.11 - Capture position and projection inputs around puck drop with F8
 
 - Extend local Windows reports with the inputs to two distance calculations. The paired analyzer reconstructs each distance before comparing the components. The faceoff loop can still occur.

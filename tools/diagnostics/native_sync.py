@@ -126,3 +126,4 @@ def compare_native(a, b):
                           f"({as_float(x[i]):.9g} / {as_float(y[i]):.9g})")
     if common and not found:
         print("All paired native records agree. Unobserved records remain unknown.")
+    return first, second
