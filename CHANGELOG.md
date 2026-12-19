@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Traced a repeated faceoff reset to position and motion differences already present before distance projection.
+
 ## 0.2.11 - Capture position and projection inputs around puck drop with F8
 
 - Extend local Windows reports with the inputs to two distance calculations. The paired analyzer reconstructs each distance before comparing the components. The faceoff loop can still occur.

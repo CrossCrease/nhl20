@@ -1126,3 +1126,24 @@ points, so the analyzer withheld attribution. All 42 paired native checks
 agreed. Checked missing chunks, duplicates, invalid components, slot
 changes, multiplier changes, two windows and older reports. F8 can affect
 timing. Cross-CPU accuracy and the original source of divergence remain open.
+
+## 2026-12-19 - Paired 0.2.11 projection origins and native checks
+
+Identical release binaries on Zen 5 and Zen 3, CUSA15447 01.00 at 60 Hz.
+The paired F8 analyzer reconstructed 270 native records and 21097 distance
+observations. Entry 26 matched exactly on all five attempts. Entry 27,
+packet 10, reproduced each saved reason 3 pair. Only X and Z of vectors
+20 and 39 differed on attempt one (6.05 and 5.59 mm planar separation).
+Retries also differed at 13, 21, 28 and 38. Puck, timer and countdown agreed.
+
+At tick 35940 all 4158 pairs per captured attempt shared identical target
+bits and multiplier 8. Where inputs differed, both origin and motion
+differed. Each peer repeated its own complete tick trace exactly. Compared
+the first slot-zero origin at each site directly with native_sync.read_native
+XYZ words for the first failure. Both matched exactly on both clients
+(+0xacb280 to vector 20 and +0xad0c19 to vector 39). In the initial 154
+target groups per site only slot zero differed. Positions are near the
+goals, but no exact display goalie match establishes identity. Later tick
+35910 coverage was unequal. Trace the updates producing the initial
+position and motion between native entries 26 and 27. The initiating
+instruction and whether CPU generation causes this remain unresolved.
