@@ -3160,6 +3160,31 @@ struct HeadingSite {
 // CUSA15447 01.00. Each span contains only complete, position-independent
 // instructions with no interior branch targets. Never rewrite running code.
 static HeadingSite heading_sites[] = {
+    {0x3d1446, 8, 0xfffffeb08d29f8c5ULL},
+    {0x3d149d, 6, 0x01cb0579e3c4ULL},
+    {0x3d29fc, 5, 0x880459fac5ULL},
+    {0x3d2a19, 8, 0xc05de2c5c15ffac5ULL},
+    {0x3d2a26, 6, 0xc40479e3c4ULL},
+    {0x3d2a30, 8, 0xfffffeb09d58f8c5ULL},
+    {0x3d2ae0, 7, 0x182c878b41ULL},
+    {0x3d32d1, 6, 0x20fa2179e3c4ULL},
+    {0x3d4c6f, 8, 0xb46d8b443911f8c5ULL},
+    {0x41fdcc, 8, 0xfffffe908529f8c5ULL},
+    {0x420ab9, 8, 0xffffff108511fac5ULL},
+    {0x420b01, 8, 0xfffffeb08d11fac5ULL},
+    {0x420b1a, 8, 0xffffff308511fac5ULL},
+    {0x420b37, 8, 0xffffff109510fac5ULL},
+    {0x420b47, 8, 0xffffff20852878c5ULL},
+    {0x420b7a, 5, 0x344010fac5ULL},
+    {0x420bca, 8, 0xffffff108511fac5ULL},
+    {0x420c02, 8, 0xfffffeb08511fac5ULL},
+    {0x423222, 8, 0xffffff108d5ff2c5ULL},
+    {0x423253, 7, 0xc08548f05d72c5ULL},
+    {0x423fa6, 8, 0xfffffec08529f8c5ULL},
+    {0x4250f8, 5, 0xc15970c1c4ULL},
+    {0x42512c, 8, 0xffffff108d29f8c5ULL},
+    {0x4259ee, 6, 0xc50479e3c4ULL},
+    {0x425ab8, 8, 0xe1024ac894dULL},
     {0x3d7179, 5, 0x30505ce8c5ULL},
     {0x3d71f0, 8, 0xe457d8c5db5ed2c5ULL},
     {0x3d7202, 5, 0x50685ce8c5ULL},
@@ -3178,7 +3203,7 @@ static void PrepareHeadingSites(u64 segment, u64 size) {
         return;
     }
     const auto image = reinterpret_cast<u64>(module->start);
-    if (image + 0x3d7179 < segment || image + 0x7bc75d > segment + size) {
+    if (image + 0x3d1446 < segment || image + 0x7bc75d > segment + size) {
         return;
     }
     for (const auto& site : heading_sites) {

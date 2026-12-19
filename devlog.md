@@ -1356,3 +1356,44 @@ player +78h, +3d697c follows +58h, +3d7145 copies that pointer and
 +3d7155 reads the destination at offset zero. Trace the writes feeding
 that vector before counter 239. The writer, target selection inputs,
 player roles and CPU causality are still open. No gameplay change.
+
+## 2026-12-20 - 0.2.15 opening destination writer
+
+CUSA15447 01.00 on Windows. Local eboot SHA-256
+82ea5a63af999ed18d9800928f980f88b1aba7007aa0b4af94a292a7c2729adc.
+Followed player +78h then +58h. A temporary SimThread data watchpoint
+in a local match identified the stationary store +3cfd18. Filtering
+for motion found +3d4c6f in +3cf110, called from +446264. Both clients
+hit it at counter 256. The X bits matched the heading input. Removed
+the watchpoint before packaging.
+
+Checked the same executable with iced-x86. +41fca0 supplies the point
+and reference at +425ac0 and +425b0a. The path at +420ab9..+420b7a
+builds an optional lateral sample from an amplitude, residue and phase.
++423222 and +423253 bound a lateral input. +4259ee blends two points.
++3d1430 reads +490h and +4b0h, subtracts and normalizes. +3d29fc
+through +3d2a30 scales and limits a distance, projects from the reference
+and then bounds Z before assembly at +3d32d1. +3d4c6f writes the vector
+read at +3d7155. Added 25 instruction signature checks and F8 sampling
+sites. CCD8 keeps selected numeric inputs and intermediates with a mask.
+Only attach upstream data on an exact point and reference match within
+the same side, window and counter. Join CCD7 by exact destination too.
+
++41ff62 loads a table selector. +420beb selects a value by index and
++420c02 saves it. +4231c7 multiplies by 0.0254. In a same-host local
+test the resulting lower limit was -0.3302 m. The unclamped input
+was -1.617861 m. Offline replay from the captured point, reference and
+distance with 13 inches reproduced both destination X values exactly.
+Changing only this bound to 12.5 inches moved X by 12.4342 and 12.4335 mm.
+This is close to the 0.2.14 gaps but does not reproduce them exactly.
+The earlier reports lack the limit, sample and point. Check all three
+before attributing any difference to selection, CPU or game state.
+
+Tested two local clients from the final candidate through the launcher
+package store (fresh and upgrade from 0.2.14), F8 at the menu. Both
+selected index 1 and 13 inches at onset. All 60 writes passed selected
+float32 checks. The two sides matched the first heading inputs, 239
+shared step ends agreed per side and all 56 paired native checks agreed.
+One unmatched native entry. Tested one-bit changes, missing and duplicate
+writes, two synthetic windows and the original 0.2.14 pair. Mixed CPU
+testing remains open. No gameplay or sync changes.

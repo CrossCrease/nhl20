@@ -8,6 +8,10 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.15 - Trace how movement targets are calculated at puck drop
+
+- F8 captures the source vectors, distance limits and destination used for opening movement near both goals. Paired reports help locate differences before the heading calculation. The faceoff loop can still occur.
+
 - Documented the first target difference and its effect on opening movement in paired 0.2.14 reports.
 
 - Recorded the packaged 0.2.14 heading trace check and a prediction to test with paired reports.
