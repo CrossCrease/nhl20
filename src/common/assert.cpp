@@ -17,7 +17,7 @@
 #error "Missing Crash() implementation for target CPU architecture."
 #endif
 
-static std::string g_assert_location = "unknown";
+static thread_local std::string g_assert_location = "unknown";
 
 void assert_fail_location(const char* file, int line) {
     std::string_view path = file ? file : "";

@@ -33,13 +33,32 @@ public:
         size_ = 0;
     }
 
+    void WriteDiagnostic(std::string_view text, bool essential) try {
+        std::lock_guard lock{this->mutex_};
+        if (!essential && limit_ != UNLIMITED_SIZE && size_ >= limit_) {
+            return;
+        }
+        spdlog::memory_buf_t line;
+        line.append(text.data(), text.data() + text.size());
+        line.push_back('\n');
+        file_.write(line);
+        file_.flush();
+        size_ += line.size();
+    } catch (const spdlog::spdlog_ex&) {
+        // A full disk must not turn a periodic status write into a runtime crash.
+    }
+
 protected:
     void sink_it_(const spdlog::details::log_msg& msg) override {
-        if (limit_ == UNLIMITED_SIZE || size_ < limit_ || msg.log_level == spdlog::level::critical) {
+        if (limit_ == UNLIMITED_SIZE || size_ < limit_ ||
+            msg.log_level == spdlog::level::critical) {
             spdlog::memory_buf_t formatted;
             this->formatter_->format(msg, formatted);
             file_.write(formatted);
             size_ += formatted.size();
+            if (msg.log_level == spdlog::level::critical) {
+                file_.flush();
+            }
         }
     }
 

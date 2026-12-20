@@ -107,6 +107,12 @@ Discord Rich Presence shows NHL 20, the cover with a CrossCrease logo badge and 
 
 Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses this name even with separate title logs enabled. A normal game session replaces startup output. Append mode keeps it and adds a hardware header for each launch. A failed hardware query reports `unavailable`.
 
+Look for the latest `Runtime:` line when diagnosing a hang. It gives UTC time, elapsed seconds, the NHL 20 build, game ID and version, CPU, selected Vulkan GPU and driver, window and readback settings, graphics memory usage and budget in bytes, and counters for texture cleanup and save mounts. These fields appear as each subsystem starts. Zero budget means no budget was reported. Mounts include reads and do not prove a save completed.
+
+Startup summaries bypass log filters and the size cap. Progress samples are flushed about every 10 seconds until the log reaches its size limit. A forced close can lose the last interval. If an appended log was trimmed for a report, use the newest summary for current hardware.
+
+When the runtime catches a crash, `user/log/crash.txt` also records a compact snapshot without hardware names. Windows adds the thread ID and, for assertions, stack offsets relative to the runtime executable when available. Resolve offsets against the exact build. An external termination can leave only the start program's exit marker. The launcher still lets you review the report and choose whether to include the log.
+
 CrossCrease replaces detected host paths and the remainder of that line with `<path>` before writing runtime and launch logs. This covers paths with spaces. The game can still report virtual paths such as `/app0/eboot.bin`. Older files and previous entries kept by append mode are unchanged. Review old logs before sharing them.
 
 ## Online Versus routing

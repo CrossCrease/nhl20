@@ -1559,3 +1559,22 @@ come from the failing match. Other CPU pairings remain unverified.
 - #59 matched CreateFileMapping2 failure at v0.2.2 address_space.cpp:225. Windows refused the committed backing store. Correct the inherited title and return the original resource error after the memory dialog. Forced extra_dmem_in_mbytes 1000000 in isolated data showed the NHL 20 dialog, exit 1455, no runtime crash file. The start wrapper can still report a nonzero exit.
 - #60 and #61 on v0.2.3 ended with 0xcfffffff without a runtime exception. Startup warnings alone cannot locate a hang. Obtain the last responsive screen and thread stacks during a repeat on current main.
 - tools/build_windows.ps1 Release passed. Offline CUSA15447 01.00, 1280x720 pad pipe, RTX 5090, remained responsive at 36 seconds and accepted window close. No full match or save reproduction.
+
+## 2026-12-20 — Be A Pro pressure retest on 412d8ee5
+
+Windows, RTX 5090, CUSA15447 01.00 offline, 1280x720 pad pipe, isolated test profile and fresh Pittsburgh career. Used tools/build_windows.ps1 Release. For the diagnostic executable only, set trigger_gc_memory to 0, pressure_gc_memory to 1 byte and critical_gc_memory to UINT64_MAX in GarbageCollectImages. This forces the normal pressured pass without physical VRAM exhaustion. Counted download candidates with a tracked range before UntrackImage and DownloadImageMemory calls in that pass every 120 ticks. Kept the page assertions enabled. Restored source and rebuilt the standard executable.
+
+My Pro > Edit Player > Details > Preferred Jersey Number, then Continue > Save Changes, followed by Save & Exit. First edit 21 to 23 persisted after Continue from the main menu. Second edit 23 to 26 persisted after closing the process and reopening the career in the standard build. Verified in Details, since the assigned roster number can differ. The career DATA file was rewritten on both exits. Across the two editor saves the sampled tracked counts increased 127 to 129 and 167 to 169, with downloads 127 to 129 and 164 to 166 respectively. Last sample at tick 13080 had 185 tracked candidates and 182 downloads. No assertion or crash. The ordinary build had no diagnostic output.
+
+Pass for these save and reload flows. Counters establish path coverage, not simultaneous access to the same texture. No pre-fix game reproduction or test on the original GPU. The link to the reported assertion remains plausible but unconfirmed.
+
+## 2026-12-20 — NHL 20 runtime diagnostics on ae8fb4fe
+
+Traced main.cpp hardware setup, Emulator::Run, Log::Switch, the file sink, assertion and exception writers, and the launcher report reader. Normal log truncation removed startup lines and the default warning filter hid device and game information. A crash marker can arrive without a log. The launcher can prepend an older hardware header to a trimmed append log.
+
+Write and flush startup and guest summaries directly, repeat current CPU and selected Vulkan information with progress every ten seconds up to the configured cap. Sample the texture collector's current usage, budget, pressure threshold and cumulative work alongside successful SaveData mounts and unmounts. No save names. Removed argument and environment value dumps. Crash markers flush their original fields first, then add a hardware-name-free snapshot, Windows thread ID and assertion offsets inside the runtime. Assertion locations are per thread.
+
+Windows Release build via tools/build_windows.ps1. Isolated offline CUSA15447 01.00 launches on RTX 5090 with separate logs kept nhl20_log.txt. Normal replaced the sentinel, append with *:off kept both headers and the latest sample survived forced termination. A one-byte cap kept startup through guest execution. Invalid synthetic PSF triggered an assertion with five runtime offsets and a 426-byte marker. Checked the launcher origin/main Reports.cs reader and scrubber on an oversized synthetic append log with a stale header and the real latest summary. Current CPU, selected GPU, driver and counters survived. Tested the runtime redactor and launcher scrubber with drive, UNC, Wine, Unix, escaped, spaced and multiline paths.
+
+No live report submission. A killed process cannot write a stack, and a delayed sample, full disk or missing attachment can still limit diagnosis. Use the exact runtime binary for stack offsets. No native Linux or Wine run.
+A separate offline startup with a disposable profile recorded two mounts and two unmounts at 30 seconds.
