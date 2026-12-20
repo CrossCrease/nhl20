@@ -10,6 +10,7 @@
 #include <tuple>
 #include <xxhash.h>
 
+#include "common/runtime_diagnostics.h"
 #include "common/assert.h"
 #include "common/debug.h"
 #include "common/div_ceil.h"
@@ -75,6 +76,7 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
         trigger_gc_memory = 0;
         pressure_gc_memory = DEFAULT_PRESSURE_GC_MEMORY;
         critical_gc_memory = DEFAULT_CRITICAL_GC_MEMORY;
+        Common::Log::runtime_counters.pressure_threshold.store(pressure_gc_memory);
         return;
     }
 
@@ -95,6 +97,8 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
         std::max<s64>(std::min(device_local_memory - min_vacancy_critical, min_spacing_critical),
                       min_critical_floor));
     trigger_gc_memory = static_cast<u64>((device_local_memory - mem_threshold) / 2);
+    Common::Log::runtime_counters.budget.store(device_local_memory);
+    Common::Log::runtime_counters.pressure_threshold.store(pressure_gc_memory);
 }
 
 TextureCache::~TextureCache() = default;
@@ -1165,6 +1169,12 @@ void TextureCache::GarbageCollectImages() {
     if (instance.CanReportMemoryUsage()) {
         total_used_memory = instance.GetDeviceMemoryUsage();
     }
+    auto& counters = Common::Log::runtime_counters;
+    counters.ticks.store(gc_tick + 1, std::memory_order_relaxed);
+    counters.texture_bytes.store(total_used_memory, std::memory_order_relaxed);
+    if (total_used_memory >= pressure_gc_memory) {
+        counters.pressure_ticks.fetch_add(1, std::memory_order_relaxed);
+    }
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
@@ -1254,6 +1264,7 @@ void TextureCache::GarbageCollectImages() {
         buffer_cache.ReadEdgeImagePages(slot_images[image_id]);
     }
     for (const auto& image_id : download_queue) {
+        counters.downloads.fetch_add(1, std::memory_order_relaxed);
         DownloadImageMemory(image_id, DownloadMemoryFlags::DiscardBufferCache);
     }
 
