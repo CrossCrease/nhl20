@@ -363,6 +363,7 @@ namespace CrossCrease.Nhl20
                 }
                 environment["SDL_WINDOW_ACTIVATE_WHEN_SHOWN"] = "0";
                 environment["SDL_WINDOW_ACTIVATE_WHEN_RAISED"] = "0";
+                environment["CROSSCREASE_NHL20_RELAY_ONLY"] = "1";
                 environment["SHADPS4_ENABLE_IPC"] = "false";
                 environment["SHADPS4_PAD_PIPE"] = "true";
                 environment["SHADPS4_BUFFER_READBACK_KIB"] = "128";

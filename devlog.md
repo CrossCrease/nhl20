@@ -1,5 +1,19 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-20 - Relay-only Online Versus
+
+Based on 98441e4c. The Windows online start program and development script
+enable a guest UDP allowlist for the advertised relay sites. This blocks
+local discovery and direct game datagrams. The signed-in client polls both
+sites independently of native QoS and submits five measurements per site.
+Requires coordinated server and runtime rollout.
+
+Built the runtime and start program on Windows. Two isolated PS4 CUSA15447
+01.00 launches through the online script signed in, measured both local
+sites, joined Competitive and reached the opening faceoff. Both directions
+showed increasing relay packet counts. This check covers local match setup
+and early play. Internet latency and a full game remain unverified.
+
 ## 2026-12-19 — Live rink positions on PS4 1.00
 
 An offline report showed a stationary puck followed by a 17 m jump while the
