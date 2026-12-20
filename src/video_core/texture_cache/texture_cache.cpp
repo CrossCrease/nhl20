@@ -1066,11 +1066,11 @@ void TextureCache::TrackImage(ImageId image_id) {
     }
     const auto image_begin = image.info.guest_address;
     const auto image_end = image.info.guest_address + image.info.guest_size;
+    std::scoped_lock lk{image.mutex};
     if (image_begin == image.track_addr && image_end == image.track_addr_end) {
         return;
     }
 
-    std::scoped_lock lk{image.mutex};
     if (image.IsUntracked()) {
         page_manager.UpdatePageWatchers(image_begin, image.info.guest_size, PageOp::Track);
     } else {
@@ -1186,6 +1186,7 @@ void TextureCache::GarbageCollectImages() {
         if (num_deletions == 0) {
             return true;
         }
+        std::unique_lock lock{image.mutex};
         // An edge write means the guest reused the memory, so the image is freed without download.
         MarkDirtyIfEdgesModified(image);
         const bool download = image.HasGpuValidData();
@@ -1194,9 +1195,10 @@ void TextureCache::GarbageCollectImages() {
         }
         --num_deletions;
         const auto image_id = slot_images.GetSlotId(image);
+        UntrackImage(image_id);
+        lock.unlock();
+        UnregisterImage(image_id);
         if (download) {
-            UntrackImage(image_id);
-            UnregisterImage(image_id);
             if (image.gpu_hash != 0) {
                 buffer_cache.ReadMemory(image.info.guest_address, image.info.guest_size, false,
                                         true, true);
@@ -1205,7 +1207,7 @@ void TextureCache::GarbageCollectImages() {
                 download_queue.push_back(image_id);
             }
         } else {
-            FreeImage(image_id);
+            DeleteImage(image_id);
         }
         if (total_used_memory < critical_gc_memory) {
             if (aggresive) {
