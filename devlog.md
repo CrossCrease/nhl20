@@ -1,5 +1,10 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-20 - Runtime 0.2.17
+
+Release from 0aaec649. See the Be A Pro pressure retest and runtime diagnostics checks below.
+The texture race is fixed. The original crash had no attached log to confirm its exact cause.
+
 ## 2026-12-20 - Runtime 0.2.16
 
 Coordinated relay release for both players. See the two-client checks below.

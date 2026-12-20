@@ -9,8 +9,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.9** fixes live rink broadcasts where skaters appeared ahead of the play
-> and the puck froze or jumped during passes and clears.
+> **CrossCrease NHL 20 0.2.17** fixes a crash during graphics memory cleanup, clarifies
+> low-memory startup errors and adds more detail to crash reports.
 >
 > If Online Versus keeps repeating the opening faceoff, first make sure both
 > players have selected the same **Game Style**. If it still happens, follow
