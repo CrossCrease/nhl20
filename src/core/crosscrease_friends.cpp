@@ -3,7 +3,10 @@
 
 #include "core/crosscrease_friends.h"
 
+#include <array>
 #include <chrono>
+#include <thread>
+#include "core/net/relay_policy.h"
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -70,7 +73,67 @@ std::string DiscordActivity(bool names) {
     return reply.status == 200 ? reply.body.dump() : std::string{};
 }
 
+static int MeasureRelay(u32 ip) {
+    namespace Host = Core::Net::Host;
+    using namespace std::chrono;
+    Host::Error error{};
+    const auto socket = Host::CreateSocket(AF_INET, SOCK_DGRAM, IPPROTO_UDP, &error);
+    if (socket == Host::InvalidSocket) {
+        return 0;
+    }
+    sockaddr_in endpoint{};
+    endpoint.sin_family = AF_INET;
+    endpoint.sin_port = htons(32321);
+    endpoint.sin_addr.s_addr = htonl(ip);
+    Host::WakeHandle wake;
+    int result = 0;
+    if (wake.Valid() && Host::Connect(socket, reinterpret_cast<sockaddr*>(&endpoint),
+                                      sizeof(endpoint)) == Host::Error::Ok) {
+        const auto start = Host::Clock::now();
+        const std::array<u64, 2> packet{0x30324343, static_cast<u64>(start.time_since_epoch().count())};
+        std::array<u64, 2> response{};
+        if (Host::SendTo(socket, packet.data(), sizeof(packet), 0, nullptr, 0).error == Host::Error::Ok &&
+            Host::WaitOne(socket, Host::Readable, wake, start + milliseconds(600)) == Host::WaitResult::Ready &&
+            Host::RecvFrom(socket, response.data(), sizeof(response), 0, nullptr, nullptr).value ==
+                sizeof(response) && response == packet) {
+            result = 1 + static_cast<int>(duration_cast<milliseconds>(Host::Clock::now() - start).count());
+        }
+    }
+    Host::CloseSocket(socket);
+    return result;
+}
+
+static void MeasureRoutes() {
+    using namespace Core::Net::Relay;
+    using namespace std::chrono_literals;
+    for (;;) {
+        auto reply = Post({{"op", "relay_sites"}}, 3s);
+        if (reply.status != 200 || !reply.body["eu"].is_number_unsigned() ||
+            !reply.body["na"].is_number_unsigned()) {
+            std::this_thread::sleep_for(2s);
+            continue;
+        }
+        const u32 eu = reply.body["eu"].get<u32>();
+        const u32 na = reply.body["na"].get<u32>();
+        primary.store(eu);
+        regional.store(na);
+        Json samples = {{"op", "relay_samples"}, {"eu", Json::array()}, {"na", Json::array()}};
+        for (int i = 0; i < 5; ++i) {
+            samples["eu"].push_back(MeasureRelay(eu));
+            if (na) {
+                samples["na"].push_back(MeasureRelay(na));
+            }
+            std::this_thread::sleep_for(100ms);
+        }
+        Post(samples, 3s);
+        std::this_thread::sleep_for(30s);
+    }
+}
+
 void Start() {
+    if (Core::Net::Relay::Enabled()) {
+        std::thread(MeasureRoutes).detach();
+    }
     CrossCrease::FriendsPanel::Host host;
     host.game = "nhl20";
     host.modes = {{"casual", "Casual"}, {"competitive", "Competitive"}};

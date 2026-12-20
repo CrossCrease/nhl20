@@ -109,6 +109,14 @@ Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses th
 
 CrossCrease replaces detected host paths and the remainder of that line with `<path>` before writing runtime and launch logs. This covers paths with spaces. The game can still report virtual paths such as `/app0/eboot.bin`. Older files and previous entries kept by append mode are unchanged. Review old logs before sharing them.
 
+## Online Versus routing
+
+This development build requires a matching CrossCrease NHL 20 server and
+updated runtimes on both sides. Launch online through CrossCrease. Each player
+measures the available relay sites automatically. The server chooses a route
+at matchmaking and keeps it for the match. If no route works, matchmaking
+stops. Allow outbound UDP 32321 and 22000-22127 to the relay sites.
+
 ## Repeated Online Versus faceoffs
 
 **Select the same Game Style on both PCs** before starting another match.
