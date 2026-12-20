@@ -210,7 +210,7 @@ struct AddressSpace::Impl {
                 // limit (RAM plus page file) is nearly used up. Tell the player what to do
                 // instead of ending with a bare assertion.
                 const std::string text = fmt::format(
-                    "NHL 17 could not start: Windows does not have enough memory left for it.\n\n"
+                    "NHL 20 could not start: Windows does not have enough memory left for it.\n\n"
                     "The game needs about {:.1f} GB of memory (RAM plus page file).\n\n"
                     "- Close other programs, and wait a moment if a game window that froze is "
                     "still closing.\n"
@@ -219,8 +219,9 @@ struct AddressSpace::Impl {
                     "memory > \"Automatically manage paging file size\".\n\n"
                     "Then press Play again.",
                     static_cast<double>(BackingSize) / (1024.0 * 1024.0 * 1024.0));
-                MessageBoxA(nullptr, text.c_str(), "CrossCrease NHL 17",
+                MessageBoxA(nullptr, text.c_str(), "CrossCrease NHL 20",
                             MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+                ExitProcess(error);
             }
             ASSERT_MSG(false, "{}", error_msg);
         }
