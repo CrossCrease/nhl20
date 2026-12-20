@@ -8,7 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- Fixed a race that could close NHL 20 when the graphics cache freed a texture while the game was writing to it (possible cause of report #78).
+- Fixed a race that could close NHL 20 when the graphics cache freed a texture while the game was writing to it (possible cause of report #78). Verified two Be A Pro jersey preference saves and reloads with forced texture cleanup.
 - Low-memory startup failures now identify NHL 20 and return the Windows error after showing recovery steps (report #59).
 
 ## 0.2.16 - Online Versus chooses a relay route using both players’ ping
