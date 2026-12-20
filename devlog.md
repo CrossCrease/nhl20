@@ -1,5 +1,23 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-20 - Runtime 0.2.16
+
+Coordinated relay release for both players. See the two-client checks below.
+
+## 2026-12-20 - Relay-only Online Versus
+
+Based on 98441e4c. The Windows online start program and development script
+enable a guest UDP allowlist for the advertised relay sites. This blocks
+local discovery and direct game datagrams. The signed-in client polls both
+sites independently of native QoS and submits five measurements per site.
+Requires coordinated server and runtime rollout.
+
+Built the runtime and start program on Windows. Two isolated PS4 CUSA15447
+01.00 launches through the online script signed in, measured both local
+sites, joined Competitive and reached the opening faceoff. Both directions
+showed increasing relay packet counts. This check covers local match setup
+and early play. Internet latency and a full game remain unverified.
+
 ## 2026-12-19 — Live rink positions on PS4 1.00
 
 An offline report showed a stationary puck followed by a 17 m jump while the
@@ -1417,3 +1435,43 @@ shared step ends agreed per side and all 56 paired native checks agreed.
 One unmatched native entry. Tested one-bit changes, missing and duplicate
 writes, two synthetic windows and the original 0.2.14 pair. Mixed CPU
 testing remains open. No gameplay or sync changes.
+
+## 2026-12-20 - 0.2.15 mixed CPU opening split follows Game Style
+
+Windows CUSA15447 01.00, identical runtime and game hashes. One paired
+F8 session at 60 and 120 Hz respectively. Used compare_faceoff.py and
+read_targets on the first two opening windows. At counter 229 on both
+sides, the sample inputs, scaled sample and raw lateral input matched
+exactly. The first observed split on the traced path is the limit index.
+All 40 writes on one client used index 1 (13 inches), all 40 on the
+other used index 2 (12.5 inches). All 80 passed the selected arithmetic
+checks. Both raw inputs were beyond the negative limit. First destination
+X differed by 12.4290 to 12.4300 mm and headings by about 0.755 degrees.
+
+Checked the same local game executable with iced-x86. +cce3fd refers
+to NHL::GameData::Tweak, +cce413 obtains the typed object and +cce426
+stores its pointer at +6257740. +247836e registers the field named
+Tweak_GameStyleTweakSetting (ID 8b6h). +24783bb and +468450e use the same
+field identifier 1b9230b3h. The latter path initializes the pointer at
++678h, base index at +690h and stride at +698h (+468458a..+46845ad).
++41ff40..+41ff62 reads element zero into R13. +420beb uses that value
+to select the limit. This identifies the in-memory Game Style setting.
+The menu mapping and the code that chose different values are unverified.
+
+Replayed the projection with float32 rounding both ways on both sides
+and both attempts. Substituting only the other limit left 3.73 to 4.86
+micrometres of X error. Using the other point as well reproduced the
+other destination X bit for bit. Do not patch just the lateral cap.
+read_native reproduced 230 records. The first 22 pairs each attempt
+agreed including raw inputs. All five saved reason 3 failures matched
+entry 23, packet 230. In offline replay matching vectors 19 and 40
+restored equality in four attempts. Attempt five also differed at 25.
+
+## 2026-12-20 - Matching Game Style stopped the Online Versus loop
+
+The tester confirmed that the two players changed only Game Style to
+match. They kept their respective 60 and 120 fps settings. The opening
+faceoff stopped repeating on the same pair of PCs. This isolates Game
+Style as the effective workaround in this retest. The evidence for the
+successful run is the tester's confirmation. The numeric indices above
+come from the failing match. Other CPU pairings remain unverified.
