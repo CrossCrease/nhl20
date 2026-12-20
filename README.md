@@ -111,7 +111,7 @@ CrossCrease replaces detected host paths and the remainder of that line with `<p
 
 ## Online Versus routing
 
-This development build requires a matching CrossCrease NHL 20 server and
+Version 0.2.16 requires a matching CrossCrease NHL 20 server and
 updated runtimes on both sides. Launch online through CrossCrease. Each player
 measures the available relay sites automatically. The server chooses a route
 at matchmaking and keeps it for the match. If no route works, matchmaking

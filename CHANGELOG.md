@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.16 - Online Versus chooses a relay route using both players’ ping
+
 - Measure both relay sites for Online Versus and block direct gameplay UDP on online launches. Requires the matching CrossCrease NHL 20 server.
 
 - Documented how matching Game Style stopped the Online Versus faceoff loop in a 0.2.15 retest with different frame rates.

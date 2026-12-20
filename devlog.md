@@ -1,5 +1,9 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-20 - Runtime 0.2.16
+
+Coordinated relay release for both players. See the two-client checks below.
+
 ## 2026-12-20 - Relay-only Online Versus
 
 Based on 98441e4c. The Windows online start program and development script
