@@ -7,8 +7,9 @@
 #include <iostream>
 #include <mutex>
 #include <stop_token>
-#include <thread>
 #include <string>
+#include <thread>
+#include <fmt/chrono.h>
 #include <fmt/std.h>
 #include <spdlog/sinks/async_sink.h>
 #include <spdlog/sinks/dup_filter_sink.h>
@@ -35,6 +36,8 @@ using spdlog_stdout = spdlog::sinks::stdout_color_sink_mt;
 #include "common/logging/log.h"
 #include "common/logging/log_file_sink.h"
 #include "common/path_util.h"
+#include "common/runtime_diagnostics.h"
+#include "common/scm_rev.h"
 #include "common/thread.h"
 #include "common/types.h"
 #include "core/emulator_settings.h"
@@ -57,8 +60,12 @@ static void FlushThread(std::stop_token stop) {
     std::mutex mutex;
     std::condition_variable_any cv;
     std::unique_lock lock{mutex};
+    unsigned seconds = 0;
     while (!stop.stop_requested()) {
         cv.wait_for(lock, stop, std::chrono::seconds(1), [] { return false; });
+        if (++seconds % 10 == 0 && !stop.stop_requested()) {
+            g_shad_file_sink->WriteDiagnostic(RuntimeSnapshot(false), false);
+        }
         Flush();
     }
 }
@@ -118,6 +125,70 @@ static std::string_view RedactPaths(std::string_view message, std::string& clean
     }
     clean.append(message.substr(start));
     return clean;
+}
+
+static std::recursive_mutex context_mutex;
+static std::string game_context = "stage=startup";
+static std::string cpu_context;
+static std::string device_context;
+static bool guest_started = false;
+static const auto started = std::chrono::steady_clock::now();
+
+std::string RuntimeSnapshot(bool crash) {
+    using namespace std::chrono;
+    const auto now = floor<seconds>(system_clock::now());
+    const auto elapsed = duration_cast<seconds>(steady_clock::now() - started).count();
+    const auto& c = runtime_counters;
+    std::string context = "context=busy";
+    // A fault can interrupt the thread that was publishing these fields.
+    if (std::unique_lock lock{context_mutex, std::try_to_lock}; lock) {
+        context = guest_started ? "stage=guest " + game_context : game_context;
+        if (!crash) {
+            context += cpu_context;
+            context += device_context;
+        }
+    }
+    return fmt::format(
+        "Runtime: {:%Y-%m-%dT%H:%M:%SZ} uptime_s={} nhl20={} {} "
+        "gc_ticks={} gpu_bytes={} budget_bytes={} pressure_at={} pressure_ticks={} downloads={} "
+        "save_mounts={} save_unmounts={}",
+        now, elapsed, g_scm_desc, context, c.ticks.load(), c.texture_bytes.load(), c.budget.load(),
+        c.pressure_threshold.load(), c.pressure_ticks.load(), c.downloads.load(), c.mounts.load(),
+        c.unmounts.load());
+}
+
+void RecordGame(std::string_view id, std::string_view version) {
+    const auto valid = [](std::string_view value) {
+        return !value.empty() && value.size() <= 16 &&
+               value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.") == value.npos;
+    };
+    {
+        std::lock_guard lock{context_mutex};
+        game_context =
+            fmt::format("title={} app={} readbacks={} vblank={} window={}x{}",
+                        valid(id) ? id : "unknown", valid(version) ? version : "unknown",
+                        EmulatorSettings.GetReadbacksMode(), EmulatorSettings.GetVblankFrequency(),
+                        EmulatorSettings.GetWindowWidth(), EmulatorSettings.GetWindowHeight());
+    }
+    g_shad_file_sink->WriteDiagnostic(RuntimeSnapshot(false), true);
+}
+
+void RecordDevice(std::string_view model, std::string_view driver, std::string_view api) {
+    const auto text = fmt::format(" selected_gpu={} driver={} vulkan={}", model, driver, api);
+    std::string clean;
+    {
+        std::lock_guard lock{context_mutex};
+        device_context = RedactPaths(text, clean);
+    }
+    g_shad_file_sink->WriteDiagnostic(RuntimeSnapshot(false), true);
+}
+
+void RecordGuestStart() {
+    {
+        std::lock_guard lock{context_mutex};
+        guest_started = true;
+    }
+    g_shad_file_sink->WriteDiagnostic(RuntimeSnapshot(false), true);
 }
 
 void VLog(Class log_class, Level level, const char* file, int line, const char* func,
@@ -202,12 +273,18 @@ void Setup(std::string_view filename, std::string_view header) {
 
     g_console_sink->set_pattern("%^%v%$");
 
-    // Setup file
+    // A report may contain only the tail of an appended log and an older hardware header.
+    if (header.starts_with("CPU: ")) {
+        const auto line = header.substr(0, header.find_first_of("\r\n"));
+        const auto cpu = line.substr(5);
+        cpu_context = fmt::format(" cpu={}", cpu.substr(0, cpu.find_last_not_of(" \t") + 1));
+    }
 
     g_shad_file_sink = std::make_shared<LogFileSink>(
         (GetUserPath(Common::FS::PathType::LogDir) / filename).string(), header);
     g_shad_file_sink->set_pattern("%^%v%$");
 
+    g_shad_file_sink->WriteDiagnostic(RuntimeSnapshot(false), true);
     UpdateSinks();
 
     if (!g_flush_thread.joinable()) {
