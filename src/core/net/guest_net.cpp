@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -15,6 +16,7 @@
 #include "core/desync.h"
 #include "core/net/guest_net.h"
 #include "core/net/p2p_transport.h"
+#include "core/net/relay_policy.h"
 
 namespace Core::Net {
 
@@ -694,6 +696,9 @@ NetResult SocketConnect(s32 id, const sockaddr* addr, socklen_t len) {
     if (s->listening) {
         return NetResult::Fail(Error::OpNotSupp);
     }
+    if (s->type == SOCK_DGRAM && Relay::Enabled() && !Relay::Allowed(addr, len)) {
+        return NetResult::Fail(Error::Acces);
+    }
     if (s->nonblocking) {
         if (ConsumePendingAbort(*s, Side::Send)) {
             return NetResult::Fail(AbortedError);
@@ -795,6 +800,9 @@ NetResult SocketSendTo(s32 id, const void* buf, size_t len, int host_flags, bool
         if (ConsumePendingAbort(*s, Side::Send)) {
             return NetResult::Fail(AbortedError);
         }
+        if (s->type == SOCK_DGRAM && Relay::Enabled() && addr && !Relay::Allowed(addr, addr_len)) {
+            return NetResult::Ok(static_cast<s64>(len));
+        }
         if (IsLimitedBroadcast(addr, addr_len) && !BroadcastAllowed(s->native)) {
             // FreeBSD gives EACCES without SO_BROADCAST. macOS would say EHOSTUNREACH.
             return NetResult::Fail(Error::Acces);
@@ -837,9 +845,26 @@ NetResult SocketRecvFrom(s32 id, void* buf, size_t len, int host_flags, bool don
     auto* bytes = static_cast<u8*>(buf);
     return ReceiveAll(len, blocking && waitall && s->type == SOCK_STREAM, [&](size_t got) {
         return RunBlocking(*s, Side::Recv, Host::Readable, deadline, blocking, [&] {
-            const auto io =
-                Host::RecvFrom(s->native, bytes + got, len - got, host_flags,
-                               got == 0 ? addr : nullptr, got == 0 ? addr_len : nullptr);
+            const bool restricted = s->type == SOCK_DGRAM && Relay::Enabled();
+            sockaddr_storage source{};
+            auto* sender = reinterpret_cast<sockaddr*>(&source);
+            socklen_t size = sizeof(source);
+            const auto io = Host::RecvFrom(s->native, bytes + got, len - got, host_flags,
+                                           restricted ? sender : (got == 0 ? addr : nullptr),
+                                           restricted ? &size : (got == 0 ? addr_len : nullptr));
+            if (restricted && io.error == Error::Ok) {
+                if (!Relay::Allowed(sender, size)) {
+                    if (host_flags & MSG_PEEK) {
+                        Host::RecvFrom(s->native, bytes + got, len - got, host_flags & ~MSG_PEEK,
+                                       nullptr, nullptr);
+                    }
+                    return NetResult::Fail(Error::WouldBlock);
+                }
+                if (addr && addr_len) {
+                    std::memcpy(addr, sender, std::min(*addr_len, size));
+                    *addr_len = size;
+                }
+            }
             if (s->type == SOCK_DGRAM && io.error == Error::Ok && !(host_flags & MSG_PEEK) &&
                 CrossCrease::Desync::armed.load()) {
                 CrossCrease::Desync::Datagram('r', bytes + got, io.value);

@@ -12,9 +12,9 @@ playing it as well as CrossCrease NHL 17, online included.
 > **CrossCrease NHL 20 0.2.9** fixes live rink broadcasts where skaters appeared ahead of the play
 > and the puck froze or jumped during passes and clears.
 >
-> If Online Versus
-> keeps repeating the opening faceoff, both players can press **F8 at the main menu**
-> before a match. See [the report instructions](#repeated-online-versus-faceoffs).
+> If Online Versus keeps repeating the opening faceoff, first make sure both
+> players have selected the same **Game Style**. If it still happens, follow
+> [the F8 report instructions](#repeated-online-versus-faceoffs).
 > The cause of the mixed-CPU loop is still under investigation.
 
 ## Frame rate
@@ -109,9 +109,22 @@ Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses th
 
 CrossCrease replaces detected host paths and the remainder of that line with `<path>` before writing runtime and launch logs. This covers paths with spaces. The game can still report virtual paths such as `/app0/eboot.bin`. Older files and previous entries kept by append mode are unchanged. Review old logs before sharing them.
 
+## Online Versus routing
+
+Version 0.2.16 requires a matching CrossCrease NHL 20 server and
+updated runtimes on both sides. Launch online through CrossCrease. Each player
+measures the available relay sites automatically. The server chooses a route
+at matchmaking and keeps it for the match. If no route works, matchmaking
+stops. Allow outbound UDP 32321 and 22000-22127 to the relay sites.
+
 ## Repeated Online Versus faceoffs
 
-Both players should use the Windows launcher, NHL 20 1.00 and 60 fps. Press **F8**
+**Select the same Game Style on both PCs** before starting another match.
+Matching this setting alone stopped the loop in a test with one player
+at 60 fps and the other at 120 fps.
+
+If the problem continues, collect reports with both players using the
+Windows launcher, NHL 20 1.00 and 60 fps for comparison. Press **F8**
 once at the main menu on each PC. Dismiss the confirmation, then play one match.
 If the faceoff repeats, let it happen twice and close NHL 20 normally. Choose **Yes**
 after exit to run the CPU checks, then save the JSON. Share both reports privately

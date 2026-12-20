@@ -102,10 +102,12 @@ try {
     $user.shadnet_enabled = $true
     $users | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $usersPath
     $env:SHADPS4_SHADNET_PASSWORD = $(if ($Password) { $Password } else { 'local-only' })
+    $env:CROSSCREASE_NHL20_RELAY_ONLY = '1'
     $process = & (Join-Path $scriptDirectory 'run_nhl20_game.ps1') -Game $Game -RuntimeDirectory $runtimePath -DataDirectory $dataPath `
         -Label 'online' -NetworkHostOverridesJson $hostOverrides -HttpHostOverridesJson $httpOverrides -PatchFile $patchPath -BaseOnly:$BaseOnly `
         -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances `
         -NetworkCaptureDirectory $(if ($env:NHL20_NET_CAPTURE) { Join-Path $session 'net' } else { '' })
+    Remove-Item Env:\CROSSCREASE_NHL20_RELAY_ONLY -ErrorAction SilentlyContinue
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue
     $Password = ''
     $gameProcess = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
@@ -126,6 +128,7 @@ try {
         }
     }
 } finally {
+    Remove-Item Env:\CROSSCREASE_NHL20_RELAY_ONLY -ErrorAction SilentlyContinue
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue
     Copy-Item -LiteralPath $configBackup -Destination $configPath -Force
     Copy-Item -LiteralPath $usersBackup -Destination $usersPath -Force
