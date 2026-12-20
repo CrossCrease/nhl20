@@ -1552,3 +1552,10 @@ faceoff stopped repeating on the same pair of PCs. This isolates Game
 Style as the effective workaround in this retest. The evidence for the
 successful run is the tester's confirmation. The numeric indices above
 come from the failing match. Other CPU pairings remain unverified.
+
+## 2026-12-20 — Windows crash triage on 1fcf2f2f
+
+- Checked v0.2.4 page_manager.cpp:84 for #78. Removing a write watcher at zero aborts. No attached runtime log or stack identifies the caller. In texture_cache.cpp the GC download path could inspect and remove the same tracked range concurrently with InvalidateMemory. Lock the image through the edge check, download decision and untrack, then release before unregister and readback. Also guard TrackImage's range check. Retain the assertion. A one-watcher model interleaving snapshot, decrement and clear for two removers allowed underflow in 18 of 20 schedules before locking and neither serialized order afterwards. This models the race only. Recheck Be A Pro saves under GPU memory pressure on affected hardware.
+- #59 matched CreateFileMapping2 failure at v0.2.2 address_space.cpp:225. Windows refused the committed backing store. Correct the inherited title and return the original resource error after the memory dialog. Forced extra_dmem_in_mbytes 1000000 in isolated data showed the NHL 20 dialog, exit 1455, no runtime crash file. The start wrapper can still report a nonzero exit.
+- #60 and #61 on v0.2.3 ended with 0xcfffffff without a runtime exception. Startup warnings alone cannot locate a hang. Obtain the last responsive screen and thread stacks during a repeat on current main.
+- tools/build_windows.ps1 Release passed. Offline CUSA15447 01.00, 1280x720 pad pipe, RTX 5090, remained responsive at 36 seconds and accepted window close. No full match or save reproduction.
