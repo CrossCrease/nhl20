@@ -1,5 +1,20 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-21 - Crash reports #105, #106, #108 (runtime 0.2.17)
+
+- **No logs in any launcher 0.20.2 report:** the released launcher profile looks for
+  `user\log\shad_log.txt`, while the runtime writes `nhl20_log.txt`. Fixed on launcher main
+  4baeaf4 (both names, newest wins), not released. Until then crash reports carry only crash.txt.
+- **#105, #106 (same PC, GTX 1650, Windows 10):** `kind=exit code=0xc000001d` (illegal
+  instruction). The runtime is built with `-march=x86-64-v3` (CMakeLists.txt), so a CPU without
+  AVX2/FMA/BMI stops like this. Not confirmed: the report has no CPU model. Nothing checks the
+  CPU before start; a clear message at start (runtime or launcher) would turn this into an
+  understandable setup error.
+- **#108 (RTX 3080, 652 s uptime):** assert `regs_shader.h:247` "Shader binary info not found":
+  `SearchBinaryInfo` found no shader header within 0x4000 words of the shader address the game
+  set. The release exe has no PDB, so the `runtime_rvas` cannot be symbolized (llvm-symbolizer
+  only gives nearest exports). Keeping symbols for each release would make such reports readable.
+
 ## 2026-12-20 - Runtime 0.2.17
 
 Release from 0aaec649. See the Be A Pro pressure retest and runtime diagnostics checks below.
