@@ -12,6 +12,7 @@
 #include <fmt/xchar.h>
 #include <hwinfo/hwinfo.h>
 
+#include "common/runtime_diagnostics.h"
 #include "common/debug.h"
 #include "common/logging/log.h"
 #include "common/string_util.h"
@@ -100,6 +101,9 @@ void Emulator::Shutdown() {
         return;
     }
     Common::Log::Flush();
+#ifdef ENABLE_DISCORD_RPC
+    Common::Singleton<DiscordRPCHandler::RPC>::Instance()->shutdown();
+#endif
     Libraries::SaveData::Backup::StopThread();
     Storage::DataBase::Instance().Close();
     play_time_thread.request_stop();
@@ -447,9 +451,8 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
 
     EmulatorSettings.Load(id);
     // Switch to configured log
-    Common::Log::Switch((!id.empty() && EmulatorSettings.IsLogSeparate()) ? id + ".log"
-                                                                          : "shad_log.txt",
-                        append_log);
+    Common::Log::Switch(append_log);
+    Common::Log::RecordGame(id, app_version);
 
     auto guest_eboot_path = "/app0/" + eboot_name.generic_string();
 
@@ -543,10 +546,6 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
         LOG_INFO(Loader, "PSVR Required: {}", (bool)psf_attributes.require_ps_vr.Value());
     }
     if (!args.empty()) {
-        const auto argc = std::min<size_t>(args.size(), 32);
-        for (auto i = 0; i < argc; i++) {
-            LOG_INFO(Loader, "Game argument {}: {}", i, args[i]);
-        }
         if (args.size() > 32) {
             LOG_ERROR(Loader, "Too many game arguments, only passing the first 32");
         }
@@ -678,7 +677,6 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
 
     auto env_max = std::min<u64>(env_vars.size(), 63);
     for (int i = 0; i < env_max; i++) {
-        LOG_INFO(Loader, "Env {:02}: {}", i, env_vars[i]);
         Libraries::Kernel::g_environment[i] = env_vars[i].c_str();
     }
     Libraries::Kernel::g_environment[env_max] = nullptr;
@@ -700,7 +698,7 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
         if (rpc->getRPCEnabled() == false) {
             rpc->init();
         }
-        rpc->setStatusPlaying(game_info.title, id);
+        rpc->setStatusPlaying(game_info.title);
     }
 #endif
 
@@ -718,6 +716,7 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
         });
     }
 
+    Common::Log::RecordGuestStart();
     linker->Execute(args);
 
     window->InitTimers();
@@ -794,7 +793,7 @@ void Emulator::Restart(std::filesystem::path eboot_path,
     const auto guest_args = std::find(args.begin(), args.end(), "--");
     args.insert(guest_args, {"--wait-for-pid", std::to_string(Debugger::GetCurrentPid())});
 
-    LOG_INFO(Common, "Relaunching the emulator with args: {}", fmt::join(args, " "));
+    LOG_INFO(Common, "Relaunching the emulator");
     Libraries::Np::NpHandler::GetInstance().Shutdown();
     Common::Log::Shutdown();
 

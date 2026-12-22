@@ -4,9 +4,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <bitset>
 #include <climits>
-#include <cstdlib>
+#include <immintrin.h>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -28,6 +29,8 @@
 #include "common/decoder.h"
 #include "common/signal_context.h"
 #include "common/types.h"
+#include "common/thread.h"
+#include "core/desync.h"
 #include "core/signals.h"
 #include "core/tls.h"
 #include "rcp_reference_tables.h"
@@ -65,18 +68,35 @@ static std::array<u32, reference_table_size> rcp_reference_table{};
 static std::array<u32, reference_table_size> rsqrt_reference_table{};
 static std::once_flag reference_tables_flag;
 
+static void LogNativeReciprocalDifferences() {
+    // Sample both ends of each reference bin in [1, 4), covering both exponent parities.
+    constexpr u32 first = 0x3f800000u >> 11;
+    constexpr u32 end = 0x40800000u >> 11;
+    u32 rcp_differences = 0;
+    u32 rsqrt_differences = 0;
+    for (u32 i = first; i < end; i += 2) {
+        const u32 a = i << 11;
+        const u32 b = (i + 1) << 11;
+        const auto inputs = _mm_castsi128_ps(_mm_setr_epi32(a, a | 2047, b, b | 2047));
+        const auto differences = [i](__m128 native, const auto& table) {
+            const auto expected = _mm_setr_epi32(table[i], table[i], table[i + 1], table[i + 1]);
+            const auto equal = _mm_cmpeq_epi32(_mm_castps_si128(native), expected);
+            return 4 - std::popcount(static_cast<u32>(_mm_movemask_ps(_mm_castsi128_ps(equal))));
+        };
+        rcp_differences += differences(_mm_rcp_ps(inputs), rcp_reference_table);
+        rsqrt_differences += differences(_mm_rsqrt_ps(inputs), rsqrt_reference_table);
+    }
+    LOG_WARNING(Core, "Native differences from CrossCrease reference ({} samples): RCP {}, RSQRT {}",
+                2 * (end - first), rcp_differences, rsqrt_differences);
+}
+
 static void InitializeReferenceTables() {
     std::call_once(reference_tables_flag, [] {
-        // Test knob: CROSSCREASE_RCP_PERTURB=1 flips the lowest result bit, to imitate a CPU with
-        // a different approximation (two local clients, one perturbed, show the online desync).
-        const char* perturb_env = std::getenv("CROSSCREASE_RCP_PERTURB");
-        const u32 perturb = perturb_env && perturb_env[0] == '1' ? 1u : 0u;
         for (u32 prefix = 0; prefix < reference_table_size; prefix++) {
-            rcp_reference_table[prefix] = ModelRcp(prefix << 11) ^ perturb;
-            rsqrt_reference_table[prefix] = ModelRsqrt(prefix << 11) ^ perturb;
+            rcp_reference_table[prefix] = ModelRcp(prefix << 11);
+            rsqrt_reference_table[prefix] = ModelRsqrt(prefix << 11);
         }
-        LOG_INFO(Core, "Approximate reciprocals use the CrossCrease reference table{}",
-                 perturb ? " (perturbed for testing)" : "");
+        LogNativeReciprocalDifferences();
     });
 }
 
@@ -153,6 +173,79 @@ static bool InstallReciprocalTrap(uintptr_t address, const ZydisDecodedInstructi
     return true;
 }
 
+#if defined(_WIN32)
+static void RecordSimulationMath(void* ctx, uintptr_t address, bool root,
+                                 const u32* in, const u32* out) {
+    using namespace CrossCrease::Desync;
+    const auto origin = base.load(std::memory_order_relaxed);
+    if (!origin || address < origin || address - origin > UINT32_MAX) {
+        return;
+    }
+    static thread_local const bool simulation = Common::GetCurrentThreadName() == "SimThread";
+    if (!simulation) {
+        return;
+    }
+    // Keep every lane of all 32 calls significant, including the oldest call.
+    struct Window {
+        u64 history[32]{};
+        u64 hash{};
+        void Add(u64 count, u64 value) {
+            constexpr u64 factor = 0x9e3779b185ebca87ull;
+            constexpr u64 power = [] {
+                u64 p = 1;
+                for (int i = 0; i < 32; ++i) {
+                    p *= factor;
+                }
+                return p;
+            }();
+            auto& oldest = history[count % 32];
+            hash = hash * factor + value - oldest * power;
+            oldest = value;
+        }
+    };
+    struct Trace {
+        u64 count{}, last{};
+        Window sites{}, inputs{}, outputs{};
+        u32 samples{};
+        u32 control{UINT32_MAX};
+    };
+    static thread_local Trace state;
+    const auto& c = *static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
+    const u32 control = ((c.MxCsr & 0xffc0u) << 16) | c.FltSave.ControlWord;
+    const auto offset = static_cast<u32>(address - origin);
+    RecordDrop(&c, offset, root, control, in, out);
+    if (state.samples >= 8192) {
+        return;
+    }
+    const auto mix = [](u64 value) {
+        value ^= value >> 30;
+        value *= 0xbf58476d1ce4e5b9ull;
+        value ^= value >> 27;
+        value *= 0x94d049bb133111ebull;
+        return value ^ (value >> 31);
+    };
+    const auto lanes = [mix](const u32* v) {
+        return mix((u64{v[0]} << 32) | v[1]) ^ (mix((u64{v[2]} << 32) | v[3]) * 3);
+    };
+    state.sites.Add(state.count, mix(offset));
+    state.inputs.Add(state.count, lanes(in));
+    state.outputs.Add(state.count, lanes(out));
+    ++state.count;
+    const auto gap = state.count - state.last;
+    if (control == state.control && gap < 4096 &&
+        (gap < 128 || (mix(state.inputs.hash ^ state.sites.hash) & 511) != 0)) {
+        return;
+    }
+    state.control = control;
+    state.last = state.count;
+    last_math.store(state.count, std::memory_order_relaxed);
+    ++state.samples;
+    LOG_WARNING(Core, "CCD1 S {} {} {:x} {:x} {:016x} {:016x} {:016x}",
+                state.count, clock_key.load(std::memory_order_relaxed), offset, control,
+                state.sites.hash, state.inputs.hash, state.outputs.hash);
+}
+#endif
+
 static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
     ReciprocalTrap trap;
     {
@@ -228,6 +321,10 @@ static bool TryExecuteReciprocalTrap(void* ctx, void* code_address) {
     }
     std::memcpy(GetXmmPointer(ctx, trap.dst), out, sizeof(out));
 #if defined(_WIN32)
+    if (CrossCrease::Desync::armed.load(std::memory_order_relaxed)) {
+        RecordSimulationMath(ctx, reinterpret_cast<uintptr_t>(code_address),
+                             trap.rsqrt, in, out);
+    }
     if (trap.vex) {
         // VEX.128 forms clear the upper half of the YMM register.
         CONTEXT* context = static_cast<EXCEPTION_POINTERS*>(ctx)->ContextRecord;
@@ -3052,6 +3149,145 @@ static void PatchUncoveredReciprocals(u64 segment_addr, u64 segment_size,
     }
 }
 
+#if defined(_WIN32)
+struct HeadingSite {
+    u32 offset, length;
+    u64 signature;
+    u64* gate{};
+    const u8* trap{};
+};
+
+// CUSA15447 01.00. Each span contains only complete, position-independent
+// instructions with no interior branch targets. Never rewrite running code.
+static HeadingSite heading_sites[] = {
+    {0x3d1446, 8, 0xfffffeb08d29f8c5ULL},
+    {0x3d149d, 6, 0x01cb0579e3c4ULL},
+    {0x3d29fc, 5, 0x880459fac5ULL},
+    {0x3d2a19, 8, 0xc05de2c5c15ffac5ULL},
+    {0x3d2a26, 6, 0xc40479e3c4ULL},
+    {0x3d2a30, 8, 0xfffffeb09d58f8c5ULL},
+    {0x3d2ae0, 7, 0x182c878b41ULL},
+    {0x3d32d1, 6, 0x20fa2179e3c4ULL},
+    {0x3d4c6f, 8, 0xb46d8b443911f8c5ULL},
+    {0x41fdcc, 8, 0xfffffe908529f8c5ULL},
+    {0x420ab9, 8, 0xffffff108511fac5ULL},
+    {0x420b01, 8, 0xfffffeb08d11fac5ULL},
+    {0x420b1a, 8, 0xffffff308511fac5ULL},
+    {0x420b37, 8, 0xffffff109510fac5ULL},
+    {0x420b47, 8, 0xffffff20852878c5ULL},
+    {0x420b7a, 5, 0x344010fac5ULL},
+    {0x420bca, 8, 0xffffff108511fac5ULL},
+    {0x420c02, 8, 0xfffffeb08511fac5ULL},
+    {0x423222, 8, 0xffffff108d5ff2c5ULL},
+    {0x423253, 7, 0xc08548f05d72c5ULL},
+    {0x423fa6, 8, 0xfffffec08529f8c5ULL},
+    {0x4250f8, 5, 0xc15970c1c4ULL},
+    {0x42512c, 8, 0xffffff108d29f8c5ULL},
+    {0x4259ee, 6, 0xc50479e3c4ULL},
+    {0x425ab8, 8, 0xe1024ac894dULL},
+    {0x3d7179, 5, 0x30505ce8c5ULL},
+    {0x3d71f0, 8, 0xe457d8c5db5ed2c5ULL},
+    {0x3d7202, 5, 0x50685ce8c5ULL},
+    {0x3d720b, 6, 0x505f5950c1c4ULL},
+    {0x3d7321, 8, 0xffffff008529f8c5ULL},
+    {0x3d7640, 6, 0x08d30c69e3c4ULL},
+    {0x3d7684, 7, 0xff894cb0758d48ULL},
+    {0x7bbda1, 6, 0x10ee4a79c3c4ULL},
+    {0x7bc0bf, 5, 0xc0593ac1c4ULL},
+};
+static std::atomic<u64> heading_image{};
+
+static void PrepareHeadingSites(u64 segment, u64 size) {
+    auto* module = GetContainingModule(reinterpret_cast<void*>(segment));
+    if (!module || module->trampoline_exhausted || heading_image.load()) {
+        return;
+    }
+    const auto image = reinterpret_cast<u64>(module->start);
+    if (image + 0x3d1446 < segment || image + 0x7bc75d > segment + size) {
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        if (std::memcmp(module->start + site.offset, &site.signature, site.length) != 0) {
+            return;
+        }
+    }
+    constexpr u64 store = 0x888711fac5ULL;
+    if (std::memcmp(module->start + 0x7bc0b7, &store, sizeof(store)) != 0) {
+        LOG_WARNING(Core, "Heading trace store unavailable");
+        return;
+    }
+    auto& gen = module->trampoline_gen;
+    const auto initial = gen.getSize();
+    try {
+        for (auto& site : heading_sites) {
+            gen.align(8);
+            auto* start = gen.getCurr();
+            auto* code = module->start + site.offset;
+            const auto displacement = reinterpret_cast<s64>(start) - reinterpret_cast<s64>(code);
+            if (displacement < INT32_MIN + 64 || displacement > INT32_MAX - 64) {
+                gen.setSize(initial);
+                return;
+            }
+            // Indirect jump through aligned data. Bypass UD2 unless F8 is
+            // recording. Both paths replay the original instructions once.
+            gen.dq(0x90660000000225ffULL); // jmp [rip+2], two bytes of padding
+            site.gate = reinterpret_cast<u64*>(const_cast<u8*>(gen.getCurr()));
+            site.trap = start + 16;
+            gen.dq(reinterpret_cast<u64>(site.trap + 2));
+            if (gen.getCurr() != site.trap) {
+                LOG_WARNING(Core, "Heading trace layout unavailable");
+                gen.setSize(initial);
+                return;
+            }
+            gen.ud2();
+            gen.db(code, site.length);
+            gen.jmp(code + site.length, Xbyak::CodeGenerator::T_NEAR);
+        }
+    } catch (const Xbyak::Error& error) {
+        LOG_WARNING(Core, "Heading trace unavailable: {}", error.what());
+        gen.setSize(initial);
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        auto* code = module->start + site.offset;
+        const s32 rel = static_cast<s32>(reinterpret_cast<s64>(site.trap - 16) -
+                                         reinterpret_cast<s64>(code + 5));
+        code[0] = 0xe9;
+        std::memcpy(code + 1, &rel, sizeof(rel));
+    }
+    heading_image.store(image);
+    LOG_INFO(Core, "Heading trace sites ready");
+}
+
+void SetHeadingCapture(bool enabled) {
+    if (!heading_image.load()) {
+        return;
+    }
+    for (const auto& site : heading_sites) {
+        std::atomic_ref<u64>(*site.gate).store(
+            reinterpret_cast<u64>(site.trap + (enabled ? 0 : 2)));
+    }
+}
+
+static bool TryHeadingSite(void* context, const void* address) {
+    const auto image = heading_image.load();
+    if (!image || reinterpret_cast<u64>(address) < reinterpret_cast<u64>(heading_sites[0].trap)) {
+        return false;
+    }
+    for (const auto& site : heading_sites) {
+        if (site.trap == address) {
+            auto* c = static_cast<EXCEPTION_POINTERS*>(context)->ContextRecord;
+            c->Rip += 2;
+            if (CrossCrease::Desync::base.load() == image) {
+                CrossCrease::Desync::RecordHeading(c, site.offset);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 segment_size,
                                                         std::span<const uintptr_t> function_starts) {
     // Approximate reciprocals never fault, so on Windows (where patches are otherwise applied on
@@ -3062,6 +3298,9 @@ RedZonePatchResult PatchReciprocalInstructionsStatically(u64 segment_addr, u64 s
         PatchSegmentStatically(segment_addr, segment_size, function_starts, false, &covered_ranges);
     static_pass_reciprocal_only = false;
     PatchUncoveredReciprocals(segment_addr, segment_size, covered_ranges, result);
+#if defined(_WIN32)
+    PrepareHeadingSites(segment_addr, segment_size);
+#endif
     return result;
 }
 
@@ -3075,6 +3314,11 @@ static bool PatchesAccessViolationHandler(void* context, void* /* fault_address 
 
 static bool PatchesIllegalInstructionHandler(void* context) {
     void* code_address = Common::GetRip(context);
+#if defined(_WIN32)
+    if (TryHeadingSite(context, code_address)) {
+        return true;
+    }
+#endif
     if (TryExecuteReciprocalTrap(context, code_address)) {
         return true;
     }

@@ -9,6 +9,7 @@
 
 #include <magic_enum/magic_enum.hpp>
 
+#include "common/runtime_diagnostics.h"
 #include "common/assert.h"
 #include "common/cstring.h"
 #include "common/elf_info.h"
@@ -505,6 +506,7 @@ static Error saveDataMount(const OrbisSaveDataMount2* mount_info,
     }
 
     g_mount_slots[slot_num].emplace(std::move(save_instance));
+    Common::Log::runtime_counters.mounts.fetch_add(1, std::memory_order_relaxed);
 
     return Error::OK;
 }
@@ -528,6 +530,7 @@ static Error Umount(const OrbisSaveDataMountPoint* mountPoint, bool call_backup 
             if (slot_name == mount_point_str) {
                 // TODO: check if is busy
                 instance->Umount();
+                Common::Log::runtime_counters.unmounts.fetch_add(1, std::memory_order_relaxed);
                 if (call_backup) {
                     Backup::StartThread();
                     Backup::NewRequest(instance->GetUserId(), instance->GetTitleId(),

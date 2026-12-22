@@ -10,6 +10,7 @@
 #include <tuple>
 #include <xxhash.h>
 
+#include "common/runtime_diagnostics.h"
 #include "common/assert.h"
 #include "common/debug.h"
 #include "common/div_ceil.h"
@@ -75,6 +76,7 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
         trigger_gc_memory = 0;
         pressure_gc_memory = DEFAULT_PRESSURE_GC_MEMORY;
         critical_gc_memory = DEFAULT_CRITICAL_GC_MEMORY;
+        Common::Log::runtime_counters.pressure_threshold.store(pressure_gc_memory);
         return;
     }
 
@@ -95,6 +97,8 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
         std::max<s64>(std::min(device_local_memory - min_vacancy_critical, min_spacing_critical),
                       min_critical_floor));
     trigger_gc_memory = static_cast<u64>((device_local_memory - mem_threshold) / 2);
+    Common::Log::runtime_counters.budget.store(device_local_memory);
+    Common::Log::runtime_counters.pressure_threshold.store(pressure_gc_memory);
 }
 
 TextureCache::~TextureCache() = default;
@@ -646,38 +650,24 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
 
     ASSERT(info.guest_address != 0);
 
-    SmallVector<ImageId, 8> image_ids;
-    ForEachImageInRegion(info.guest_address, info.guest_size,
-                         [&](ImageId image_id, Image& image) { image_ids.push_back(image_id); });
-
+    // Every exact match is registered on the first page, in the same order as the region walk.
     ImageId image_id{};
+    ForEachImageWithAddress(info.guest_address, [&](ImageId id, Image& image) {
+        const auto& cached = image.info;
+        if (cached.guest_address == info.guest_address && cached.guest_size == info.guest_size &&
+            cached.size == info.size && (cached.type == info.type || info.size == Extent3D{1, 1, 1}) &&
+            (!exact_fmt || cached.pixel_format == info.pixel_format) &&
+            IsVulkanFormatCompatible(cached.pixel_format, info.pixel_format)) {
+            image_id = id;
+        }
+    });
 
-    // Check for a perfect match first
-    for (const auto& cache_id : image_ids) {
-        auto& cache_image = slot_images[cache_id];
-        if (cache_image.info.guest_address != info.guest_address) {
-            continue;
-        }
-        if (cache_image.info.guest_size != info.guest_size) {
-            continue;
-        }
-        if (cache_image.info.size != info.size) {
-            continue;
-        }
-        if (!IsVulkanFormatCompatible(cache_image.info.pixel_format, info.pixel_format) ||
-            (cache_image.info.type != info.type && info.size != Extent3D{1, 1, 1})) {
-            continue;
-        }
-        if (exact_fmt && info.pixel_format != cache_image.info.pixel_format) {
-            continue;
-        }
-        image_id = cache_id;
-    }
-
-    // Try to resolve overlaps (if any)
     int view_mip{-1};
     int view_slice{-1};
     if (!image_id) {
+        SmallVector<ImageId, 8> image_ids;
+        ForEachImageInRegion(info.guest_address, info.guest_size,
+                             [&](ImageId id, Image&) { image_ids.push_back(id); });
         for (const auto& cache_id : image_ids) {
             view_mip = -1;
             view_slice = -1;
@@ -1080,11 +1070,11 @@ void TextureCache::TrackImage(ImageId image_id) {
     }
     const auto image_begin = image.info.guest_address;
     const auto image_end = image.info.guest_address + image.info.guest_size;
+    std::scoped_lock lk{image.mutex};
     if (image_begin == image.track_addr && image_end == image.track_addr_end) {
         return;
     }
 
-    std::scoped_lock lk{image.mutex};
     if (image.IsUntracked()) {
         page_manager.UpdatePageWatchers(image_begin, image.info.guest_size, PageOp::Track);
     } else {
@@ -1179,6 +1169,12 @@ void TextureCache::GarbageCollectImages() {
     if (instance.CanReportMemoryUsage()) {
         total_used_memory = instance.GetDeviceMemoryUsage();
     }
+    auto& counters = Common::Log::runtime_counters;
+    counters.ticks.store(gc_tick + 1, std::memory_order_relaxed);
+    counters.texture_bytes.store(total_used_memory, std::memory_order_relaxed);
+    if (total_used_memory >= pressure_gc_memory) {
+        counters.pressure_ticks.fetch_add(1, std::memory_order_relaxed);
+    }
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
@@ -1200,6 +1196,7 @@ void TextureCache::GarbageCollectImages() {
         if (num_deletions == 0) {
             return true;
         }
+        std::unique_lock lock{image.mutex};
         // An edge write means the guest reused the memory, so the image is freed without download.
         MarkDirtyIfEdgesModified(image);
         const bool download = image.HasGpuValidData();
@@ -1208,9 +1205,10 @@ void TextureCache::GarbageCollectImages() {
         }
         --num_deletions;
         const auto image_id = slot_images.GetSlotId(image);
+        UntrackImage(image_id);
+        lock.unlock();
+        UnregisterImage(image_id);
         if (download) {
-            UntrackImage(image_id);
-            UnregisterImage(image_id);
             if (image.gpu_hash != 0) {
                 buffer_cache.ReadMemory(image.info.guest_address, image.info.guest_size, false,
                                         true, true);
@@ -1219,7 +1217,7 @@ void TextureCache::GarbageCollectImages() {
                 download_queue.push_back(image_id);
             }
         } else {
-            FreeImage(image_id);
+            DeleteImage(image_id);
         }
         if (total_used_memory < critical_gc_memory) {
             if (aggresive) {
@@ -1266,6 +1264,7 @@ void TextureCache::GarbageCollectImages() {
         buffer_cache.ReadEdgeImagePages(slot_images[image_id]);
     }
     for (const auto& image_id : download_queue) {
+        counters.downloads.fetch_add(1, std::memory_order_relaxed);
         DownloadImageMemory(image_id, DownloadMemoryFlags::DiscardBufferCache);
     }
 

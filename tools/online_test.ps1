@@ -50,7 +50,7 @@ for ($i = 0; $i -lt 150 -and -not $game; $i++) {
     Start-Sleep -Milliseconds 200
     $game = Get-Process shadPS4 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
 }
-if (-not $game) { throw "Player $Player did not open a window; see $data\user\log\shad_log.txt." }
+if (-not $game) { throw "Player $Player did not open a window; see $data\user\log\nhl20_log.txt." }
 if (-not ('CrossCreaseNhl20Window' -as [type])) {
     Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -93,4 +93,4 @@ if ($atTitle) {
             Where-Object { $_.Contains($address) -and $_.Contains('"component": 1, "command": 10,') })
     }
 }
-[pscustomobject]@{ Player = $Player; AtTitleScreen = $atTitle; SignedIn = $signedIn; ProcessId = $game.Id; OnlineId = "NHL20P$Player"; Log = "$data\user\log\shad_log.txt" }
+[pscustomobject]@{ Player = $Player; AtTitleScreen = $atTitle; SignedIn = $signedIn; ProcessId = $game.Id; OnlineId = "NHL20P$Player"; Log = "$data\user\log\nhl20_log.txt" }

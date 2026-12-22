@@ -20,8 +20,8 @@ log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base
 | Rink half width | 0x6184450 | float 12.954 |
 | Clock ticks | 0x623aea0 | int32, ticks left in the period, 30 per displayed second (34590 at 19:13 of a 20:00 period) |
 | Period | 0x6182048 | int32 from 0; read 0, 1, 2 in periods 1-3 |
-| Puck | 0x6183be0 | float x, y, z in metres; x across, z along the rink; y 0.0127 on the ice |
-| Skater slots | 0x6228730 | 12 × 0x1870: home 0-5, away 6-11, slots 5 and 11 unused (all zero). A slot in use starts with a non-zero pointer. Byte +0x10 is 1 while the player is on the ice, 0 in the penalty box. Team int32 at +0x1c (0 home, 1 away), position float x, y, z at +0xf80 |
+| Puck | 0x623ae90 | float x, y, z in metres; x across, z along the rink; y 0.0127 on the ice |
+| Skater slots | 0x6228730 | 12 × 0x1870: home 0-5, away 6-11, slots 5 and 11 unused (all zero). A slot in use starts with a non-zero pointer. Byte +0x10 is 1 while the player is on the ice, 0 in the penalty box. Team int32 at +0x1c (0 home, 1 away), position float x, y, z at +0x160 |
 | Home goalie | 0x62080a0 | float x, y, z |
 | Away goalie | 0x620b3d0 | float x, y, z |
 | Scoreboard binding vtable | 0x56ae620 | binding = [hash (FNV-1 of the name, high word 0), vtable, value record, 1 << 32 while live] |
@@ -44,6 +44,23 @@ four skaters on the screen was the one with four slots on the ice; the player ca
 screen (a white Kings jersey along the boards) was the team-1 slot nearest the puck; and team-1 skaters'
 +0x28 and +0x38 point at the Penguins' goal (home goalie at z +26.7).
 
+## Position correction (2026-12-19)
+
+In CUSA15447 01.00 Play Now (Pittsburgh at Edmonton, CPU vs CPU), the old puck
+at 0x6183be0 held at (-4.6, -21.4) m during a clear, then jumped 52.50 m.
+The puck immediately before the clock at 0x623ae90 followed the entire play.
+Its X/Z matched 0x621f230 within 1 mm in all 1,350 paired reads across two
+windows. The largest step in the 500-read window containing the clear was 1.53 m.
+
+The old skater field +0xf80 is partway along a trajectory. It can put a dot
+several metres ahead of the skater. Use +0x160, which agrees with the start
+of the trajectory tables and the separate positions at 0x621f290 (home)
+and 0x621f370 (away), stride 0x20. Across both windows, all 12,955 pairs
+where both positions were nonzero matched within 1 mm. An inactive slot
+can retain coordinates, so keep checking the on-ice flag. A carried puck
+can be a stick length from the skater. Keep its own coordinates on passes,
+shots and loose plays. F8 position samples use the same corrected fields.
+
 ## How they were found (2026-12-13)
 
 Play Now, Kings (away) at Penguins (home), CPU against CPU, 4-minute periods, base game 1.00.
@@ -56,7 +73,7 @@ ReadProcessMemory on the running emulator (scratch scripts, not kept).
 - **Puck:** the moving triple at puck height (y 0.0127). It sat in the corner where the screenshot
   showed the puck, and the nearest skater was within 0.6 m whenever a player carried it.
 - **Skaters:** the 12 slots were found from the 10 pointers to one shared game object, 0x1870
-  apart. Position at +0xf80; slots 5 and 11 stayed empty.
+  apart. Originally used +0xf80 (corrected above on 2026-12-19); slots 5 and 11 stayed empty.
 - **Home and away:** the shot counter (Team_TotalShots record) was watched for 160 s. Every home
   shot came right after a team-1 skater had the puck, and the away shot after a team-0 skater. So
   team 1 is home (unlike the slot order), and the reader maps it that way.

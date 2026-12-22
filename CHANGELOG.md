@@ -8,11 +8,114 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Combine rapid stick updates within one controller report while retaining
+  changes to buttons and touches. This reduces the backlog on busy pads.
 - **Less input lag.** A finished frame no longer waits for the next emulated vblank before it is shown. By default (`paced`) the runtime presents each frame at a steady point just after the host GPU has finished drawing most frames (the 95th percentile of recent GPU-done times after the vblank), so frames stay evenly spaced; the game still sees the flip at the vblank, so its timing is unchanged. Measured in one NHL 20 1.00 Play Now match, switching timings live (pad pipe, RTX 5090, 240 Hz): pad to screen went from 62–67 ms to 43–47 ms, the runtime's part from about 50 ms to 35–38 ms; in the 30 fps language screen from 73 ms to 42 ms. `SHADPS4_PRESENT_TIMING=ready` presents as soon as a frame is handed over (pad to screen about 40 ms, frames a little less evenly spaced); `vblank` restores the old timing. The pad pipe command `present <vblank|ready|paced>` switches it while the game runs.
 - Input latency probe for developers: `SHADPS4_LOG_INPUT_LATENCY=1` logs, for every pad press, how long each stage took (pad to game read, game read to frame, frame to ready, ready to presented, presented to on screen via Vulkan present wait), a median/p90 summary every 16 presses, how the game reads the pad, and frame pacing.
 
+## 0.2.17 - Graphics crash fix, clearer startup errors and better crash reports
+
+- Added NHL 20 runtime and graphics summaries, save activity counters and Windows assertion stack offsets to help diagnose hangs and crashes even with restrictive log filters.
+- Fixed a race that could close NHL 20 when the graphics cache freed a texture while the game was writing to it (possible cause of report #78). Verified two Be A Pro jersey preference saves and reloads with forced texture cleanup.
+- Low-memory startup failures now identify NHL 20 and return the Windows error after showing recovery steps (report #59).
+
+## 0.2.16 - Online Versus chooses a relay route using both players’ ping
+
+- Measure both relay sites for Online Versus and block direct gameplay UDP on online launches. Requires the matching CrossCrease NHL 20 server.
+
+- Documented how matching Game Style stopped the Online Versus faceoff loop in a 0.2.15 retest with different frame rates.
+
+## 0.2.15 - Trace how movement targets are calculated at puck drop
+
+- F8 captures the source vectors, distance limits and destination used for opening movement near both goals. Paired reports help locate differences before the heading calculation. The faceoff loop can still occur.
+
+- Documented the first target difference and its effect on opening movement in paired 0.2.14 reports.
+
+- Recorded the packaged 0.2.14 heading trace check and a prediction to test with paired reports.
+
+## 0.2.14 - Trace the calculation of the opening movement heading
+
+- F8 now follows the target, movement vector and intermediate calculations through the heading write near both goals. The faceoff loop can still occur.
+
+- Documented where the first goal-area movement differs in paired 0.2.13 reports.
+
+## 0.2.13 - Trace the direction of the first movement with F8
+
+- Record angles and speed near both goals more frequently before the clock starts. Compare the stored heading with the actual movement to investigate faceoff resets. The loop can still occur.
+
+- Documented a difference in the direction of the first goal-area movement before the opening clock starts.
+
+## 0.2.12 - Trace goal-area movement before puck drop resets with F8
+
+- Capture position and motion changes for the two opening goal-area slots and link them to the native sync checks. The faceoff loop can still occur.
+
+- Traced a repeated faceoff reset to position and motion differences already present before distance projection.
+
+## 0.2.11 - Capture position and projection inputs around puck drop with F8
+
+- Extend local Windows reports with the inputs to two distance calculations. The paired analyzer reconstructs each distance before comparing the components. The faceoff loop can still occur.
+
+- Documented a repeatable opening faceoff calculation difference on identical 0.2.10 builds.
+
+## 0.2.10 - Trace individual math calls around the opening faceoff with F8
+
+- Save up to two windows of simulation reciprocal and reciprocal square root fallback calls on Windows. The paired analyzer checks the first observed difference in aligned calls. The faceoff loop can still occur.
+
+- Confirmed the faceoff checksum mismatch on identical 0.2.9 builds as the game clock starts.
+
+- Documented the first paired Zen 5 and Zen 3 native checksum failures during Online Versus faceoff retries.
+
+## 0.2.9 - Fix skater and puck movement in live rink broadcasts
+
+- Fix live rink broadcasts showing skaters ahead of the play and the puck freezing or jumping during passes and clears.
+
+## 0.2.8 - Capture NHL 20 sync checks during repeated Online Versus faceoffs
+
+- Expand Windows F8 diagnostics with NHL 20's native packet numbers, checksums, animation timers, position inputs and recorded mismatch reasons. The paired analyzer reconstructs and compares the checksums.
+
+- Documented the native Online Versus sync checks and reproduced the faceoff retry and disconnect sequence locally.
+
+- Documented the first repeatable rink position difference in paired 0.2.7 faceoff captures.
+
+## 0.2.7 - Compare player and puck movement during repeated Online Versus faceoffs
+
+- Expand optional F8 reports for repeated faceoffs with frame-by-frame rink positions, packet checksums, random API call counts and paired analysis of clock resets and sampling gaps.
+
+- Recorded the matched 60 fps faceoff retest and remaining diagnostic gaps.
+
+- Documented the 0.2.6 mixed frame rate Online Versus control and the limits of CPU fingerprint comparisons.
+
+## 0.2.6 - Press F8 at the main menu to diagnose repeated Online Versus faceoffs
+
+- Press F8 before Online Versus on Windows to save an optional local CPU and faceoff report after exit. Compare two reports with tools/diagnostics/compare_faceoff.py. The mixed-CPU loop remains under investigation.
+
+- Document standing CPU requests and the separate 30-day profile expiry.
+
+- Add optional post-game CPU measurements for Online Versus on supported Ryzen 5000 desktop PCs, with sharing controls and an offline comparison tool.
+
+- Documented the 0.2.5 launcher upgrade, public download and local Online Versus checks in the development log.
+
+## 0.2.5 - Test the Online Versus fix for repeated faceoffs across different CPUs
+
+- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Two local clients completed the first period. Mixed Zen 3 and Zen 5 testing is still pending.
+
+- The runtime now logs a sample of native CPU differences from the shared reciprocal table for Online Versus troubleshooting. Removed a development switch that could change the results on one PC.
+
+- Discord shows the match mode above the live score and period. The home team comes first. If either abbreviation is unavailable, the score uses Home and Away.
+- With a compatible game server, players can opt in to show their one-on-one Online Versus opponent on Discord. Set General.crosscrease_discord_opponents to true in user/config.json while the game is closed. This setting is off by default.
+
 - **Live rink: penalties, the penalty box and offside.** The runtime now reports every penalty with the player, his number, what it was for and the minutes; who sits in the penalty box and how long he has left; a delayed offside, power plays and power-play time; and which dot is the goalie. Read from the game's own event log and player variables (`documents/live-rink.md`). Needs the server update that accepts the new fields first.
-- Online Versus now uses the same reciprocal math at 99 more instructions in NHL 20 1.00 on Windows. This addresses a cause of repeated faceoffs and disconnects between different CPUs. Mixed Zen 3 and Zen 5 testing is still pending.
+
+## 0.2.4 — Show NHL 20 on Discord with CrossCrease
+
+- Discord shows the game cover, CrossCrease badge, 'Plays on CrossCrease' and elapsed time. This is on by default after updating when Discord Desktop is running and activity sharing is allowed. To opt out for this game, set General.crosscrease_discord_presence to false in user/config.json while the game is closed.
+- The runtime log is now nhl20_log.txt and includes CPU and GPU details. Launch and runtime logs hide personal paths.
+
+## 0.2.3 — Try 120 fps in offline games and real-time cutscenes
+
+- Choose 120 fps in NHL 20 settings with launcher 0.20.1 or newer. The default stays at 60 fps. Use 60 fps online.
+- Real-time cutscenes and menus can now run at full refresh. Wide arena shots and some scenes after whistles still drop below 120 fps.
+- Reduced texture lookup work and GPU readback stalls. Late frames can use an empty refresh interval.
 
 ## 0.2.2 — Look for a match and chat with anyone from F3, every team stat on the live rink
 

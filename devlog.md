@@ -1,5 +1,105 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-22 - Controller queue and frame presentation
+
+Combined f2fce580 (local controller work) with 162742b7, including the
+0.2.17 sources. Release build, Windows RTX 5090, muted isolated CUSA15447
+01.00 Play Now, PIT vs NSH. The precommit executable identified itself
+by the older local HEAD. The tests used the merged source tree.
+
+Changed timing through the pad pipe in one match. Each block had 18 R2
+axis pulses and ran near 60 fps. Median pad-to-screen in ms from the
+runtime probe, in order: vblank 41.1, paced 37.1, ready 36.35, paced
+33.45, vblank 47.0, paced 37.3. This tracks the next displayed frame,
+not visible player response or physical input delay.
+
+Repeated 900 ms SDL left-stick arcs at 250 Hz with paced timing. In a
+full five-second flood sample, up to 21 reports remained queued and the
+newest returned state averaged 19.7 ms old. After switching to coalesce,
+two full windows had zero left and ages of 1.6 and 1.7 ms. Exclude the
+mixed window. This uses synthetic events and the game reads up to 16
+states about 30 times per second. Recheck hardware, online sync and
+different displays before generalizing. Preserve button and touch edges.
+
+## 2026-12-20 - Runtime 0.2.17
+
+Release from 0aaec649. See the Be A Pro pressure retest and runtime diagnostics checks below.
+The texture race is fixed. The original crash had no attached log to confirm its exact cause.
+
+## 2026-12-20 - Runtime 0.2.16
+
+Coordinated relay release for both players. See the two-client checks below.
+
+## 2026-12-20 - Relay-only Online Versus
+
+Based on 98441e4c. The Windows online start program and development script
+enable a guest UDP allowlist for the advertised relay sites. This blocks
+local discovery and direct game datagrams. The signed-in client polls both
+sites independently of native QoS and submits five measurements per site.
+Requires coordinated server and runtime rollout.
+
+Built the runtime and start program on Windows. Two isolated PS4 CUSA15447
+01.00 launches through the online script signed in, measured both local
+sites, joined Competitive and reached the opening faceoff. Both directions
+showed increasing relay packet counts. This check covers local match setup
+and early play. Internet latency and a full game remain unverified.
+
+## 2026-12-19 — Live rink positions on PS4 1.00
+
+An offline report showed a stationary puck followed by a 17 m jump while the
+clock ran. Reproduced on Pittsburgh at Edmonton in Play Now. Compared two
+sets of simultaneous position reads with the separate game position table
+(see documents/live-rink.md). Switched the reader from a stale puck and a
+skater trajectory point to the current puck and skater body positions.
+The feed format and the shared website renderer are unchanged.
+
+Windows Release build and a second offline match passed. In 400 paired
+reads the old puck jumped 14.26 m, the new one at most 1.62 m. The local
+server parser, store and snapshot plus website live cleaner preserved all
+509 reported frames with their coordinates and timestamps. Online Versus
+and production broadcast playback were not tested.
+
+2026-12-17 — 0.2.4 release from v0.2.3. Compared the previous package default (discord_rpc_enabled false) with its Windows build (RPC compiled out). The launcher seeds missing files only. General.crosscrease_discord_presence defaults to true independently of that unused flag. Set it to false to opt out. Includes the log fixes. Excludes unrelated pending gameplay work.
+
+2026-12-17 — Discord logo badge. Verified the public square CC icon matches the website source by SHA-256. Checked the NHL 20 serialized activity includes the icon URL as small_image, CrossCrease as small_text and the original cover, details and timer. Built and checked the extracted Windows package. Badge rendering depends on Discord fetching the external image. The owner visually confirmed the badge in Discord Desktop during the isolated Windows test of CUSA15447 01.00 on 2026-12-17.
+
+2026-12-17 — Discord controls the platform heading. Used the details field for 'Plays on CrossCrease' per Discord's Setting Rich Presence guide. Verified the serialized SET_ACTIVITY payload retained the NHL 20 app ID, cover and start time. Rebuilt and checked the extracted Windows package.
+
+## 2026-12-17 — Discord Rich Presence for NHL 20
+
+Verified the NHL 20 application and its cover asset in the Discord Developer Portal. The Windows build disabled RPC and the packaged General settings defaulted to false. Enabled both defaults, kept existing settings and replaced the inherited app ID and artwork URL. The emulator starts presence after module load and shuts it down from the quick-exit handler. A local handler test with the bundled Discord serializer verified the app ID, cover key, start timestamp and cleanup calls. Built the Windows Release target without LTO. Verified clean shutdown with Discord absent, the packaged app ID, default setting, licenses and extracted executable startup with --help. Live Discord display still needs verification.
+
+## 2026-12-15 — Document measured 120 Hz gameplay and remaining scene limits.
+
+Final 1.00 900p Pittsburgh at Calgary, CPU Play Now, -FrameStats without -ProfileScopes. Grouped frame stats by sceVideoOutSetFlipRate. First rate 0 stretch through the whistle: 48 samples, mean 119.98 fps, minimum 118.98. Scoreboard 19:40 to 18:50 over 10.16 seconds. First five arena samples averaged 43.28 (34.1–48). First post-whistle rate 1 stretch: 9 samples, 93.08 average, low 45.04. Next rate 0 sample 62.66 then 119+. Variations in camera and system load limit comparisons. This was not a full game benchmark.
+
+## 2026-12-15 — Keep the GPU command thread running during single-page CPU reads.
+
+Compared two profiled 1.00 CPU Play Now runs, Pittsburgh at Calgary 900p. After changing single-page reads to use the synchronized snapshot path, first 25 one-second samples starting at the first gameplay interval over 1.05M recorded commands averaged 119.84 vs 108.10 fps. Clock 19:52 to 19:27 in 5.09 s. First five entrance samples over and following 950k commands averaged 33.86 vs 30.72. This is a shared machine and the game varies between runs. Read faults no longer mark pages CPU dirty. Exact fallback and validation of GPU ownership at commit remain.
+
+## 2026-12-15 — Reduce repeated texture searches and layout calculations during rendering.
+
+NHL 20 1.00 Pittsburgh at Calgary 900p, -ProfileScopes with another session active. Tested the first-page exact lookup and per-binding layout reuse through intros, faceoff and play. The arena shot still took 28–36 fps for roughly 4800 draws per frame. In one 1003 ms interval 30 buffer downloads blocked the GPU thread for 281 ms, with 36 guest reads across job threads. No isolated speedup established.
+
+## 2026-12-15 — Experimental 120 Hz pacing
+
+CUSA15447 01.00, offline CPU Play Now, Pittsburgh at Calgary, 900p, Ryzen 9800X3D and RTX 5090.
+Used run_nhl20_game.ps1 -BaseOnly -FrameRate 120 -FrameStats and timed control_nhl20.ps1 screenshots.
+The packaged start program fixed the frequency at 60. It now accepts 60 (default) or 120.
+The baseline logged rate 1 at 60 fps in menus and rate 0 in play. A rate 0 request alone
+does not guarantee 120 frames. The first uncapped build showed both goalie introductions near
+120 and 19:32 to 18:43 in 10.16 real seconds during play. This did not reproduce the earlier
+half-speed observation. The opening rush still missed refreshes.
+The driver now handles rate 1 like rate 0 only at 120 Hz. After an empty slot it sends the
+vblank event and waits for one late frame until the next deadline. No duplicate frames are generated.
+The first recovery test hit a Vulkan device loss in the intro while a full build was running.
+On the repeat without concurrent compilation the same build passed that scene. Cause unknown.
+The entrance was still expensive (roughly 30–52 fps), goalie introductions reached 120,
+and play after the initial rush sampled 116.84, 118.46 and 117.84 fps with 19:20, 18:55,
+18:30 on the clock at 5.09 second intervals. This is a target, not a sustained minimum.
+Online and updates untested. Windows cross-drive worktrees need the local CMake cache option
+ALSOFT_UPDATE_BUILD_VERSION=OFF because OpenAL prepends its source tree to an absolute gitdir.
+
 ## 2026-12-14 — live rink: all stats, delayed penalties, stray dots
 
 Owner asked for the missing stats rows on the website's live rink, a delayed-penalty sign, and why dots
@@ -707,3 +807,723 @@ with live switching (24 presses per timing).
   Same match setup, new boot: on-screen stddev 2.5–3.6 ms (vblank 0.8–2.7 in the same boot), shown->screen
   0.8 ms; pad->screen vblank 62/67 ms, ready 40/41, paced 43/47 (two rounds).
 - **Not covered:** real controllers, 60 Hz monitors, AMD/Proton, online matches. Branch pushed, not merged.
+
+### 2026-12-16 — nhl20 runtime logging
+
+Traced main.cpp startup and Emulator::Run through Common::Log::Switch. The old title override could bypass the crash report filename, and info filters could hide hardware. Use nhl20_log.txt in both paths and flush the hwinfo inventory directly when the sink opens or truncates. The GPU list describes installed adapters, not Vulkan device selection.
+Windows Release build and isolated --add-game-folder startup passed with default users. Verified the expected filename, Ryzen 7 9800X3D, Radeon Graphics and RTX 5090. Checked immediate header flush on append and truncate with the native sink. No gameplay test.
+
+### 2026-12-16 - Personal paths in diagnostics
+
+Traced the raw command in main.cpp, VLog in common/logging/log.cpp, and launch messages, console copies and run JSON in tools/start. Removed path-bearing arguments and run metadata. Redact host paths before console/file dispatch and filter each captured line, including third-party errors. Verified the native helper and start program with synthetic Windows, escaped, UNC, Wine and Unix paths. Checked an input split across 16 KiB and preserved hardware, guest paths and FPS. PowerShell run summaries now omit paths too.
+Windows builds passed. With isolated default users, verified normal utility startup and missing Windows and Linux paths in both file and console output. Hardware remained visible. No gameplay run.
+
+## 2026-12-17 — Local Discord activity experiment for NHL 20
+
+Built the Windows runtime and started the base game 01.00 in a fresh profile. CurrentScore reads the existing live rink under its mutex. A local harness fed this title's simulated server output into the Discord worker and RPC serializer. It emitted the home score first, 4–3 in period index 2 (3rd), then cleared the state without changing the timestamp or images. Checked overtime, opt-out and unknown screen fallback separately. The platform Web API gameStatus observer accepts only exact known labels. Imports and strings alone do not prove that the game sends those labels. Live menu transitions, score updates and online matches still need visual confirmation.
+
+## 2026-12-17 — Discord team codes, NHL 20 01.00
+
+Read the named Team_AbbrName value alongside Team_Score in the isolated Windows test. Its two FNV-1 values decode to STL and EDM (0x4520f39c and 0x49438c13). The tester confirmed STL at home and EDM away. Team_Score was 0-1. The formatter test used the captured hashes and checked the two-label fallback for missing data. All 18,252 uppercase two- and three-letter codes are distinct. No change to the live rink wire format.
+
+## 2026-12-17 - Two-line Discord match display
+
+The NHL 17 compact Discord view cut off the period in a single long status. NHL 20 now uses details for the mode and optional rival and state for the score and period. Both fields participate in change detection. No build or test requested for this revision.
+
+## 2026-12-18 - Online Versus opening faceoff on mixed CPUs
+
+- Compared the v0.2.4 tag to main. The scheduled switch resolver (a5c7347e) is on main
+  but absent from v0.2.4. The archived Windows package boot log records 2,423 sites,
+  2,257 rewrites and 166 traps. Zero unsupported only describes sites that were found.
+- Rechecked the local CUSA15447 01.00 ELF with iced-x86 1.22, scanning the executable
+  segment at file offset 0x4000. Counted 753 VRCPPS and 1,769 VRSQRTPS. The apparent
+  VRSQRTSS at 0x4e5249a is surrounded by descending byte values in data. No blind patch.
+  See the December 15 negative control for the effect of changing one bit on the new paths.
+- Removed the development environment override. Compare native packed operations with
+  the actual reference tables once at startup, at both ends of all 8,192 bins in [1,4).
+  A nonzero difference identifies native variation, not a patch failure. A zero sample
+  does not prove equivalence for all inputs. Neither count changes guest execution.
+  Collect both native counts and the eboot replacement line from each nhl20_log.txt.
+  A failure before puck drop needs separate connection evidence. No attribution of the
+  earlier failed pairing report to a CPU, build or network type.
+- Verification on Windows x64, Ryzen 7 9800X3D, CUSA15447 01.00, a81dfd97.
+  Built with tools/build_windows.ps1 -NoLto. Two isolated local clients signed in,
+  paired and finished period one at 0-0 without a reset. Player two inherited the
+  retired perturbation flag. Both logged 2,522 sites (2,260 table, 262 traps, zero
+  unsupported), and 0/16,384 native differences for each operation. In a separate
+  scratch check, changing one RCP bin and two RSQRT bins yielded 2 and 4 differences.
+- The first build embedded compiler source paths. Rebuilt with clang-cl
+  /clang:-ffile-prefix-map=<source-root>=. in both Release C and C++ flags.
+  Checked the private test ZIP contents, CRC, path markers and executable hash.
+  The extracted pair signed in, matched and reached 19:47 in the first at 60 fps.
+  No public release. A three-period match on real Zen 3 and Zen 5 hosts, Internet
+  connectivity, CUSA15439 and Intel remain unverified.
+
+## 2026-12-18 - CrossCrease NHL 20 0.2.5 released
+
+- Tagged 2b093fa5 as v0.2.5. Windows x64, tools/build_windows.ps1 -NoLto with the
+  source prefix map above, then tools/package_release.ps1. The feed reads the ASCII
+  dash in the release heading. Checked the UTF-8 changelog, version and package hashes.
+- Used launcher 0.20.2 PackageStore in isolated folders for a fresh install and an
+  upgrade from 0.2.4. The previous version remained available and the configuration
+  hash did not change. Both packaged start programs launched CUSA15447 01.00 as
+  v.0.2.5 against loopback. Both logged 2,522 covered sites and matched at 60 fps
+  through 14:16 of period one on the 9800X3D. No claim about a mixed-CPU game.
+- Published as latest with launcher 0.20.2. All five GitHub asset hashes matched.
+  A separate install from the public latest feed produced the tested executable.
+  Runtime ZIP SHA-256 1b28938fa2cdb34c3a7bcbc86f26aca3af1a685c461ea2eb4e27d73db6e426e2.
+
+## 2026-12-18 - Opt-in NHL 20 reciprocal measurements
+
+- Followed the launcher Play path through tools/start/CrossCreaseNhl20.cs. The
+  Windows starter waits for a successful exit and restored settings before checking.
+  The old tools/cpu_fingerprint program returns hashes. To let us replay actual
+  results, the new helper measures 128-bit AVX instructions, saves the response for
+  each of 4,096 RCP and 8,192 RSQRT normalized bins, and checks every 32-bit input
+  against rcp_model.h, including quieting NaNs separately. One mismatch makes the
+  compact profile incomplete. The probe uses AMD CPUID family 19h model 21h and a
+  desktop SKU allowlist. Real 5600X detection still needs a hardware check.
+- On the 9800X3D a native sweep took about two seconds with zero mismatches. The
+  49,152-byte little-endian table SHA-256 matched the v0.2.5 reference
+  (8c2e10204764ffab936af9e00069cde6d864b451435677f9a53491d045280e3c). Offline
+  replay matched all 1,769,344 run starts in an independent local AVX capture.
+  A one-bit change was located at the first RCP bin. Corrupt and incomplete profiles
+  were rejected. These are control measurements on Zen 5 only.
+- Installed a local package using the unchanged v0.2.5 emulator with the development
+  starter through launcher 0.20.2. CUSA15447 01.00 reached local sign-in and closed
+  with code zero, restored configuration and no prompt on the ineligible CPU.
+  Checked the native settings screenshot at 2x. In a separate loopback fixture
+  substituted a 5600X identity and the local endpoint with real Zen 5 math.
+  Declining left no record. Automatic opt-in uploaded once. Verified the owner
+  download and comparison. No player capture, production request or deployment.
+  An actual mixed match and full in-game replay remain unverified.
+
+## 2026-12-18 - Standing CPU requests
+
+The board now defaults to Until stopped. Verified on loopback that the client
+accepts a null expiry, respects declines and skips answered request IDs.
+The API test retained the same ID through 31 days of simulated profile cleanup.
+No client protocol change or production request was needed.
+
+## 2026-12-18 - Paired Online Versus faceoff captures
+
+Mixed-CPU testers reported the loop again on 0.2.5. That tag had the expanded
+reciprocal coverage but no CPU study client. Added an independent, opt-in Windows
+F8 trace for launcher sessions. The starter signals capture with a per-session event
+and extracts only known numeric records. The CPU test covers seven MXCSR settings,
+including 0x9fc0 from the game thread startup code, with 65,536 inputs per operation
+and mode (half conversion requires F16C). Replay checks all 32-bit input patterns.
+
+Two isolated launcher package installs played CUSA15447 01.00 on one 9800X3D
+through a local server. Pressed F8, closed each game, accepted and saved the two
+JSON files through the real dialogs. The initial 32-call shifting hash lost most
+bits of the oldest calls and flagged one apparent mismatch among 2,228 shared
+windows. Replaced it with a polynomial rolling hash retaining all 32 terms.
+A second packaged match yielded 73 clock samples per client, 1,006 common
+site/input windows with no differing results, 0x9fc0/0x037f controls, 2,260 inline
+and 262 fallback sites with none missed. Both native tables validated. The
+comparison uses only fallback calls on SimThread. Rink data depends on a supported
+layout. No mixed hardware or second title ID was tested here. A paired failing
+capture is still needed. The separate dashboard service requires deployment.
+
+## 2026-12-18 - Mixed frame rate control for the opening faceoff
+
+Compared paired F8 captures with compare_faceoff.py and replay_cpu.py against the
+compiled reference. A repeated opening faceoff can occur even when the two native
+reciprocal models match the reference and the measured operation hashes agree.
+Matching fallback windows do not cover the whole simulation. Clock samples are
+asynchronous and cannot locate the first divergent game update.
+
+CrossCreaseNhl20.cs writes the requested frame rate to GPU.vblank_frequency and
+exports it as VblankFrequency. VideoOutDriver::PresentThread uses different
+pacing at 120 Hz. Tested packaged 0.2.6 on one Ryzen 7 9800X3D, local server,
+CUSA15447 01.00, one starter at 60 and one at 120. Confirmed both launch settings,
+armed F8, and observed open play. Both local clocks reached 18:21 (33030 ticks)
+without increasing in 100 samples each. This did not reproduce the loop. It does
+not exclude timing differences across machines. Retest the failing pair at 60/60
+before changing the math patches or attributing the issue to a CPU feature.
+
+## 2026-12-18 - Matched frame rate retest
+
+Compared paired 0.2.6 F8 exports from CUSA15439 01.00 using compare_faceoff.py
+and replay_cpu.py. Checked the session metadata inside each file, then aligned
+clock rows by elapsed time from the first observed game clock. Repeated resets
+persisted at 60/60 with matching sampled puck coordinates and matching native
+math profiles. A mixed frame rate is not necessary for this failure. The trace
+cannot distinguish unobserved simulation divergence from a synchronization
+failure. Future instrumentation should align by game update and record when
+the peers first disagree or a resynchronization is requested, if observable.
+
+## 2026-12-18 - Display frame and UDP diagnostics
+
+Used the NHL 20 1.00 live rink layout and checked Game_Clock marker in the
+runtime. Sampled from VideoOutDriver::Flip during a detected match. Traced
+successful guest UDP calls in guest_net.cpp. The paired test used isolated
+launcher packages, two local 60 fps clients, CUSA15447 01.00, one 9800X3D.
+F8 and the actual post-exit save dialogs produced 3,275 and 3,268 frames with
+246 clock samples each. Saw 13 valid positions per frame in open play and
+matched 1,769 and 1,813 datagrams by size and checksum across directions.
+The random library counter remained zero. It gives no evidence about the
+game's own generator. No validated game RNG address, internal sync packet
+definition or simulation frame counter was available. No game memory writes.
+
+The original comparison flagged a puck separation at a 133,777 microsecond
+display gap in a successful match. Gap-aware bidirectional comparison removed
+that false alarm. An in-memory test changing the puck track and resetting the
+clock flagged both in either file order. Rechecked reading 0.2.6. No failing
+mixed-hardware 0.2.7 capture was available before release.
+
+## 2026-12-18 - Opening clock transition across Zen 3 and Zen 5
+
+Compared paired 0.2.7 F8 reports for 1.00 CUSA15439 at 60/60. Split frames
+at the clock increases, then compared the valid masks and all XYZ float32
+bits immediately before and at the first countdown in each attempt. In all
+three attempts the last 20:00 snapshots matched bit for bit. At 19:59 only
+the X coordinate of the home goalie slot (documents/live-rink.md) differed.
+The direction was consistent. The difference is far below the analyst
+tool's 5 cm movement threshold. The successful same-host CUSA15447 control
+matched at both samples, with a different starting formation.
+
+This is the earliest visible rink difference around the transition, not proof
+of the first divergent internal update or of the cause of the reset. Trace
+the computation feeding the goalie slot at the first clock change and compare
+its inputs before changing game math. Keep the two guest builds distinct.
+
+## 2026-12-19 - What trips Online Versus recovery at the opening faceoff
+
+Examined the local NHL 20 1.00 CUSA15447 executable. The selected eboot
+SHA-256 matches the CUSA15439 paired reports. Live tests here only ran
+CUSA15447. All code locations below are offsets from the loaded eboot base.
+For this SELF the executable segment starts at file offset 0x2b490. The
+embedded ELF's 0x4000 is not the container offset. Checked against Game_Clock
+at RVA 0x4e23e26 and the live data.
+
+### What gets compared
+
+- Followed the game's DesyncHunter and OutOfSyncUser formatting references
+  at 0x33c720 to the comparison at 0xcdf306. Each peer contributes a 12-byte
+  record. The queue reader at 0x3c1020 handles start markers and skips stale
+  timers. Comparison waits for pending records from the active participants.
+  It compares packet number (byte 0), checksum (u32 at +4), then animation
+  timer (u32 at +8), in that order. The first failed comparison wins.
+  The saved reason codes are 2, 3 and 4 respectively. The callback receives
+  1, 2 and 3 respectively. Do not mix the two numbering schemes.
+- On failure the comparing peer saves both records at receiver offsets
+  +0x2d0a0 and +0x2d0ac and the reason at +0x2d0b8. It clears comparison
+  readiness and resets queue bookkeeping. The path at 0xcdf611 requests
+  event 8, increments the match counter (+0x98) and requests event 16 at
+  the configured limit. See gNumDesyncsBeforeDisconnect initialization at
+  0x323ccf and the live limit read at 0xcdf647. Only one peer held the
+  receiver in the local head-to-head test. A missing receiver on the other
+  peer must not be interpreted as a clean comparison.
+- In the active path in 0x33cd30 the byte counter is tested modulo 10.
+  The sender uses a three-entry history and a 1,280-entry outgoing ring.
+  At 0x33cfbb the checksum starts from the float32 sum (X + Y) + Z of
+  the first vector (puck), reinterpreted as u32, plus the game countdown
+  word at 0x6182040. For each of 40 further vectors, add the raw float32
+  bit patterns of X and Z as integers. Addition wraps modulo 2^32.
+  This is exact equality, with no spatial tolerance. The game has gated
+  paths that skip this calculation, so use the actual queued value.
+  The observed opening match used the calculated value.
+
+### Verification with two local clients
+
+Used a temporary build based on ce7596d6. Located the tracking interface
+via its vtable (0x56177c8) in the existing game heap reader. Followed +0x18
+to the manager, then +0x88 for the sender and +0x90 for the optional receiver.
+Compared queued values with the stored inputs (sender +0x3c40, stride 0x2a0,
+previous index relative to +0x4420). No change to the comparison, recovery
+or packet contents. Isolated local server, 60 fps, one Ryzen 7 9800X3D.
+
+- Control: independently reconstructed 219 of 219 checksums per client.
+  All 219 pairs matched on packet, checksum, timer and the captured XYZ inputs.
+  No reset. The first vector tracked the puck. The 40 position records are
+  a different source from the F8 skater/goalie display slots. In particular
+  the two goal-area vectors did not exactly equal the two F8 goalie slots.
+- Negative control: on the second client only, inverted the low bit of each
+  normal finite reciprocal fallback result while the local capture was in a
+  match. That deliberately introduced a numerical difference. Across five
+  attempts the first 26 records matched each time, including packet 0 after
+  byte wrap. Record 27 (packet 10) differed every time. The first pair had
+  timer 8778 on both sides and checksums 79cc1838 and 79cc17f1. Differences
+  were in vectors 0, 4 and 24 counting the puck as 0. The comparing client
+  stored reason 3 at 19:58, then the queue reset and the clock went back
+  to 20:00. Four retries followed the opening attempt. At the fifth reason 3
+  the counter reached the live limit of five and both games showed Lost
+  Connection. The temporary changes were removed. No release was made.
+- This identifies a sufficient trigger in a controlled match. It does not
+  identify the exact first failure in the reported Zen 3 / Zen 5 sessions.
+  Version 0.2.7 captured display positions and datagram digests, not these
+  internal records. For the next paired capture, keep the game's original
+  check intact, record the sender inputs and the two compared records,
+  and align by attempt, packet and timer. Avoid exporting online IDs or
+  unrelated data.
+
+## 2026-12-19 - Native sync capture for F8
+
+Used the 1.00 interface and layout established above. Check sender and comparison
+instructions before locating the interface during the existing stats scan. Read
+the sender index before and after the snapshot. Only export XYZ history when
+the timer and checksum agree with the queued record. Read receiver failures
+independently, as only the comparing peer may have them. Keep numeric data local
+and separate from the optional CPU study.
+
+Verified candidate packages with the actual starter dialogs on CUSA15447 01.00,
+60 fps, two local clients on one 9800X3D. A successful match yielded 65 paired
+records with no gaps or differences. A separate disposable control build with
+a one-bit reciprocal variation enabled for one test player produced 135 records
+per player and five saved reason 3 events on one peer. The analyzer recomputed
+all 400 checksums across both runs. Every failed attempt differed at index 27,
+packet 10. The five saved pairs agreed with both outgoing queues. It reported
+the puck and contributing vector axes. Synthetic packet and timer mismatches,
+missing records and unverified inputs were also checked, along with older F8
+compatibility. No mixed CPU capture was available before release. The control
+is excluded from the tag and release.
+
+## 2026-12-19 - Mixed CPU faceoff retries at packet 210
+
+Paired F8 reports for CUSA15447 01.00 at 60 Hz shared the same game
+executable and over 1,100 datagram fingerprints each way. Zen 5 ran
+0.2.8 and Zen 3 ran 0.2.9. The source change was confined to live rink
+reads, but the builds differ. Repeat on identical runtimes for CPU attribution.
+
+The standard comparison correctly skipped cross-build attribution. For an
+exploratory check, used native_sync.read_native separately and aligned by
+match, attempt and queue index. All 210 checksums reconstructed. On each
+of five attempts the first 20 pairs matched down to all captured coordinates.
+Pair 21 matched the receiving game's saved reason 3 pair exactly at packet
+210. Packet numbers, animation timers, countdown and puck agreed across
+clients. Attempts two through five repeated the same checksum pair.
+
+Summing contributions showed differences in vectors 20, 21, 28, 31, 38
+and 39, plus 16 on retries. Goal-area vectors 20 and 39 differed by about
+7 to 9 mm in the X/Z plane. Their identities remain unverified. Excluding
+both still left nonzero checksum differences on every attempt. Trace the
+simulation between queue entries 20 and 21 to find the earliest divergence.
+
+## 2026-12-19 - Same-build confirmation at the opening clock transition
+
+Compared a second Zen 5 and Zen 3 F8 pair with compare_faceoff.py and
+native_sync.py. Both ran identical 0.2.9 binaries and CUSA15447 01.00
+executables at 60 Hz. Over 1,280 datagram fingerprints matched each way.
+All 240 native checksums reconstructed with no gaps. On all five attempts
+the first 23 records matched including every position bit. Entry 24 at
+packet 240 reproduced each saved reason 3 pair. Puck, countdown, packet and
+animation timer matched. Vectors 1, 8, 11, 18, 19, 36 and 40 contributed.
+Goal-area vectors 19 and 40 differed by 6.5 to 7.7 mm. The remaining five
+still gave a nonzero difference. Attempts 2 through 5 repeated the same
+per-axis bit deltas even when the absolute checksums changed.
+
+Across both matches the first mismatch followed the transition from
+36000 to 35940 sampled ticks, with the countdown word changing from zero
+to four on initial attempts and three on retries. The retry vector sets
+map exactly between matches by swapping the two 20-slot halves. Identities
+are unconfirmed. Trace simulation steps around clock start irrespective of
+packet number. Neither the initiating operation nor CPU causality is known.
+
+## 2026-12-19 - 0.2.10 opening faceoff trace
+
+Added bounded Windows F8 capture at the existing packed reciprocal and
+reciprocal square root fallback on SimThread. The first two 20-minute
+opening windows retain 32,768 calls each with four numeric input and result
+lanes, relative site, operation, FP controls and a game clock read. The
+presentation thread drains frozen buffers in small batches. No arithmetic
+or game comparison is changed. The read and logging can affect timing.
+
+Local CUSA15447 01.00 control on one 9800X3D, two launcher installs at
+60 Hz. The initial candidate ending at 35940 ticks produced 2731 chunks
+per side through the packaged report reader. All 68 paired native records
+matched, but the peers executed 2147 vs 1267 fallback calls at tick 35970.
+Call order alone would give a false lead. At 35940 the first 1952 calls
+from four sites agreed. Extended the final window to 35910 or reset.
+Compare per tick, stable per-site sequences, unique matching contexts and
+identical operands independently. Input differences are leads only. The
+trace does not cover inline table calls or other arithmetic. Tested synthetic
+input, result and order changes, missing chunks, mixed versions and two
+windows. A mixed CPU run remains necessary.
+
+## 2026-12-19 - Paired 0.2.10 opening distance inputs
+
+CUSA15447 01.00 at 60 Hz, identical runtime and game hashes on Zen 5 and
+Zen 3. compare_faceoff.py and native_sync.read_native reconstructed 270
+records with no gaps. Every attempt matched through entry 26. All five
+saved reason 3 pairs matched entry 27, packet 10. Only goal-area vectors
+20 and 39 differed on attempt one (about 5.5 and 5.6 mm). Retries also
+differed at 13, 28 and 38. Vector identities remain unverified.
+
+Compared drop_calls.windows for the opening two attempts with the tagged
+two-client same-host control. All 131072 mixed-host fallback calls yielded
+one result per operation, control and scalar input across 19384 distinct
+keys. Both attempts had the same 1952-site prefix at tick 35940. Every
+client repeated its own prefix bit for bit. Exactly 308 calls differed
+between CPUs, always the first of each group of six at +0xacb280 and
+the first of each group of five at +0xad0c19 (154 groups each). The
+same-host control matched for all 1952 calls. Earlier call sequences
+can vary even in sync. The first window did not include tick 35910.
+
+Decoded the matching executable with iced-x86. The first VRSQRTPS
+at +0xacb280 already sees different inputs. The preceding instructions
+at +0xacb19f through +0xacb1d9 form a projected vector, subtract it from
+another vector, square components and horizontally sum after a lane
+blend. Compare both source vectors, projection multiplier and velocity
+before those operations next. This identifies a repeatable observation
+point, not the earliest causal operation or the identity of a player.
+
+## 2026-12-19 - 0.2.11 projection inputs at puck drop
+
+On the same CUSA15447 01.00 binary decoded with iced-x86, both distance
+loops zero the fourth square and use two horizontal additions. At +0xacb280
+the point is at RDI, the signed scale at RCX+34h and the loop index in RAX.
+At +0xad0c19 these are RAX, RDX+34h and RDI. Both use RSI for XYZ and
+RSI+70h for the vector multiplied by the scale. Both advance by 10h up to
+seven slots. Read only these numbers after checking both instruction
+signatures. The local F8 report stores no host addresses. It links up to
+8192 observations per attempt by ordinal to the existing two math windows.
+
+Windows launcher candidate, two local clients on a 9800X3D at 60 Hz.
+The packaged session reader exported 6734 and 7427 projections. Python
+reproduced all 14161 squared distances in four lanes with separate float32
+multiplies and adds. Both peers agreed on 1848 and 3080 inputs respectively
+at the two sites at tick 35940. The first slot was near a goal in this
+sample. Player identity is unconfirmed. Tick 35910 ended at different
+points, so the analyzer withheld attribution. All 42 paired native checks
+agreed. Checked missing chunks, duplicates, invalid components, slot
+changes, multiplier changes, two windows and older reports. F8 can affect
+timing. Cross-CPU accuracy and the original source of divergence remain open.
+
+## 2026-12-19 - Paired 0.2.11 projection origins and native checks
+
+Identical release binaries on Zen 5 and Zen 3, CUSA15447 01.00 at 60 Hz.
+The paired F8 analyzer reconstructed 270 native records and 21097 distance
+observations. Entry 26 matched exactly on all five attempts. Entry 27,
+packet 10, reproduced each saved reason 3 pair. Only X and Z of vectors
+20 and 39 differed on attempt one (6.05 and 5.59 mm planar separation).
+Retries also differed at 13, 21, 28 and 38. Puck, timer and countdown agreed.
+
+At tick 35940 all 4158 pairs per captured attempt shared identical target
+bits and multiplier 8. Where inputs differed, both origin and motion
+differed. Each peer repeated its own complete tick trace exactly. Compared
+the first slot-zero origin at each site directly with native_sync.read_native
+XYZ words for the first failure. Both matched exactly on both clients
+(+0xacb280 to vector 20 and +0xad0c19 to vector 39). In the initial 154
+target groups per site only slot zero differed. Positions are near the
+goals, but no exact display goalie match establishes identity. Later tick
+35910 coverage was unequal. Trace the updates producing the initial
+position and motion between native entries 26 and 27. The initiating
+instruction and whether CPU generation causes this remain unresolved.
+
+## 2026-12-19 - 0.2.12 team slot source history
+
+Decoded the matching CUSA15447 01.00 executable with iced-x86. +ac9d46
+selects the team pointer array at +61c4388. +ac9ea4 and +ac9f49 walk
+team +288h with stride eight. The player's +30h pointer supplies XYZ
+position at +30h and motion at +50h. +ac9ed1 and +ac9f6c copy these
+into the two projection arrays. +33d020 reads the same position through
+the array at +61c43a0. Check three code signatures and verify slot zero
+membership in the 40-entry list on every observation. No pointers leave
+the reader. Sample the +6181eb4 counter used at +ac9df9, the countdown
+and clock. Keep the two surrounding fallback ordinals and relative sites.
+These bound each observed change, not the exact writing instruction.
+
+Candidate update paths at +28e4d1 and +3daa44 add +50h motion to +30h
+position and clamp negative Y. Exact execution path remains unconfirmed.
+Two local launcher clients on a 9800X3D at 60 Hz produced 286 and 283
+events with no failed reads. Slot zero matched native vectors 19 and 39
+in this match. The indices can change between matches. Both moved one
+counter step before 35970 ticks/countdown 5. All 13 successive X/Z
+updates per side per client reproduced using float32 addition. A window
+can freeze mid-update, so exclude the last unclosed counter. All 277
+shared closed steps agreed on both sides and 196 paired native checks
+matched. Tested missing and duplicate records, one-bit position and motion
+changes, two attempts and older F8 reports. Earlier fallback sampling can
+miss writes. Mixed CPU onset and player role remain unverified.
+
+## 2026-12-19 - Paired 0.2.12 first movement directions
+
+Identical release and game hashes on Zen 5 and Zen 3, CUSA15447 01.00,
+60 Hz. The paired F8 analyzer reconstructed all 220 native records. In
+all five attempts the first 21 checks matched. Entry 22 (packet 220)
+reproduced the five saved reason 3 pairs with matching timer and puck.
+Eight vectors differed. The monitored slots matched vectors 19 and 40.
+
+Both detailed attempts had zero failed source reads. Using goal_changes
+step ends, both slots matched for 210 common counter steps through 211,
+with zero motion at 211. At 212 (step -1, still 36000 ticks) the first
+movement on each peer repeated bit for bit across both attempts. The
+XZ magnitudes round to 12.356 mm. The angles between peers computed
+from the normalized dot product were 0.75506 and 0.75509 degrees. The
+initial separation of about 0.163 mm reached 6.46 and 7.04 mm by the
+first failed check. All 13 consecutive position additions on each side
+of both clients in both traces reproduced in float32.
+
+Trace how heading and the first motion are produced before the position
+add. The fallback sample intervals do not resolve individual writes.
+The pair does not establish a specific instruction, CPU cause or player
+role. No gameplay changes.
+
+## 2026-12-19 - NHL 20 0.2.13 opening movement heading
+
+Disassembled CUSA15447 01.00 (82ea5a63af999ed18d9800928f980f88b1aba7007aa0b4af94a292a7c2729adc)
+and checked both slot-zero state tables live in local Online Versus.
+Player +30 points to state with table at image +5630a58. Table +30
+(+7bbb70) can take a movement vector, store it at state +50, derive
+an angle with packed atan2-style arithmetic and write the wrapped angle
+at +7bc0b7 to state +88 and magnitude to +90. Other writers exist,
+including +3dec21. Table +68 (+7bc6a0) converts radians to X and Z
+using +4afbbf0 and +4afb000, multiplies by speed, clears components
+below 2^-16 in magnitude and writes +50 at +7bc755. Zero speed clears
+both. This does not establish which path first supplied the angle.
+
+F8 checks instruction signatures, state table and ranges. Optional CCD6
+suffix per side is +80, +84 (angle-like fields with uncertain roles),
++88 and +90 in float bits. Pre-clock stride reduced from 16 to 4.
+Use paired closed steps, excluding stationary placement from movement
+counts. Reference trig is a consistency check, not a native bit guarantee.
+
+Local upgrade and fresh candidate on one host gave 279 and 274 changes,
+zero failed reads and 268 aligned steps per side. First motion at step
+-1 matched the reference exactly for both slots on both clients. All
+13 moving additions per slot reproduced. 53 paired native checks agreed.
+Some projection groups could not be aligned. Tested missing, duplicate,
+changed fields and invalid floats, plus both previous mixed CPU attempts
+(still diverge at -1). Samples may miss intermediate writes. Need a new
+mixed pair to distinguish different inputs from different conversion
+or another write. No change to gameplay or checksum decisions.
+
+## 2026-12-19 - Paired 0.2.13 heading and speed at first motion
+
+Compared Windows F8 captures from Zen 5 and Zen 3, identical runtime and
+CUSA15447 01.00 hashes, both 60 Hz. Used compare_faceoff.py and checked
+goal_changes.steps, motion_error and integrates on both closed histories.
+Zero failed reads. All observed fields in both tracked slots agreed
+through counter 211 (210 and 211 shared preceding steps respectively).
+Counter 212, still at 36000 ticks, was the first observed movement on
+both attempts. The same headings repeated on each attempt. In degrees,
+side zero was 201.52130 vs 200.76627 and side one 338.48013 vs 339.23528.
+The two other angle fields first differed later, at relative step 6 or
+later. Speed was equal or one float32 step apart at onset.
+
+The sine/cosine reference reconstructed X/Z exactly for all 104 moving
+samples (13 steps x two sides x two attempts x two peers), as did the
+position additions. Replaying first motion with the same heading and
+the two original speeds reduced the gap from about 0.163 mm to less
+than 0.000002 mm in either direction. This isolates the stored heading
+as sufficient to explain the observed gap, without identifying its writer.
+The last sampled +3326c8e before each first moving observation had
+identical inputs and outputs, one to four fallback calls earlier. Neither
+the sampling interval nor the two candidate paths prove which store ran.
+Trace the first heading write and its source vector and target next.
+
+native_sync.read_native verified all 220 checks. The first 21 records
+including raw inputs matched on each of five attempts. All saved reason
+3 pairs reproduced at entry 22, packet 220. Puck, countdown and timer
+matched. In both detailed attempts the monitored positions matched
+vectors 19 and 40 at step +7. In an offline recomputation with
+native_sync.contributions, replacing only those two vectors at entry
+22 left six differing vectors and a checksum mismatch on every attempt.
+That late substitution cannot predict the effect of fixing an earlier
+shared cause. No evidence yet identifies the initiating CPU instruction
+or independently establishes player roles. No gameplay change.
+
+## 2026-12-19 - 0.2.14 first heading writer
+
+CUSA15447 01.00, same local executable hash as the 0.2.13 analysis.
+A lab-only data watchpoint on SimThread saw +7bc0b7 under +3d6930
+(return to +3d690e), but first observed nonzero stores two and five
+steps late compared with the state histories. Removed the watchpoint.
+Disassembled the caller and setter with iced-x86. Captured the actual
+path independently of thread assignment, using per-worker ordering,
+same frame, state, counter, slot, table and return to +3d768e.
+
++3d7179 subtracts state position from the vector loaded at +3d7155.
++3d71f0 divides to get a scale. +3d7202 subtracts existing motion from
+the scaled difference. +3d720b supplies the correction to the direction
+test. +3d7321 holds the applied change before addition. +3d7640 has
+the candidate and cap. +3d7684 supplies the vector passed via +3d768b.
++7bbda1 has the absolute division result. +7bc0bf sees the heading just
+stored at +7bc0b7 and the effective movement vector. No raw register
+dump, stack data or pointers in CCD7. Retain up to 16 complete moving
+chains per side per opening window. Zero-vector paths can skip division.
+
+An early read found no installed sites. Switched to explicit
+fixed-length jump encoding. Verified all nine bypass targets before F8,
+recording targets at opening and bypass again after freezing. The sites
+are prepared at load, with an aligned destination switch during F8.
+Replay displaced instructions once. Disabled recording still has branch
+overhead. Other paths can be missed. Developer tests on one Windows
+9800X3D, upgrade and fresh launcher installations, logged 26 and 28
+writes. All 54 matched the reference subtraction, scale, scaled vector,
+correction and ratio. 13 writes per side per peer linked to closed
+steps including first movement at -1. All 38 fields matched at onset.
+One extra write per side on one client lay beyond the shared steps.
+The first correction normalized to the first limit matched the applied
+change, atan2 residual below 0.000024 degrees. All 54 paired native
+checks agreed. Tested missing and duplicate records, one-bit changes,
+two attempts and older reports. Mixed CPUs and destination selection
+upstream still need evidence. No change to movement or sync decisions.
+
+## 2026-12-19 - Packaged 0.2.14 heading check
+
+The module becomes readable before static patching completes. Verify
+the sites after loading. A pre-load read alone cannot establish that
+the first candidate skipped installation. With release 50a25bd3, both
+packaged clients reached the opening faceoff. All 50 paired native
+records, 243 shared closed steps per side and the 38 fields per first
+heading write agreed. Two later projection groups lacked alignment.
+The first target was roughly X -0.32322, absolute Z 26.512522.
+The earlier candidate match saw X near -0.01802 with the same absolute
+target Z. Match-to-match variation on one host is not a desync.
+
+Conditional prediction for the previous 0.2.13 pair only. If target Z
+was the same as in both local matches, initial motion was zero and
+the direction followed the target, X = start X + tan(heading) times
+(target Z - start Z) implies a lateral target difference of 12.43 mm
+on both sides. No target was recorded in 0.2.13. Compare actual paired
+destinations and all intervening operands before drawing conclusions.
+
+## 2026-12-19 - Paired 0.2.14 target X confirmed
+
+Windows 60 Hz Zen 5 and Zen 3, matching runtime and CUSA15447 01.00
+hashes. Compared F8 exports with compare_faceoff.py, read_writes and
+the goal histories. Both traced attempts had matching closed samples
+through counter 238. Use counter 239 for onset, still at 36000 ticks.
+Here step zero lands at 246 because the earlier countdown 5 is sampled
+at 36000. Some windows include a reset counter. Verified onset against
+the raw event order and previous motion, independent of the anchor.
+
+Of the inputs to the first recorded calculation only destination X
+differed. Slot zero on the two sides differed by 12.42995 and 12.42903
+mm, Zen 5 more negative. Both repeated across attempts. Absolute target
+Z was 26.512522 m and absolute origin Z was 25.692101 m, with zero X
+origin and zero motion. The previous 12.43 mm prediction holds in this
+pair. Stored heading gaps were +0.755105 and -0.755091 degrees.
+
+All 64 records passed heading_writes.check_math. Replayed first movement
+with float32 rounding after each operation. Subtract origin, scale by
+1/5, subtract existing motion, normalize to the first limit, add existing
+motion and check the cap. Exchanging only destination X reproduced the
+other peer's correction, applied change, setter and effective vectors
+and absolute X/Z ratio bit for bit both ways. First positions separated
+by 0.163 mm. This isolates an upstream target difference, not its cause.
+
+native_sync reconstructed 240 checks. First 23 entries matched including
+raw inputs each attempt. All five saved reason 3 pairs matched entry 24,
+packet 240, with identical timer, puck and countdown. Only vectors 19
+and 40 differed. Their XYZ matched the observed slots at counters 240
+and 241 on attempts one and two respectively. Replacing both in offline
+checksum replay restored equality all five times. Neither alone did.
+This earlier check differs from the 0.2.13 match with eight differing
+vectors. It does not justify forcing positions or skipping sync checks.
+
+Rechecked the matching local executable with iced-x86. +3d6973 loads
+player +78h, +3d697c follows +58h, +3d7145 copies that pointer and
++3d7155 reads the destination at offset zero. Trace the writes feeding
+that vector before counter 239. The writer, target selection inputs,
+player roles and CPU causality are still open. No gameplay change.
+
+## 2026-12-20 - 0.2.15 opening destination writer
+
+CUSA15447 01.00 on Windows. Local eboot SHA-256
+82ea5a63af999ed18d9800928f980f88b1aba7007aa0b4af94a292a7c2729adc.
+Followed player +78h then +58h. A temporary SimThread data watchpoint
+in a local match identified the stationary store +3cfd18. Filtering
+for motion found +3d4c6f in +3cf110, called from +446264. Both clients
+hit it at counter 256. The X bits matched the heading input. Removed
+the watchpoint before packaging.
+
+Checked the same executable with iced-x86. +41fca0 supplies the point
+and reference at +425ac0 and +425b0a. The path at +420ab9..+420b7a
+builds an optional lateral sample from an amplitude, residue and phase.
++423222 and +423253 bound a lateral input. +4259ee blends two points.
++3d1430 reads +490h and +4b0h, subtracts and normalizes. +3d29fc
+through +3d2a30 scales and limits a distance, projects from the reference
+and then bounds Z before assembly at +3d32d1. +3d4c6f writes the vector
+read at +3d7155. Added 25 instruction signature checks and F8 sampling
+sites. CCD8 keeps selected numeric inputs and intermediates with a mask.
+Only attach upstream data on an exact point and reference match within
+the same side, window and counter. Join CCD7 by exact destination too.
+
++41ff62 loads a table selector. +420beb selects a value by index and
++420c02 saves it. +4231c7 multiplies by 0.0254. In a same-host local
+test the resulting lower limit was -0.3302 m. The unclamped input
+was -1.617861 m. Offline replay from the captured point, reference and
+distance with 13 inches reproduced both destination X values exactly.
+Changing only this bound to 12.5 inches moved X by 12.4342 and 12.4335 mm.
+This is close to the 0.2.14 gaps but does not reproduce them exactly.
+The earlier reports lack the limit, sample and point. Check all three
+before attributing any difference to selection, CPU or game state.
+
+Tested two local clients from the final candidate through the launcher
+package store (fresh and upgrade from 0.2.14), F8 at the menu. Both
+selected index 1 and 13 inches at onset. All 60 writes passed selected
+float32 checks. The two sides matched the first heading inputs, 239
+shared step ends agreed per side and all 56 paired native checks agreed.
+One unmatched native entry. Tested one-bit changes, missing and duplicate
+writes, two synthetic windows and the original 0.2.14 pair. Mixed CPU
+testing remains open. No gameplay or sync changes.
+
+## 2026-12-20 - 0.2.15 mixed CPU opening split follows Game Style
+
+Windows CUSA15447 01.00, identical runtime and game hashes. One paired
+F8 session at 60 and 120 Hz respectively. Used compare_faceoff.py and
+read_targets on the first two opening windows. At counter 229 on both
+sides, the sample inputs, scaled sample and raw lateral input matched
+exactly. The first observed split on the traced path is the limit index.
+All 40 writes on one client used index 1 (13 inches), all 40 on the
+other used index 2 (12.5 inches). All 80 passed the selected arithmetic
+checks. Both raw inputs were beyond the negative limit. First destination
+X differed by 12.4290 to 12.4300 mm and headings by about 0.755 degrees.
+
+Checked the same local game executable with iced-x86. +cce3fd refers
+to NHL::GameData::Tweak, +cce413 obtains the typed object and +cce426
+stores its pointer at +6257740. +247836e registers the field named
+Tweak_GameStyleTweakSetting (ID 8b6h). +24783bb and +468450e use the same
+field identifier 1b9230b3h. The latter path initializes the pointer at
++678h, base index at +690h and stride at +698h (+468458a..+46845ad).
++41ff40..+41ff62 reads element zero into R13. +420beb uses that value
+to select the limit. This identifies the in-memory Game Style setting.
+The menu mapping and the code that chose different values are unverified.
+
+Replayed the projection with float32 rounding both ways on both sides
+and both attempts. Substituting only the other limit left 3.73 to 4.86
+micrometres of X error. Using the other point as well reproduced the
+other destination X bit for bit. Do not patch just the lateral cap.
+read_native reproduced 230 records. The first 22 pairs each attempt
+agreed including raw inputs. All five saved reason 3 failures matched
+entry 23, packet 230. In offline replay matching vectors 19 and 40
+restored equality in four attempts. Attempt five also differed at 25.
+
+## 2026-12-20 - Matching Game Style stopped the Online Versus loop
+
+The tester confirmed that the two players changed only Game Style to
+match. They kept their respective 60 and 120 fps settings. The opening
+faceoff stopped repeating on the same pair of PCs. This isolates Game
+Style as the effective workaround in this retest. The evidence for the
+successful run is the tester's confirmation. The numeric indices above
+come from the failing match. Other CPU pairings remain unverified.
+
+## 2026-12-20 — Windows crash triage on 1fcf2f2f
+
+- Checked v0.2.4 page_manager.cpp:84 for #78. Removing a write watcher at zero aborts. No attached runtime log or stack identifies the caller. In texture_cache.cpp the GC download path could inspect and remove the same tracked range concurrently with InvalidateMemory. Lock the image through the edge check, download decision and untrack, then release before unregister and readback. Also guard TrackImage's range check. Retain the assertion. A one-watcher model interleaving snapshot, decrement and clear for two removers allowed underflow in 18 of 20 schedules before locking and neither serialized order afterwards. This models the race only. Recheck Be A Pro saves under GPU memory pressure on affected hardware.
+- #59 matched CreateFileMapping2 failure at v0.2.2 address_space.cpp:225. Windows refused the committed backing store. Correct the inherited title and return the original resource error after the memory dialog. Forced extra_dmem_in_mbytes 1000000 in isolated data showed the NHL 20 dialog, exit 1455, no runtime crash file. The start wrapper can still report a nonzero exit.
+- #60 and #61 on v0.2.3 ended with 0xcfffffff without a runtime exception. Startup warnings alone cannot locate a hang. Obtain the last responsive screen and thread stacks during a repeat on current main.
+- tools/build_windows.ps1 Release passed. Offline CUSA15447 01.00, 1280x720 pad pipe, RTX 5090, remained responsive at 36 seconds and accepted window close. No full match or save reproduction.
+
+## 2026-12-20 — Be A Pro pressure retest on 412d8ee5
+
+Windows, RTX 5090, CUSA15447 01.00 offline, 1280x720 pad pipe, isolated test profile and fresh Pittsburgh career. Used tools/build_windows.ps1 Release. For the diagnostic executable only, set trigger_gc_memory to 0, pressure_gc_memory to 1 byte and critical_gc_memory to UINT64_MAX in GarbageCollectImages. This forces the normal pressured pass without physical VRAM exhaustion. Counted download candidates with a tracked range before UntrackImage and DownloadImageMemory calls in that pass every 120 ticks. Kept the page assertions enabled. Restored source and rebuilt the standard executable.
+
+My Pro > Edit Player > Details > Preferred Jersey Number, then Continue > Save Changes, followed by Save & Exit. First edit 21 to 23 persisted after Continue from the main menu. Second edit 23 to 26 persisted after closing the process and reopening the career in the standard build. Verified in Details, since the assigned roster number can differ. The career DATA file was rewritten on both exits. Across the two editor saves the sampled tracked counts increased 127 to 129 and 167 to 169, with downloads 127 to 129 and 164 to 166 respectively. Last sample at tick 13080 had 185 tracked candidates and 182 downloads. No assertion or crash. The ordinary build had no diagnostic output.
+
+Pass for these save and reload flows. Counters establish path coverage, not simultaneous access to the same texture. No pre-fix game reproduction or test on the original GPU. The link to the reported assertion remains plausible but unconfirmed.
+
+## 2026-12-20 — NHL 20 runtime diagnostics on ae8fb4fe
+
+Traced main.cpp hardware setup, Emulator::Run, Log::Switch, the file sink, assertion and exception writers, and the launcher report reader. Normal log truncation removed startup lines and the default warning filter hid device and game information. A crash marker can arrive without a log. The launcher can prepend an older hardware header to a trimmed append log.
+
+Write and flush startup and guest summaries directly, repeat current CPU and selected Vulkan information with progress every ten seconds up to the configured cap. Sample the texture collector's current usage, budget, pressure threshold and cumulative work alongside successful SaveData mounts and unmounts. No save names. Removed argument and environment value dumps. Crash markers flush their original fields first, then add a hardware-name-free snapshot, Windows thread ID and assertion offsets inside the runtime. Assertion locations are per thread.
+
+Windows Release build via tools/build_windows.ps1. Isolated offline CUSA15447 01.00 launches on RTX 5090 with separate logs kept nhl20_log.txt. Normal replaced the sentinel, append with *:off kept both headers and the latest sample survived forced termination. A one-byte cap kept startup through guest execution. Invalid synthetic PSF triggered an assertion with five runtime offsets and a 426-byte marker. Checked the launcher origin/main Reports.cs reader and scrubber on an oversized synthetic append log with a stale header and the real latest summary. Current CPU, selected GPU, driver and counters survived. Tested the runtime redactor and launcher scrubber with drive, UNC, Wine, Unix, escaped, spaced and multiline paths.
+
+No live report submission. A killed process cannot write a stack, and a delayed sample, full disk or missing attachment can still limit diagnosis. Use the exact runtime binary for stack offsets. No native Linux or Wine run.
+A separate offline startup with a disposable profile recorded two mounts and two unmounts at 30 seconds.
