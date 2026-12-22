@@ -5,6 +5,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <thread>
 #include "core/net/relay_policy.h"
 #include <condition_variable>
@@ -83,7 +84,8 @@ static int MeasureRelay(u32 ip) {
     }
     sockaddr_in endpoint{};
     endpoint.sin_family = AF_INET;
-    endpoint.sin_port = htons(32321);
+    const bool isolated = std::getenv("CROSSCREASE_NHL20_ISOLATED_PROBE") != nullptr;
+    endpoint.sin_port = htons(isolated ? 18321 : 32321);
     endpoint.sin_addr.s_addr = htonl(ip);
     Host::WakeHandle wake;
     int result = 0;

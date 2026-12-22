@@ -1,5 +1,15 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-22 - Isolated public UDP checks
+
+Built from 996daeaf with tools/build_windows.ps1 -Targets shadps4.
+Setting CROSSCREASE_NHL20_ISOLATED_PROBE on the test process selects
+UDP 18321 for latency probes. Leave it unset for normal play on 32321.
+Both muted 01.00 profiles on the same machine measured the isolated
+echo, matched and passed puck drop in Drop-In 3v3. The server observed
+two separate public source ports. No local IP override or port forwarding.
+The probe selection does not change gameplay ports or game data.
+
 ## 2026-12-22 - Clean release-build checks
 
 Rebuilt c1225be9 against version 0.2.17. Two muted CUSA15447 01.00
