@@ -1,5 +1,34 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-23 - Menu letters: the fix of 2026-12-10 missed writes before the upload
+
+NHL 17 still showed garbled letters with its port of 8ece6e33 and got a complete fix (nhl17 61382485).
+Checked against this repository's own texture cache: same gap here.
+
+- 8ece6e33 compared the protected range before and after the upload. A write between `TrackImage` and that
+  first look had already removed the protection, so both looked the same and the write was lost.
+- Now: after every upload a registered image must still be protected over its full range
+  (`MarkDirtyIfUnprotected`). If not, it is uploaded again on its next use. `ExpandImage` and the merged-mip
+  path protect before they upload, as `UpdateImage` already did.
+- Different from NHL 17: `CopyMip` clears the dirty mark of its destination, so in the merged-mip path a
+  caught write would be forgotten again. The check also runs after `CopyMip`, unless the merged image holds
+  GPU-drawn data, which an upload would overwrite. `CopyImage` in `ExpandImage` clears the mark too. Left
+  alone, because that path always carries GPU-drawn data: a guest write there can still be missed. Not seen.
+- Test: CUSA15447 01.00, RTX 5090, muted, 1280x720, Precise, pad pipe, local server, old and new code side by
+  side. Diagnostics builds (not committed) hashed the bytes really uploaded for each 256x256 texture and
+  compared guest memory with them on every later use while marked clean. About 400,000 checks per build over
+  home, Versus hub, Leaderboards, team select and a hub visit after a server restart. New code: 4 late writes
+  to 256x256 textures caught, 0 lost, all text complete.
+- The old code lost none in that run either, so garbled letters were not reproduced here. The evidence for
+  the gap in NHL 20 is the code and the NHL 17 result.
+- Clean builds, one CPU vs CPU Play Now game each (PIT at NSH, part of the first period, pause menu): text and
+  picture right. Play ran at 59.8 fps on average with both, 6 late frames each in about two minutes; cutscenes
+  30 fps with both. No extra uploads during play.
+- Debug log (`Render.Vulkan:debug`, "was written around its upload"): the five 2048x2048 lines per cutscene
+  frame are shadow maps from `ResolveDepthOverlap`, which refreshes without protection and clears the mark
+  itself, so no extra upload follows. 960x540 lines in menus do mean an extra upload, a few per second.
+- Not tested: a full match, an online match, AMD, Proton.
+
 ## 2026-12-22 - Clean release-build checks
 
 Rebuilt c1225be9 against version 0.2.17. Two muted CUSA15447 01.00
