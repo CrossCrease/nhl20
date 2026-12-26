@@ -147,6 +147,61 @@ namespace CrossCrease.Nhl20
                 if (item is Dictionary<string, object>) yield return (Dictionary<string, object>)item;
         }
 
+        static Dictionary<string, object> TrySettings(string path, bool profiles)
+        {
+            Dictionary<string, object> root;
+            try { root = ReadJson(path) as Dictionary<string, object>; }
+            catch (ArgumentException) { return null; }
+            catch (InvalidOperationException) { return null; }
+            catch (FormatException) { return null; }
+
+            if (root == null || root.Count == 0) return null;
+            if (!profiles) return root;
+            bool primary = false;
+            foreach (var player in Users(root))
+            {
+                uint id;
+                if (!uint.TryParse(Text(player, "user_id"), NumberStyles.None, CultureInfo.InvariantCulture, out id))
+                    return null;
+                if (Text(player, "player_index") == "1") primary = true;
+            }
+            return primary ? root : null;
+        }
+
+        static Dictionary<string, object> LoadSettings(string path, string defaults)
+        {
+            string name = Path.GetFileName(path);
+            bool profiles = name == "users.json";
+            bool exists = File.Exists(path);
+            if (exists)
+            {
+                var current = TrySettings(path, profiles);
+                if (current != null) return current;
+            }
+
+            string source = Path.Combine(defaults, name);
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(source, temp);
+                var replacement = TrySettings(temp, profiles);
+                if (replacement == null)
+                    throw new Failure("Invalid default " + name + ". Reinstall the NHL 20 runtime from the launcher.");
+                if (exists)
+                {
+                    string backup = path + ".corrupt-" + Guid.NewGuid().ToString("N") + ".bak";
+                    File.Replace(temp, path, backup);
+                    Log("Recovered " + name + " from defaults. Original saved as " + Path.GetFileName(backup));
+                }
+                else File.Move(temp, path);
+                return replacement;
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
+        }
+
         static void Log(string message)
         {
             if (log == null) return;
@@ -270,19 +325,16 @@ namespace CrossCrease.Nhl20
             httpOverrides["demangler.ea.com"] = server;
             WriteJson(httpHostOverrides, httpOverrides);
 
-            // Missing defaults are seeded first so there is a profile to back up.
             Directory.CreateDirectory(userPath);
-            foreach (var name in new[] { "config.json", "users.json" })
-            {
-                string target = Path.Combine(userPath, name);
-                if (!File.Exists(target)) File.Copy(Path.Combine(runtimePath, "defaults", "user", name), target);
-            }
             string configPath = Path.Combine(userPath, "config.json");
             string usersPath = Path.Combine(userPath, "users.json");
+            string defaults = Path.Combine(runtimePath, "defaults", "user");
+            var users = LoadSettings(usersPath, defaults);
+            var config = LoadSettings(configPath, defaults);
 
             // shadPS4 asks a "Save Migration" question whenever it creates a player's home folder. Nobody
             // can answer it in a hidden launch, so create the (empty) folders it would create.
-            foreach (var player in Users(ReadJson(usersPath)))
+            foreach (var player in Users(users))
             {
                 string playerHome = Path.Combine(userPath, "home", Text(player, "user_id"));
                 if (!Directory.Exists(playerHome))
@@ -296,7 +348,6 @@ namespace CrossCrease.Nhl20
             File.Copy(usersPath, usersBackup, true);
             try
             {
-                var config = (Dictionary<string, object>)ReadJson(configPath);
                 var network = Section(config, "Network");
                 network["connected_to_network"] = true;
                 network["shad_net_enabled"] = true;
@@ -325,7 +376,6 @@ namespace CrossCrease.Nhl20
                 Section(config, "Log")["filter"] = "*:warning";
                 WriteJson(configPath, config);
 
-                var users = ReadJson(usersPath);
                 Dictionary<string, object> user = null;
                 foreach (var candidate in Users(users))
                     if (Text(candidate, "player_index") == "1") { user = candidate; break; }
