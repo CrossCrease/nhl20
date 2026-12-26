@@ -1,5 +1,17 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-26 - Recover damaged settings before Play
+
+At 0eb895b3 two startup traces showed the same JSON parser failure, only the second
+after session cleanup. PlaySession reads users before the try block and config inside it.
+The traces do not identify the files directly. Validate both before session backups so
+cleanup restores repaired files. Stage and check defaults before replacing each original.
+
+Windows build_start_program.ps1 and seven isolated starts with a stub executable passed,
+including missing, individual and simultaneous malformed files, empty profiles and valid
+custom settings. Checked backup bytes and post-exit contents. Separate locked-file and
+invalid-default checks preserved the original. No game or Wine run.
+
 ## 2026-12-23 - Menu letters: the fix of 2026-12-10 missed writes before the upload
 
 NHL 17 still showed garbled letters with its port of 8ece6e33 and got a complete fix (nhl17 61382485).
