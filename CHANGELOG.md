@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Developer testing: the pad pipe accepts stick positions (`lx`, `ly`, `rx`, `ry` with 0-255, 128 is the centre), as `tools/control_nhl20.ps1 -Stick` already sent them. Until now the runtime refused them, so a test client could not skate.
+
 ## 0.2.18 - Automatic settings recovery, less input lag and clearer menu text
 
 - Menu letters could still be garbled or missing in rare cases, because the earlier fix only noticed text the game wrote while the runtime was uploading the letters. Text written just before the upload is noticed now too.

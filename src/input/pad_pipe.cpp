@@ -277,6 +277,21 @@ std::string PadPipe::HandleCommand(const std::string& line) {
     }
     int pressed = -1;
     stream >> pressed;
+    constexpr std::array<std::pair<std::string_view, Axis>, 4> StickAxes{{
+        {"lx", Axis::LeftX},
+        {"ly", Axis::LeftY},
+        {"rx", Axis::RightX},
+        {"ry", Axis::RightY},
+    }};
+    if (const auto stick =
+            std::ranges::find(StickAxes, name, &decltype(StickAxes)::value_type::first);
+        stick != StickAxes.end()) {
+        if (pressed < 0 || pressed > 255) {
+            return "ERR expected <lx|ly|rx|ry> <0-255>";
+        }
+        target->Axis(stick->second, pressed, false);
+        return "OK";
+    }
     if (name == "l2axis" || name == "r2axis") {
         if (pressed < 0 || pressed > 255) {
             return "ERR expected <l2axis|r2axis> <0-255>";
