@@ -9,8 +9,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.18** automatically repairs damaged settings at startup,
-> reduces input lag and fixes more cases of garbled menu text.
+> **CrossCrease NHL 20 0.2.19** no longer freezes while it prepares its graphics at
+> startup, needs 2.6 GB less memory and adds Unranked to the friends panel.
 >
 > If Online Versus keeps repeating the opening faceoff, first make sure both
 > players have selected the same **Game Style**. If it still happens, follow
