@@ -58,8 +58,10 @@ written through either view shows in both.
 - Switching during a game from outside is possible (as in the first evidence point) but the two
   clients are changed a few frames apart. It held in the one try; a clean switch would have to
   happen inside the runtime at the same game tick on both. Not built.
-- Only Threes Online was run. Online Versus, shootouts (the shooter is a controlled player) and
-  goalie-controlled modes are unchecked.
+- A full game was run only in Threes Online. Online Versus Competitive was checked later the same day
+  for the first two minutes of several games (no controlled skater on either client, both clients in
+  step, goals scored). Shootouts (the shooter is a controlled player) and goalie-controlled modes are
+  unchecked.
 - Detaching the debugger while a watchpoint was armed closed one client once (a pending
   single-step exception reached the runtime's handler). Suspend the threads before clearing the
   debug registers.
