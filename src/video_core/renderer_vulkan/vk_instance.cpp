@@ -5,10 +5,11 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
-#include "common/runtime_diagnostics.h"
 #include "common/assert.h"
 #include "common/debug.h"
+#include "common/error.h"
 #include "common/input_latency.h"
+#include "common/runtime_diagnostics.h"
 #include "common/types.h"
 #include "imgui/renderer/imgui_core.h"
 #include "sdl_window.h"
@@ -769,6 +770,7 @@ void Instance::CollectPhysicalMemoryInfo() {
 void Instance::LogDeviceLost(std::string_view where) const {
     LOG_CRITICAL(Render_Vulkan, "Device lost ({}); GPU memory in use {} MiB of {} MiB budget",
                  where, GetDeviceMemoryUsage() / 1_MB, total_memory_budget / 1_MB);
+    LOG_CRITICAL(Render_Vulkan, "Memory: {}", Common::DescribeHostMemory());
     if (!device_fault) {
         LOG_CRITICAL(Render_Vulkan, "The driver does not report device faults");
         return;
@@ -800,8 +802,7 @@ void Instance::LogDeviceLost(std::string_view where) const {
     for (u32 i = 0; i < counts.vendorInfoCount; ++i) {
         const auto& vendor = vendor_infos[i];
         LOG_CRITICAL(Render_Vulkan, "Device fault vendor info: {} code {:#x} data {:#x}",
-                     vendor.description.data(), vendor.vendorFaultCode,
-                     vendor.vendorFaultData);
+                     vendor.description.data(), vendor.vendorFaultCode, vendor.vendorFaultData);
     }
 }
 
