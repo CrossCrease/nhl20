@@ -136,7 +136,7 @@ void Start() {
     }
     CrossCrease::FriendsPanel::Host host;
     host.game = "nhl20";
-    host.modes = {{"casual", "Casual"}, {"competitive", "Competitive"}};
+    host.modes = {{"casual", "Casual"}, {"competitive", "Competitive"}, {"unranked", "Unranked"}};
     host.post = [](const Json& request) { return Post(request); };
     host.capture_changed = CaptureChanged;
     host.log = [](const std::string& line) { LOG_INFO(Lib_NpManager, "{}", line); };
