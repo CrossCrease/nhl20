@@ -9,6 +9,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - **F3 panel: Unranked.** Challenge a friend to Unranked Online Versus, or look for an Unranked match. Works once the NHL 20 server and CrossCreaseNet offer the mode.
+
+## 0.2.18 - Automatic settings recovery, less input lag and clearer menu text
+
 - Menu letters could still be garbled or missing in rare cases, because the earlier fix only noticed text the game wrote while the runtime was uploading the letters. Text written just before the upload is noticed now too.
 - NHL 20 now backs up damaged config.json and users.json files and restores defaults automatically at startup.
 - Combine rapid stick updates within one controller report while retaining
