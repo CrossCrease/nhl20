@@ -1678,3 +1678,11 @@ Windows Release build via tools/build_windows.ps1. Isolated offline CUSA15447 01
 
 No live report submission. A killed process cannot write a stack, and a delayed sample, full disk or missing attachment can still limit diagnosis. Use the exact runtime binary for stack offsets. No native Linux or Wine run.
 A separate offline startup with a disposable profile recorded two mounts and two unmounts at 30 seconds.
+
+## 2026-12-26 — Start-up freeze, memory and processor (reports #105, #106, #115 to #117, #124)
+
+The saved pipelines were compiled on the thread that owns the window (`PipelineCache::WarmUp` in the constructor), so Windows saw a program that does not respond. Report #124 spent about 20 s there and was closed. A worker thread compiles them now while the main thread takes window events. The effect was measured on the NHL 17 runtime, which has the same code: 18 s "not responding" before, none after.
+
+Guest memory was committed with the size of a PS4 Pro devkit. `InitialTotalMemory()` uses the normal console size unless Pro or devkit mode is on, 2.6 GB less by size. Measured 14 s into the same offline start (CUSA15447 1.00, idle PC): 11.36 GB before, 8.94 GB now. Log header, device-lost and out-of-memory lines show RAM and commit left.
+
+Reports #105, #106 and #115 to #117 are one PC with the illegal-instruction code 0xc000001d and no log. The build needs AVX2. The run script now asks Windows and shows a message. That this PC lacks AVX2 is inferred.

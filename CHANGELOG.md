@@ -9,6 +9,12 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - Allow isolated multiplayer tests to measure UDP latency on a separate port.
+- The game window no longer freezes at the start while the saved graphics pipelines are prepared. Windows called it "not
+  responding" and could close it (report #124: 20 s). The log says how long it takes.
+- The game reserves 2.6 GB less memory (RAM plus page file) at the start. When memory runs out, a message says what to do
+  and the log shows how much was left.
+- A PC whose processor has no AVX2 gets a clear message instead of a game that ends without a word (reports #105, #106,
+  #115 to #117).
 - Developer testing: the pad pipe accepts stick positions (`lx`, `ly`, `rx`, `ry` with 0-255, 128 is the centre), as `tools/control_nhl20.ps1 -Stick` already sent them. Until now the runtime refused them, so a test client could not skate.
 - Developer testing (NHL 20 1.00): `tools\online_test.ps1 -ComputerPlays` (also on `run_nhl20_game.ps1` and `run_nhl20_online.ps1`) starts a game in which the computer plays every skater, so an online test game runs to its end with no pad input. Both players of a game must use it. It is a test patch in `patches\test`, never part of a release package.
 - **F3 panel: Unranked.** Challenge a friend to Unranked Online Versus, or look for an Unranked match. Works once the NHL 20 server and CrossCreaseNet offer the mode.
