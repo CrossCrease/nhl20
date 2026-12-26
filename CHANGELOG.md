@@ -9,6 +9,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - Developer testing: the pad pipe accepts stick positions (`lx`, `ly`, `rx`, `ry` with 0-255, 128 is the centre), as `tools/control_nhl20.ps1 -Stick` already sent them. Until now the runtime refused them, so a test client could not skate.
+- Developer testing (NHL 20 1.00): `tools\online_test.ps1 -ComputerPlays` (also on `run_nhl20_game.ps1` and `run_nhl20_online.ps1`) starts a game in which the computer plays every skater, so an online test game runs to its end with no pad input. Both players of a game must use it. It is a test patch in `patches\test`, never part of a release package.
 
 ## 0.2.18 - Automatic settings recovery, less input lag and clearer menu text
 
