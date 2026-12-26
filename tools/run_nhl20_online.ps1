@@ -19,7 +19,9 @@ param(
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
     [ValidateSet(60, 120)][int]$FrameRate = 60,
     # Developer testing: a second player on the same PC (needs its own runtime folder).
-    [switch]$AllowMultipleInstances
+    [switch]$AllowMultipleInstances,
+    # Developer testing: the computer plays every skater (run_nhl20_game.ps1 -ComputerPlays).
+    [switch]$ComputerPlays
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Password -and $env:CROSSCREASE_SETTING_PASSWORD) { $Password = $env:CROSSCREASE_SETTING_PASSWORD }
@@ -105,7 +107,7 @@ try {
     $env:CROSSCREASE_NHL20_RELAY_ONLY = '1'
     $process = & (Join-Path $scriptDirectory 'run_nhl20_game.ps1') -Game $Game -RuntimeDirectory $runtimePath -DataDirectory $dataPath `
         -Label 'online' -NetworkHostOverridesJson $hostOverrides -HttpHostOverridesJson $httpOverrides -PatchFile $patchPath -BaseOnly:$BaseOnly `
-        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances `
+        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances -ComputerPlays:$ComputerPlays `
         -NetworkCaptureDirectory $(if ($env:NHL20_NET_CAPTURE) { Join-Path $session 'net' } else { '' })
     Remove-Item Env:\CROSSCREASE_NHL20_RELAY_ONLY -ErrorAction SilentlyContinue
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue

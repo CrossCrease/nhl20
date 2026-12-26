@@ -21,7 +21,10 @@ param(
     # apply patches\resolution\nhl20-resolution-<choice>.xml (see patches\README.md).
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
     # Experimental 120 Hz for offline play and real-time cutscenes.
-    [ValidateSet(60, 120)][int]$FrameRate = 60
+    [ValidateSet(60, 120)][int]$FrameRate = 60,
+    # Developer testing, NHL 20 1.00 only: the computer plays every skater, also the ones a player
+    # would control, so a test game runs with no pad input (patches\test, see patches\README.md).
+    [switch]$ComputerPlays
 )
 $ErrorActionPreference = 'Stop'
 $runtimePath = (Resolve-Path -LiteralPath $RuntimeDirectory).Path
@@ -95,6 +98,11 @@ if ($Resolution -ne '900p') {
     if (-not (Test-Path -LiteralPath $resolutionPatch)) { throw "The resolution patch is missing: $resolutionPatch" }
     $patchFiles += (Resolve-Path -LiteralPath $resolutionPatch).Path
 }
+if ($ComputerPlays) {
+    $computerPatch = Join-Path $PSScriptRoot '..\patches\test\nhl20-test-computer-plays.xml'
+    if (-not (Test-Path -LiteralPath $computerPatch)) { throw "The computer-plays test patch is missing: $computerPatch" }
+    $patchFiles += (Resolve-Path -LiteralPath $computerPatch).Path
+}
 if ($PatchFile) { $patchFiles += (Resolve-Path -LiteralPath $PatchFile).Path }
 $resolvedPatchFile = ''
 if ($patchFiles.Count -eq 1) {
@@ -163,6 +171,7 @@ try {
         FastShaderMath = $config.GPU.fast_shader_math
         VblankFrequency = $config.GPU.vblank_frequency
         Resolution = $Resolution
+        ComputerPlays = [bool]$ComputerPlays
         InternalWidth = $config.GPU.internal_screen_width
         InternalHeight = $config.GPU.internal_screen_height
         PresentMode = $config.GPU.present_mode

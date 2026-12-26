@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20 developer test patch: the computer plays every skater.
+     NHL 20 1.00 (CUSA15447, AppVer 01.00) only. Never shipped: release packages take only
+     patches\nhl20-*.xml and patches\resolution\. Added by run_nhl20_game.ps1 -ComputerPlays.
+     Addresses are ELF virtual address + 0x400000 (the runtime loads eboot.bin at 0x400000).
+     Found and checked 2026-12-26; method and evidence in devlog.md, "Computer-played test games". -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease test: computer plays (1.00)" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- The function that gives a controller a skater (vaddr 0x756150, was push rbp; mov rbp,rsp):
+           xor eax,eax; ret. No controller ever gets a skater, so the computer plays all of them.
+           Menus, pause and the screens between periods still take the pad. -->
+      <Line Type="bytes" Address="0x00b56150" Value="31C0C3"/>
+    </PatchList>
+  </Metadata>
+</Patch>

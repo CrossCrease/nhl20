@@ -49,7 +49,7 @@ project or its releases.
 | `src/`, `externals/`, `CMakeLists.txt` | The emulator source (shadPS4 plus CrossCrease changes). |
 | `tools/build_windows.ps1` | Builds `build\shadPS4.exe`. |
 | `tools/run_nhl20.ps1`, `tools/run_nhl20_game.ps1`, `tools/run_nhl20_online.ps1` | Start the game offline or connected to a CrossCrease server. |
-| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player, press pad buttons and take screenshots, decrypt executables. |
+| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (`-ComputerPlays`: the computer plays every skater, for test games without pad input), press pad buttons and take screenshots, decrypt executables. |
 | `devlog.md` | Runtime, emulation and online work log. |
 | `CHANGELOG.md`, `tools/release/VERSION` | Changes per release and the version. |
 
