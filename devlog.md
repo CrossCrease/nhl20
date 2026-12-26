@@ -1,5 +1,11 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-26 - CrossCrease NHL 20 0.2.18
+
+Release from 546085e9 with startup recovery, menu texture tracking and the verified
+presentation and controller changes. The runtime title uses git describe. Configure
+the final Windows Release build at the annotated tag and check the title on launch.
+
 ## 2026-12-26 - Recover damaged settings before Play
 
 At 0eb895b3 two startup traces showed the same JSON parser failure, only the second
