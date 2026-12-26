@@ -103,6 +103,15 @@ CrossCrease is not affiliated with or endorsed by any of them.
 
 Discord Rich Presence shows NHL 20, the cover with a CrossCrease logo badge and elapsed play time when Discord Desktop is running and activity sharing is enabled. This is on by default for new and existing Windows installations. The old discord_rpc_enabled setting belonged to an inactive integration and has no effect on CrossCrease presence. With the game closed, set **General → crosscrease_discord_presence** in the game's user/config.json to false to disable it or true to enable it. Add the key if it is missing. You can also disable activity sharing in Discord. Restart the game after changing the setting. Outside matches, Discord shows 'Plays on CrossCrease' and any recognized screen or lobby. In a match, the first line shows the mode and optional opponent. The second shows the score (home first, with team abbreviations when available) and period. Online mode detection requires a compatible CrossCrease game server. To include a visible opponent’s username during one-on-one Online Versus, enable **General → crosscrease_discord_opponents** and restart the game. This is off by default. People who can see your Discord activity can see the details you share.
 
+## Startup recovery
+
+Play checks `user/config.json` and `user/users.json` before applying session settings.
+If either file cannot be parsed, is empty, or the profile list lacks a primary player,
+the start program restores that file from the runtime defaults. It keeps the original
+beside it as `<filename>.corrupt-<unique id>.bak` and records the recovery in `launch.log`.
+Keep these backups private. Recovery resets preferences or profiles in the affected file.
+It leaves save folders in place. Custom user IDs may need to be restored to see their saves.
+
 ## Runtime log
 
 Look in `user/log/nhl20_log.txt` for the CPU and GPU models. CrossCrease uses this name even with separate title logs enabled. A normal game session replaces startup output. Append mode keeps it and adds a hardware header for each launch. A failed hardware query reports `unavailable`.
