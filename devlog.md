@@ -1,5 +1,73 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-26 - Computer-played test games (`-ComputerPlays`)
+
+Goal: an online test game that plays itself, so two local clients can finish a game with no pad
+input during play. Base: main 16e8ca26, NHL 20 1.00 (CUSA15447), two local clients, Threes Online.
+
+**Result.** The function at vaddr `0x756150` gives a controller a skater (arguments: controller
+record, player; returns whether it did). Turned into `xor eax,eax; ret` no controller ever gets a
+skater and the computer plays all of them. It is a test patch, `patches\test\nhl20-test-computer-plays.xml`,
+added by `-ComputerPlays` on `tools\online_test.ps1`, `run_nhl20_online.ps1` and `run_nhl20_game.ps1`.
+Release packages do not take `patches\test`.
+
+**How it was found.**
+
+1. The live rink skater table (vaddr `0x6228730`, 12 x `0x1870`) has a byte at `+0x12` that is 1
+   for exactly the one skater each player controls. Writing it does nothing: it is rebuilt every frame.
+2. Its writer (`0xaf2bd6`) copies bit 3 of a flags word in the game's published per-player state:
+   state object = `[[[0x61bbfe8]+0x3d0]+0x48]`, flags at `+0x1a8b8 + team*0x11100 + player*0x26f0`
+   (second copy `+0x22200`).
+3. A hardware write watchpoint on that word (small debugger attached to the running client) showed
+   the writer at `0xb05694`: bit 3 = not bit 4 of the byte at player object `+0x284`.
+4. That byte is the number of the controller that holds the player, `0xff` for none. Its setter
+   `0x554870` has one caller, inside `0x756150`; `0x7552b0` releases a player (also clears the
+   controller record's player index).
+5. Controller records: `0x6182b50 + 0x560 + n*0xd0` (`+4` controller number, `+5` index of the held
+   player or `0xff`); number = team * 6 + n, the two players of a Threes Online game are 0 and 6.
+   Player objects by index: table at `0x61c4248`.
+
+**Evidence.**
+
+- Changed in a running game on both clients (code bytes plus releasing the two held players by
+  writing `0xff` to player `+0x284` and controller `+5`): the control markers went away, the
+  computer played all six skaters and scored, and both clients stayed identical for the rest of the
+  period (same tick and puck position read from both every few seconds).
+- With the patch file from the start of both clients (`.run.json` shows `ComputerPlays: true`, the
+  bytes at `0x756150` read `31 c0 c3` after load): the game started with no control markers and
+  the first goal came within a minute. Pairing, Select Players and Select Arena took the pad as usual.
+- That game ran to its end with no pad input after the arena choice: three periods, the screens
+  between periods went on by themselves after their 30 s timer, both clients read the same tick and
+  puck position at every check (every 45 s), and the test server stored the result (Threes Online,
+  Timed Periods, 360 s played, final score 9-2) with one score line per player.
+
+**Tried before and without effect** (all on the running game): skipping the online loop of the
+side-list builder `0x25cb10` and clearing `IsAssigned` in its helper (`0x25e2ab`);
+`gEnableAttractModeGameplay` (value byte `0x643f650`) during a game;
+`gFEGameModesLoad_EnableControllerSetup` (value byte `0x5fe5dd8`) before a game.
+
+**Reading the running game.** The Windows runtime maps the game image twice. The view at
+`0x101f0000000` has the same code but its data is not the live data; the live image is a low
+mapping that differs per start (`0x57b0000` to `0x5a60000` seen). Find it per process by known code
+bytes and check a live value (rink half width at `0x6184450`: 12.954, in Threes 9.715). Code
+written through either view shows in both.
+
+**Limits and open points.**
+
+- 1.00 only; both players of an online game must use it, or the two games compute different matches.
+- Switching during a game from outside is possible (as in the first evidence point) but the two
+  clients are changed a few frames apart. It held in the one try; a clean switch would have to
+  happen inside the runtime at the same game tick on both. Not built.
+- A full game was run only in Threes Online. Online Versus Competitive was checked later the same day
+  for the first two minutes of several games (no controlled skater on either client, both clients in
+  step, goals scored). Shootouts (the shooter is a controlled player) and goalie-controlled modes are
+  unchecked.
+- Detaching the debugger while a watchpoint was armed closed one client once (a pending
+  single-step exception reached the runtime's handler). Suspend the threads before clearing the
+  debug registers.
+- Seen twice more, with and without changes: after "Lost connection" in Threes Online, OK leaves
+  the client on the empty blue background (also when the other client closed). Not looked into.
+
 ## 2026-12-26 - CrossCrease NHL 20 0.2.18
 
 Release from 546085e9 with startup recovery, menu texture tracking and the verified

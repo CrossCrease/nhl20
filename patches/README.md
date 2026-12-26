@@ -34,3 +34,21 @@ showed a correct picture and HUD at 60 FPS. Details in `devlog.md`, "Resolution 
 
 There is no frame-rate patch: at a 120 Hz display NHL 20's game clock runs at about half speed, so the
 frame rate stays 60 (devlog, "Frame rate 120").
+
+## `test/` — developer test patches (never shipped)
+
+Release packages take only `patches\nhl20-*.xml` and `patches\resolution\`, so nothing in `test\`
+reaches players.
+
+| File | Added by | Effect |
+|---|---|---|
+| `nhl20-test-computer-plays.xml` | `-ComputerPlays` on `tools\online_test.ps1`, `run_nhl20_online.ps1`, `run_nhl20_game.ps1` | The computer plays every skater, also the ones a player would control. |
+
+`nhl20-test-computer-plays.xml` turns the function that gives a controller a skater (vaddr `0x756150`,
+arguments: controller record, player) into `xor eax,eax; ret`. No controller ever gets a skater, so
+every skater stays with the computer. Menus, the pause menu and the screens between periods still
+take the pad. In an online game both players must use it: each game computes the match itself, and
+the two must compute the same one.
+
+Checked on 1.00 on 2026-12-26 with two local clients in Threes Online; details in `devlog.md`,
+"Computer-played test games".

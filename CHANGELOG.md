@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Developer testing (NHL 20 1.00): `tools\online_test.ps1 -ComputerPlays` (also on `run_nhl20_game.ps1` and `run_nhl20_online.ps1`) starts a game in which the computer plays every skater, so an online test game runs to its end with no pad input. Both players of a game must use it. It is a test patch in `patches\test`, never part of a release package.
+
 ## 0.2.18 - Automatic settings recovery, less input lag and clearer menu text
 
 - Menu letters could still be garbled or missing in rare cases, because the earlier fix only noticed text the game wrote while the runtime was uploading the letters. Text written just before the upload is noticed now too.
