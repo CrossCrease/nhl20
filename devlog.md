@@ -45,7 +45,24 @@ On 1.20 the menus and cutscenes run at 30 with the 60 fps setting. With 120 the 
   time agree, and all team statistics agree with the pause menu.
 - F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
 - NHL 20 has no microphone key (that is an NHL 17 feature).
-- Two clients in one match were not run on 1.20.
+- Two clients in one match on 1.20: see below. F8 recording on 1.20 has not been tried in the game yet.
+
+### Two clients in one match on 1.20, 2026-12-27
+
+Played by the online test session (lab "allmodes"), not by the author of this change. Both clients ran build v0.2.19-45-g6103001e,
+which contains this change; every status line of both logs says that build, app 01.20 and readbacks 2. Same PC, the computer played every skater. Local time:
+
+| Time | Match | Result |
+| --- | --- | --- |
+| 09:17 to 09:23 | Threes Circuit, two friends against the computer, complete | 4-0, in step to the last frame |
+| 09:34 to 09:35 | Online Versus, two friends against the computer | in step until the host quit on purpose |
+| 09:39 to 09:42 | Unranked Online Shootout, one against one, complete | 1-0, both reports accepted |
+
+- Read afterwards from the logs: build, version, start and end of each match, a report from both clients for the two complete ones. "In step" is what that session saw on the
+  two screens and wrote down. The log keeps only checksums of the reports, so they could not be compared again.
+- A full-length Competitive match and a Drop-In match were played on 1.20 the same day, but on builds without this change (e76d8d89, decdf0e1). They say nothing about the
+  heading trace, which this change puts into the 1.20 program.
+- Not seen with this change: a match of three full periods between two clients, and two PCs with different processors on 1.20.
 
 **Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
 replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
