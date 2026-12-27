@@ -253,7 +253,8 @@ known. `details` is `[seconds played, penalty minutes, ...]`, then
 - a goalie: shots against, goals against.
 
 The row has no `details` when a value cannot be right (for example more faceoffs won than taken). The list is empty when the goals of a
-team's players do not add up to its score, so a half-updated moment is never shown.
+team's players do not add up to its score, so a half-updated moment is never shown. It is also empty until somebody has played a second:
+while a match loads, the game holds other teams' players.
 
 **Where the values are.** All are named game variables, found by name in 1.00 and 1.20. `Player_*` arrays have 81 numbers
 (index 0 unused, 1-40 home, 41-80 away). `Player_SkaterIndex` and `Player_GoalieIndex` give each player's place in the `Skater_*` (71)
@@ -263,4 +264,6 @@ and 5, 6. The names exist in both programs with the same hash; 1.20 only has a f
 
 **Checked in the game on 1.00** (2026-12-15, Play Now, CPU v CPU): scorer, assists and time against the Action Tracker; the shots, faceoffs and
 penalty minutes of the players added up to the team's; two goalie rows. The research on the game's own replay files of the same day is in
-`devlog.md`. **1.20 is not checked in the game yet.**
+`devlog.md`. On 2026-12-27 on 1.20 and 1.00: the
+rows agree with the player tables of the pause menu (24 skaters on 1.20, 12 on 1.00) and add up to the team statistics. Giveaways and
+takeaways are in no table there, so they are not compared.
