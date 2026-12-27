@@ -1,5 +1,24 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Direct connection for one-on-one games when it is faster than the relay
+
+`src/core/net/direct_path.*`, hooked into the game's UDP send and receive in `guest_net.cpp`; the requests to the server are
+in `crosscrease_friends.cpp`. The game always sends to its relay address and always sees packets from that address. Below it,
+the runtime measures the path to the other player from the game's own socket (12 signed probes, 100 ms apart, after the path
+answered once), reports to the server, and moves the game's packets to the direct path when the server says it is better.
+
+- Source: runtime network captures of 15 NHL 20 1.00 matches (2026-12-10 to 12-14). One unconnected UDP socket carries the
+  match, it is open long before the match, and the longest pause in sending was 0.71 s.
+- Signed: HMAC-SHA256 with a one-time secret per match; packets from other addresses or with a wrong secret are dropped.
+- Back to the relay for the rest of the game after 2.5 s without a signed packet; the other player is told over the relay.
+- Not started without `CROSSCREASE_NHL20_RELAY_ONLY`, for modes on the dedicated game server, or with an older server.
+- Receiving skips datagrams that are not for the game (at most 64 in one call) instead of reporting "nothing there" after
+  each one.
+- Addresses are never logged.
+
+Checks: `shadps4_net_test` did not link on main (`Desync::Datagram` missing since the desync diagnostics); a stub fixes it.
+61 older tests and 7 new ones over real UDP pass (direct, relay, no offer, one direction blocked, direct path stops, strangers).
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
