@@ -15,6 +15,8 @@ answered once), reports to the server, and moves the game's packets to the direc
 - Receiving skips datagrams that are not for the game (at most 64 in one call) instead of reporting "nothing there" after
   each one.
 - Addresses are never logged.
+- The route lines ("One-on-one game: ...") are written as warnings: the default filter `*:warning` hid them at info
+  level, so a player's report could not show which way a game was connected.
 
 Checks: `shadps4_net_test` did not link on main (`Desync::Datagram` missing since the desync diagnostics); a stub fixes it.
 61 older tests and 7 new ones over real UDP pass (direct, relay, no offer, one direction blocked, direct path stops, strangers).
