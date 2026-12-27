@@ -100,6 +100,7 @@ constexpr size_t VAR_NAME = 1, VAR_HASH = 2, VAR_RECORD = 12; // words into a va
 constexpr auto STATS_EVERY = std::chrono::milliseconds(250);
 constexpr auto STATS_RETRY = std::chrono::seconds(10);
 constexpr auto STATS_MORE = std::chrono::seconds(60); // look again for stats not bound yet
+constexpr auto NAMES_AGAIN = std::chrono::seconds(5); // players changed since the last search
 struct StatName {
     const char* key;
     const char* name;
@@ -159,6 +160,26 @@ constexpr u64 EVENT_CLOCK = 0x28; // int32
 constexpr u64 PENALTY_DELAYED = 0x32, PENALTY_PLAYER = 0x34, PENALTY_INFRACTION = 0x38,
               PENALTY_SEVERITY = 0x3a; // 16 bits each
 using EventClock = s32;
+
+// What the game itself adds to a player's penalty minutes (1.00 0x118390, 1.20 0x118aa0).
+constexpr s32 PenaltyMinutes(u32 severity) {
+    switch (severity) {
+    case 1: // minor
+        return 2;
+    case 2: // double minor
+        return 4;
+    case 4: // major
+    case 8: // match penalty
+        return 5;
+    case 0x10: // misconducts
+    case 0x20:
+    case 0x40:
+        return 10;
+    default: // 0x80 penalty shot
+        return 0;
+    }
+}
+static_assert(PenaltyMinutes(1) == 2 && PenaltyMinutes(2) == 4 && PenaltyMinutes(4) == 5);
 constexpr size_t EVENT_SIZE = 0x40, MAX_EVENTS = 20000, MAX_PENALTIES = 60;
 constexpr int EVENT_PLAYERS = 20; // a team
 constexpr s32 TICKS_PER_SECOND = 30;
@@ -691,10 +712,7 @@ bool ReadPenalties(u64 base, const Layout& l, s64 ms, std::vector<Penalty>* pena
         if (player >= 2 * EVENT_PLAYERS) {
             continue;
         }
-        // Minor 2, double minor 4, major 5, misconduct 10, game misconduct 10, penalty shot 0.
-        const s32 minutes = ((severity & 1) ? 2 : 0) + ((severity & 0x20) ? 4 : 0) +
-                            ((severity & 2) ? 5 : 0) + ((severity & 4) ? 10 : 0) +
-                            ((severity & 8) ? 10 : 0);
+        const s32 minutes = PenaltyMinutes(severity);
         const s32 team = player / EVENT_PLAYERS;
         (get(PENALTY_DELAYED, u16{}) != 0 ? waiting : given)
             .push_back({ms, period, seconds * TICKS_PER_SECOND, team,
@@ -761,7 +779,8 @@ struct Freed {
 struct PenaltyReader {
     std::vector<Penalty> penalties;
     Names names;
-    Clock::time_point next_names{};
+    PlayerValues looked_up{}; // the hashes FindNames has searched for
+    Clock::time_point next_names{}, next_change{};
     std::vector<std::array<s32, 3>> box; // [team, number, seconds left] as last reported
     s32 box_period = -1, box_ticks = 0;
     bool box_known = false;
@@ -771,16 +790,23 @@ struct PenaltyReader {
         PlayerValues seconds{}, numbers{}, hashes{};
         const bool have_numbers = ReadPlayerValues(base, l, records[JERSEY], &numbers);
         const bool have_names = ReadPlayerValues(base, l, records[LAST_NAME], &hashes);
-        if (have_names && Clock::now() >= next_names) {
-            // The whole list once per match, and again when a penalized player's name is missing.
-            const bool first = names.empty();
+        const bool loaded = // zeros until the match has its players
+            std::any_of(hashes.begin(), hashes.end(), [](s32 hash) { return hash != 0; });
+        // At the start of a match the variable can still hold the players of the match before.
+        const bool changed = hashes != looked_up;
+        if (have_names && loaded && Clock::now() >= (changed ? next_change : next_names)) {
+            // The whole list whenever the players change, and again when a penalized player's name is
+            // missing or none was found.
+            const auto known = [&](s32 hash) { return names.contains(static_cast<u32>(hash)); };
+            const bool none = std::none_of(hashes.begin(), hashes.end(), known);
             const bool missing =
-                std::any_of(penalties.begin(), penalties.end(), [&](const Penalty& p) {
-                    return !names.contains(static_cast<u32>(hashes[p.player]));
-                });
-            if (first || missing) {
+                std::any_of(penalties.begin(), penalties.end(),
+                            [&](const Penalty& p) { return !known(hashes[p.player]); });
+            if (changed || none || missing) {
+                looked_up = hashes;
                 FindNames(hashes, &names);
                 next_names = Clock::now() + STATS_MORE;
+                next_change = Clock::now() + NAMES_AGAIN;
             }
         }
         const auto number = [&](s32 player) { return std::clamp(numbers[player], 0, 99); };

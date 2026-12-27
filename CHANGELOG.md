@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Live rink: a double minor counts 4 minutes and a major 5, as in the game (a double minor was sent as 5 minutes and a major as 10), and
+  the names of penalized players come at once from the second match of a session on.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
