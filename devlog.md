@@ -1,5 +1,30 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Game update 1.20 next to 1.00
+
+Goal: everything in the runtime that is tied to a place in the 1.00 program also works on the last update
+(CUSA15447 01.20, build 3796729), with 1.00 unchanged.
+
+**How the version is chosen.** `src/core/nhl20_version.h` lists the known versions and compares them with the running game's
+APP_VER. Tables in `crosscrease_live.cpp` (live rink, F8 match recording) and `cpu_patches.cpp` (heading trace) have one
+column or row per version. An unknown version switches those parts off, with a log line. XML patches carry one `Metadata`
+block per version, as the patch loader already picks them by APP_VER.
+
+**How the addresses were found.** For each 1.00 address the instructions that use it were taken from the 1.00
+program, with the operands masked, and searched in the 1.20 program. An address counts when the match is unique and all users
+agree. The bytes at every code address were then read from both programs and compared with the tables.
+
+**What is not a plain move.**
+
+- The sync sender keeps a copy of the first history record in front of the three in 1.20: history 0x3c40 -> 0x3ee0, next
+  index 0x4420 -> 0x46c0.
+- One heading trace site has another field offset (0x182c -> 0x184c). Fields of the player object from about 0x2f1 on moved by
+  0x1c or 0x20; the ones the runtime reads (0x30, 0x78) did not.
+- Numbers inside a patch's value can change too (stack offsets, property numbers), not only its address. `patches/README.md` has the
+  check.
+
+**Nothing tied to the version:** the reciprocal replacement (it finds its instructions itself), the friends panel, the microphone key and voice.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes

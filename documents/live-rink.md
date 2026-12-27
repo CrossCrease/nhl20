@@ -1,4 +1,4 @@
-# Live rink (NHL 20 1.00)
+# Live rink (NHL 20 1.00 and 1.20)
 
 While a match runs, the runtime (`src/core/crosscrease_live.cpp`) reads the puck, the players, the
 game clock, goals and the team stats from the game's memory. Every 500 ms it sends them to the
@@ -27,6 +27,32 @@ log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base
 | Scoreboard binding vtable | 0x56ae620 | binding = [hash (FNV-1 of the name, high word 0), vtable, value record, 1 << 32 while live] |
 | Value record vtable | 0x5795530 | at record - 0x20; the record holds the [home, away] int32 pair |
 | Game variable vtable | 0x56ae3a8 | named variable object: +0x08 name (char*), +0x10 FNV-1 hash of the name (low 32 bits; the high half is not cleared), +0x60 value record header (record = header + 0x20) |
+
+### Update 1.20 (build 3796729)
+
+The runtime reads the game's version from the package and picks the row for it in `LAYOUTS`
+(`src/core/crosscrease_live.cpp`). A version without a row, or one where the check text is not in its place, gets no
+live rink and no F8 match recording, and the log says so. The layout of the records is the same in both versions;
+only the places moved:
+
+| What | 1.00 | 1.20 |
+| --- | --- | --- |
+| Version check (`Game_Clock`) | 0x4e23e26 | 0x4e67d9d |
+| Rink half width | 0x6184450 | 0x6185890 |
+| Clock ticks | 0x623aea0 | 0x623cc40 |
+| Period | 0x6182048 | 0x6183488 |
+| Puck | 0x623ae90 | 0x623cc30 |
+| Skater slots | 0x6228730 | 0x622a4d0 |
+| Home goalie | 0x62080a0 | 0x6209df0 |
+| Away goalie | 0x620b3d0 | 0x620d120 |
+| Scoreboard binding vtable | 0x56ae620 | 0x56aedd0 |
+| Value record vtable | 0x5795530 | 0x5795e70 |
+| Game variable vtable | 0x56ae3a8 | 0x56aeb58 |
+| Event log pointer | 0x5fdfc68 | 0x5fdfdb8 |
+| Event log vtable | 0x5630cf8 | 0x5630fe8 |
+
+Found by matching the code that uses each address between the two executables (same instructions, other
+operands). Everything below was found in 1.00; its addresses are 1.00's.
 
 The skater slot also holds the goal line its team attacks (+0x28, float ±27.2, the other team's goal)
 and its attack direction (+0x38, ±1, the same sign); both swap every period. The reader takes the end

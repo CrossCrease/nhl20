@@ -44,7 +44,7 @@ project or its releases.
 
 | Game | Platform | Title ID | Version |
 | --- | --- | --- | --- |
-| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 |
+| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 and update 1.20 |
 
 ## Layout
 
@@ -53,7 +53,7 @@ project or its releases.
 | `src/`, `externals/`, `CMakeLists.txt` | The emulator source (shadPS4 plus CrossCrease changes). |
 | `tools/build_windows.ps1` | Builds `build\shadPS4.exe`. |
 | `tools/run_nhl20.ps1`, `tools/run_nhl20_game.ps1`, `tools/run_nhl20_online.ps1` | Start the game offline or connected to a CrossCrease server. |
-| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (`-ComputerPlays`: the computer plays every skater, for test games without pad input), press pad buttons and take screenshots, decrypt executables. |
+| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (the computer plays every skater, for test games without pad input; `-NoComputerPlays` gives the pad back, `-BaseOnly` starts 1.00 with an update installed), press pad buttons and take screenshots, decrypt executables. |
 | `devlog.md` | Runtime, emulation and online work log. |
 | `CHANGELOG.md`, `tools/release/VERSION` | Changes per release and the version. |
 
@@ -172,6 +172,10 @@ covers up to 32 reciprocal fallback calls, including relative sites, input and
 output hashes, and MXCSR and x87 controls. Only compare equivalent builds. Clock
 and math samples are asynchronous. Missing matches between hashes do not establish
 desync. Inline replacements and unrelated operations are outside the trace.
+
+F8 works with NHL 20 1.00 and with update 1.20; both players need the same game version. Where the sections below say
+"1.00", the same recording is made on 1.20 (its addresses are in the version table of `src/core/crosscrease_live.cpp`). Any
+other version leaves the match recording off and says so in the log.
 
 ### Expanded F8 reports in 0.2.7
 
