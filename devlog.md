@@ -25,7 +25,7 @@ The start program had no display option, so every player got the 1280x720 window
 `-Display borderless|windowed` (default borderless) and sets `full_screen` / `full_screen_mode` for the session only.
 Checked with the released runtime 0.2.17 and the new start program on a hidden desktop: 3840x2160 without a title bar by default,
 1280x720 client with `-Display windowed`, F11 switches both ways, config.json restored; also started through the launcher.
-Not checked: focus and taskbar on a visible desktop. F11 does nothing while 0.2.17 prepares its pipelines (window thread busy; 0.2.19 changed that).
+Started through the launcher on the visible desktop too: the game took the focus from the launcher and covered the taskbar. F11 does nothing while 0.2.17 prepares its pipelines (window thread busy; 0.2.19 changed that).
 
 ## 2026-12-26 - Computer-played test games (`-ComputerPlays`)
 
