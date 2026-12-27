@@ -8,6 +8,26 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
+  connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
+  a version it does not know, the live rink and the F8 recording stay off and the log says so.
+- Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
+  skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
+- The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
+  switches while you play.
+
+## 0.2.19 - Fix for the game closing at start, Unranked in the friends panel, less memory needed
+
+- The game window no longer freezes at the start while the saved graphics pipelines are prepared. Windows called it "not
+  responding" and could close it (report #124: 20 s). The log says how long it takes.
+- The game reserves 2.6 GB less memory (RAM plus page file) at the start. When memory runs out, a message says what to do
+  and the log shows how much was left.
+- A PC whose processor has no AVX2 gets a clear message instead of a game that ends without a word (reports #105, #106,
+  #115 to #117).
+- Developer testing: the pad pipe accepts stick positions (`lx`, `ly`, `rx`, `ry` with 0-255, 128 is the centre), as `tools/control_nhl20.ps1 -Stick` already sent them. Until now the runtime refused them, so a test client could not skate.
+- Developer testing (NHL 20 1.00): `tools\online_test.ps1 -ComputerPlays` (also on `run_nhl20_game.ps1` and `run_nhl20_online.ps1`) starts a game in which the computer plays every skater, so an online test game runs to its end with no pad input. Both players of a game must use it. It is a test patch in `patches\test`, never part of a release package.
+- **F3 panel: Unranked.** Challenge a friend to Unranked Online Versus, or look for an Unranked match.
+
 ## 0.2.18 - Automatic settings recovery, less input lag and clearer menu text
 
 - Menu letters could still be garbled or missing in rare cases, because the earlier fix only noticed text the game wrote while the runtime was uploading the letters. Text written just before the upload is noticed now too.

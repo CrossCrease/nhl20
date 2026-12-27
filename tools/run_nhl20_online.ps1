@@ -17,11 +17,25 @@ param(
     [switch]$BaseOnly,
     # Graphics options, passed to run_nhl20_game.ps1 (see there).
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
+    # A window by default, for development; the start program players use defaults to borderless full screen.
+    [ValidateSet('borderless', 'windowed')][string]$Display = 'windowed',
     [ValidateSet(60, 120)][int]$FrameRate = 60,
     # Developer testing: a second player on the same PC (needs its own runtime folder).
-    [switch]$AllowMultipleInstances
+    [switch]$AllowMultipleInstances,
+    # Developer testing: the computer plays every skater (run_nhl20_game.ps1 -ComputerPlays).
+    [switch]$ComputerPlays
 )
 $ErrorActionPreference = 'Stop'
+
+# The runtime is built for processors with AVX2 and ends without a word on others (NHL 20 reports #105,
+# #106, #115 to #117: illegal instruction).
+$processor = Add-Type -Name Processor -Namespace CrossCrease -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint feature);'
+# A Windows too old to know the question answers no to SSSE3 (36) as well. Same check: tools\start\CrossCreaseNhl20.cs.
+if ($processor::IsProcessorFeaturePresent(36) -and -not $processor::IsProcessorFeaturePresent(40)) {
+    $text = "NHL 20 cannot run on this PC: its processor does not have AVX2.`n`nMost Intel processors since 2013 (Core 4th generation) and AMD processors since 2015 have it. Pentium and Celeron models often do not."
+    [void](New-Object -ComObject WScript.Shell).Popup($text, 0, 'CrossCrease NHL 20', 0x10010)
+    exit 1
+}
 if (-not $Password -and $env:CROSSCREASE_SETTING_PASSWORD) { $Password = $env:CROSSCREASE_SETTING_PASSWORD }
 Remove-Item Env:\CROSSCREASE_SETTING_PASSWORD -ErrorAction SilentlyContinue
 # Windows PowerShell 5.1 can leave $PSScriptRoot empty while parameter defaults are evaluated.
@@ -105,7 +119,7 @@ try {
     $env:CROSSCREASE_NHL20_RELAY_ONLY = '1'
     $process = & (Join-Path $scriptDirectory 'run_nhl20_game.ps1') -Game $Game -RuntimeDirectory $runtimePath -DataDirectory $dataPath `
         -Label 'online' -NetworkHostOverridesJson $hostOverrides -HttpHostOverridesJson $httpOverrides -PatchFile $patchPath -BaseOnly:$BaseOnly `
-        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances `
+        -Resolution $Resolution -FrameRate $FrameRate -Display $Display -AllowMultipleInstances:$AllowMultipleInstances -ComputerPlays:$ComputerPlays `
         -NetworkCaptureDirectory $(if ($env:NHL20_NET_CAPTURE) { Join-Path $session 'net' } else { '' })
     Remove-Item Env:\CROSSCREASE_NHL20_RELAY_ONLY -ErrorAction SilentlyContinue
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue

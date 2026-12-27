@@ -21,7 +21,13 @@ param(
     # screen, so the start presses Cross until this log shows PreAuth from this player's address.
     # Empty or missing: no presses.
     [string]$BlazeLog = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'crosscrease-server20\logs\blaze.log'),
-    [switch]$NoLanguageSkip
+    [switch]$NoLanguageSkip,
+    # The computer plays every skater, so a test game needs no pad input while it is played (1.00 and
+    # 1.20). -NoComputerPlays gives the pad back. Both players of a game must use the same choice: the
+    # two games must compute the same match.
+    [switch]$NoComputerPlays,
+    # Start the shipped game (1.00) although an update folder (CUSA15447-UPDATE) is installed.
+    [switch]$BaseOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,6 +48,8 @@ if (-not $env:NHL20_LOG_FILTER) { $env:NHL20_LOG_FILTER = '*:warning Lib.Http:In
 $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\run_nhl20_online.ps1`"",
     '-Game', "`"$root\CUSA15447\eboot.bin`"", '-DataDirectory', "`"$data`"", '-ConnectionDirectory', "`"$connection`"",
     '-ServerAddress', $ServerAddress, '-OnlineId', "NHL20P$Player", '-RuntimeDirectory', "`"$runtime`"", '-AllowMultipleInstances')
+if (-not $NoComputerPlays) { $arguments += '-ComputerPlays' }
+if ($BaseOnly) { $arguments += '-BaseOnly' }
 Start-Process powershell -ArgumentList $arguments -WindowStyle Hidden | Out-Null
 Remove-Item Env:\CROSSCREASE_SETTING_PASSWORD, Env:\SHADPS4_LOCAL_IP, Env:\CROSSCREASE_ID_FILE, Env:\NHL20_LOG_FILTER -ErrorAction SilentlyContinue
 

@@ -9,8 +9,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.18** automatically repairs damaged settings at startup,
-> reduces input lag and fixes more cases of garbled menu text.
+> **CrossCrease NHL 20 0.2.19** no longer freezes while it prepares its graphics at
+> startup, needs 2.6 GB less memory and adds Unranked to the friends panel.
 >
 > If Online Versus keeps repeating the opening faceoff, first make sure both
 > players have selected the same **Game Style**. If it still happens, follow
@@ -20,6 +20,10 @@ playing it as well as CrossCrease NHL 17, online included.
 ## Frame rate
 
 The default is 60 fps. For offline play on a fast PC with a 120 Hz or faster display, choose **120 fps** in the launcher or pass `-FrameRate 120` to the start program or `run_nhl20_game.ps1`. This experimental mode targets 120 fps in play, menus and real-time cutscenes. In a 900p Play Now test on a Ryzen 7 9800X3D and RTX 5090, open play averaged about 120 fps for 48 seconds. The arena intro and some post-whistle scenes still fell below 50 fps. Use 60 fps online or if the game clock slows down.
+
+## Display mode
+
+The game opens in borderless full screen. Choose **Windowed** under **Display mode** in the launcher, or pass `-Display windowed` to the start program, for a 1280x720 window (`window_width` and `window_height` in `config.json`). **F11** switches while you play. The PowerShell scripts default to `windowed`, for development.
 
 ## What this repository holds
 
@@ -40,7 +44,7 @@ project or its releases.
 
 | Game | Platform | Title ID | Version |
 | --- | --- | --- | --- |
-| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 |
+| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 and update 1.20 |
 
 ## Layout
 
@@ -49,7 +53,7 @@ project or its releases.
 | `src/`, `externals/`, `CMakeLists.txt` | The emulator source (shadPS4 plus CrossCrease changes). |
 | `tools/build_windows.ps1` | Builds `build\shadPS4.exe`. |
 | `tools/run_nhl20.ps1`, `tools/run_nhl20_game.ps1`, `tools/run_nhl20_online.ps1` | Start the game offline or connected to a CrossCrease server. |
-| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player, press pad buttons and take screenshots, decrypt executables. |
+| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (the computer plays every skater, for test games without pad input; `-NoComputerPlays` gives the pad back, `-BaseOnly` starts 1.00 with an update installed), press pad buttons and take screenshots, decrypt executables. |
 | `devlog.md` | Runtime, emulation and online work log. |
 | `CHANGELOG.md`, `tools/release/VERSION` | Changes per release and the version. |
 
@@ -168,6 +172,10 @@ covers up to 32 reciprocal fallback calls, including relative sites, input and
 output hashes, and MXCSR and x87 controls. Only compare equivalent builds. Clock
 and math samples are asynchronous. Missing matches between hashes do not establish
 desync. Inline replacements and unrelated operations are outside the trace.
+
+F8 works with NHL 20 1.00 and with update 1.20; both players need the same game version. Where the sections below say
+"1.00", the same recording is made on 1.20 (its addresses are in the version table of `src/core/crosscrease_live.cpp`). Any
+other version leaves the match recording off and says so in the log.
 
 ### Expanded F8 reports in 0.2.7
 
