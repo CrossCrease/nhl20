@@ -20,7 +20,8 @@ Over all players, shots, hits, blocked shots, faceoffs and passes add up to the 
 takeaways are in no table of the pause menu, so they are not compared. The longest report was 18,361 bytes; the server takes 32,768.
 
 **Found there and fixed:** while a match loads (clock 0:00), the game holds other teams' players with zeros, first placeholders, then a mix with the real ones. They were sent as a box score
-for about 75 s. Now nothing is sent before somebody has played a second.
+for about 75 s. Now nothing is sent before somebody has played a second. Checked with
+two matches in one session: no rows while the second one loaded, then St. Louis and the Islanders with every name from the first seconds of play.
 
 ## 2026-12-27 - Game update 1.20 next to 1.00
 
@@ -73,6 +74,7 @@ On 1.20 the menus and cutscenes run at 30 with the 60 fps setting. With 120 the 
 replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
 1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
 
+<<<<<<< HEAD
 ## 2026-12-27 - Live rink: penalty lengths and names (issue 2)
 
 **Lengths: NHL 20 was affected.** The list in `ReadPenalties` came from NHL 17 and had never been checked here. The NHL 20 code that adds
@@ -86,6 +88,59 @@ minute. Now it searches again as soon as the list of players changes (at most ev
 first report; 119 s in the box at 1:51 and 1:24 on the scoreboard at 1:16; 2:00 in the game's box score. Second match, other teams: the new players' names from the first report
 of the match, then Haula, number 56, slashing, 2 minutes, with his name in the first report. On 1.00 one match: Josi, number 59, hooking, 2 minutes. No double minor or
 major came up, so those lengths rest on the program's table.
+=======
+### Checked in the game, 2026-12-27
+
+One muted client, Precise readbacks, CPU v CPU in Play Now, build v0.2.19-45-g6103001e (this change together with the branches for issues 1 and 2 and
+the player numbers), RTX 5090. 1.20 = build 3796729.
+
+| Version | Setting | Scene size in the log | Counter in play | Game clock |
+| --- | --- | --- | --- | --- |
+| 1.20 | 720p, 60 | 1280x720 | 60 | 5 s per second |
+| 1.20 | 900p, 60 | not logged in this run | 60 | 5 s per second |
+| 1.20 | 1080p, 120 | 1920x1080 | 120 | 5 s per second |
+| 1.20 | 1440p, 120 | 2560x1440 | 120 | 5 s per second |
+| 1.00 | 900p, 120 | 1600x900 | 120 | 5 s per second |
+
+5 s per second is right for 4 minute periods, so 120 fps does not speed the game up; skater speeds are the same too (95 % below 7-8 m/s).
+With 60 fps the menus and cutscenes run at 30, with 120 fps at 120, in both versions.
+
+- Live rink on 1.20 against the screen: puck, skaters, goalies, clock, score, goals, delayed penalty, pulled goalie, penalty box and power play
+  time agree, and all team statistics agree with the pause menu.
+- F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
+- NHL 20 has no microphone key (that is an NHL 17 feature).
+- Two clients in one match were not run on 1.20.
+
+**Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
+replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
+1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
+
+### Checked in the game, 2026-12-27
+
+One muted client, Precise readbacks, CPU v CPU in Play Now, build v0.2.19-45-g6103001e (this change together with the branches for issues 1 and 2 and
+the player numbers), RTX 5090. 1.20 = build 3796729.
+
+| Version | Setting | Scene size in the log | Counter in play | Game clock |
+| --- | --- | --- | --- | --- |
+| 1.20 | 720p, 60 | 1280x720 | 60 | 5 s per second |
+| 1.20 | 900p, 60 | not logged in this run | 60 | 5 s per second |
+| 1.20 | 1080p, 120 | 1920x1080 | 120 | 5 s per second |
+| 1.20 | 1440p, 120 | 2560x1440 | 120 | 5 s per second |
+| 1.00 | 900p, 120 | 1600x900 | 120 | 5 s per second |
+
+5 s per second is right for 4 minute periods, so 120 fps does not speed the game up; skater speeds are the same too (95 % below 7-8 m/s).
+With 60 fps the menus and cutscenes run at 30, with 120 fps at 120, in both versions.
+
+- Live rink on 1.20 against the screen: puck, skaters, goalies, clock, score, goals, delayed penalty, pulled goalie, penalty box and power play
+  time agree, and all team statistics agree with the pause menu.
+- F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
+- NHL 20 has no microphone key (that is an NHL 17 feature).
+- Two clients in one match were not run on 1.20.
+
+**Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
+replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
+1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
+>>>>>>> update-1.20
 
 ## 2026-12-27 - Borderless full screen by default
 
