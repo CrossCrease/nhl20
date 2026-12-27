@@ -21,6 +21,10 @@ playing it as well as CrossCrease NHL 17, online included.
 
 The default is 60 fps. For offline play on a fast PC with a 120 Hz or faster display, choose **120 fps** in the launcher or pass `-FrameRate 120` to the start program or `run_nhl20_game.ps1`. This experimental mode targets 120 fps in play, menus and real-time cutscenes. In a 900p Play Now test on a Ryzen 7 9800X3D and RTX 5090, open play averaged about 120 fps for 48 seconds. The arena intro and some post-whistle scenes still fell below 50 fps. Use 60 fps online or if the game clock slows down.
 
+## Display mode
+
+The game opens in borderless full screen. Choose **Windowed** under **Display mode** in the launcher, or pass `-Display windowed` to the start program, for a 1280x720 window (`window_width` and `window_height` in `config.json`). **F11** switches while you play. The PowerShell scripts default to `windowed`, for development.
+
 ## What this repository holds
 
 This repository is the NHL 20 runtime and everything specific to NHL 20:

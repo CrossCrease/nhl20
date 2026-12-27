@@ -17,6 +17,8 @@ param(
     [switch]$BaseOnly,
     # Graphics options, passed to run_nhl20_game.ps1 (see there).
     [ValidateSet('720p', '900p', '1080p', '1440p')][string]$Resolution = '900p',
+    # A window by default, for development; the start program players use defaults to borderless full screen.
+    [ValidateSet('borderless', 'windowed')][string]$Display = 'windowed',
     [ValidateSet(60, 120)][int]$FrameRate = 60,
     # Developer testing: a second player on the same PC (needs its own runtime folder).
     [switch]$AllowMultipleInstances,
@@ -117,7 +119,7 @@ try {
     $env:CROSSCREASE_NHL20_RELAY_ONLY = '1'
     $process = & (Join-Path $scriptDirectory 'run_nhl20_game.ps1') -Game $Game -RuntimeDirectory $runtimePath -DataDirectory $dataPath `
         -Label 'online' -NetworkHostOverridesJson $hostOverrides -HttpHostOverridesJson $httpOverrides -PatchFile $patchPath -BaseOnly:$BaseOnly `
-        -Resolution $Resolution -FrameRate $FrameRate -AllowMultipleInstances:$AllowMultipleInstances -ComputerPlays:$ComputerPlays `
+        -Resolution $Resolution -FrameRate $FrameRate -Display $Display -AllowMultipleInstances:$AllowMultipleInstances -ComputerPlays:$ComputerPlays `
         -NetworkCaptureDirectory $(if ($env:NHL20_NET_CAPTURE) { Join-Path $session 'net' } else { '' })
     Remove-Item Env:\CROSSCREASE_NHL20_RELAY_ONLY -ErrorAction SilentlyContinue
     Remove-Item Env:\SHADPS4_SHADNET_PASSWORD -ErrorAction SilentlyContinue
