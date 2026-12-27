@@ -207,7 +207,8 @@ static Core::Net::Direct::Server DirectServer() {
         return false;
     };
     server.lost = [] { Post({{"op", "direct_lost"}}, 5s); };
-    server.log = [](const std::string& line) { LOG_INFO(Lib_Net, "{}", line); };
+    // A warning: the default log filter shows nothing below it, and support needs these lines.
+    server.log = [](const std::string& line) { LOG_WARNING(Lib_Net, "{}", line); };
     return server;
 }
 
