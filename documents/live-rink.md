@@ -242,3 +242,28 @@ until 8:43). So when `Team_PPGoals` goes up, the reader drops the other team's m
 **Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
 offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
 the same for icing; it was not seen going up yet.
+
+## Goals, assists and box score per player
+
+`scoring` in the report: one row for every player with a point or a box score, sent whole each time:
+`[team, slot, jersey number, name, goals, assists, details]`. `slot` is 1-40 in the player arrays; name is null when not
+known. `details` is `[seconds played, penalty minutes, ...]`, then
+
+- a skater: shots, plus/minus, hits, blocked shots, giveaways, takeaways, faceoffs won, faceoffs taken, passes completed, passes attempted;
+- a goalie: shots against, goals against.
+
+The row has no `details` when a value cannot be right (for example more faceoffs won than taken). The list is empty when the goals of a
+team's players do not add up to its score, so a half-updated moment is never shown. It is also empty until somebody has played a second:
+while a match loads, the game holds other teams' players.
+
+**Where the values are.** All are named game variables, found by name in 1.00 and 1.20. `Player_*` arrays have 81 numbers
+(index 0 unused, 1-40 home, 41-80 away). `Player_SkaterIndex` and `Player_GoalieIndex` give each player's place in the `Skater_*` (71)
+and `Goalie_*` (11) arrays, plus one because index 0 is unused there too; -1 is no place. The code that fills them (1.00 `0x280f88d`, 1.20
+`0x283703d`) does the same in both versions: 40 players a side, skaters 0-17 get 0-17 (home) and 35-52 (away), goalies in slots 18 and 19 get 0, 1
+and 5, 6. The names exist in both programs with the same hash; 1.20 only has a few variables more, which moves their numbers, not their names.
+
+**Checked in the game on 1.00** (2026-12-15, Play Now, CPU v CPU): scorer, assists and time against the Action Tracker; the shots, faceoffs and
+penalty minutes of the players added up to the team's; two goalie rows. The research on the game's own replay files of the same day is in
+`devlog.md`. On 2026-12-27 on 1.20 and 1.00: the
+rows agree with the player tables of the pause menu (24 skaters on 1.20, 12 on 1.00) and add up to the team statistics. Giveaways and
+takeaways are in no table there, so they are not compared.

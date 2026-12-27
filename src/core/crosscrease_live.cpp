@@ -235,12 +235,51 @@ constexpr std::array<StatName, 21> STATS{{{"score", "Team_Score"},
 constexpr s32 PLAYERS = 81;
 constexpr s32 PLAYERS_PER_TEAM = 40;
 using PlayerValues = std::array<s32, PLAYERS>;
-constexpr std::array<const char*, 3> PLAYER_VARS{
+constexpr std::array<const char*, 21> PLAYER_VARS{
     "Player_PenaltySecondsRemaining", // seconds of the game clock; 0 for everyone not in the box
     "Player_JerseyNum",
+    "Player_GoalsScored",
+    "Player_GoalsAssisted",
     "Player_LastName", // FNV-1 hash of the name; see FindNames
+    "Player_SkaterIndex",
+    "Player_GoalieIndex",
+    "Player_PlayedSeconds",
+    "Player_PenaltyMin",
+    "Skater_Shots",
+    "Skater_PlusMinus",
+    "Skater_Hits",
+    "Skater_BlockedShots",
+    "Skater_Giveaways",
+    "Skater_Takeaways",
+    "Skater_FaceoffsWon",
+    "Skater_FaceoffsTaken",
+    "Skater_PassesCompleted",
+    "Skater_PassesAttempted",
+    "Goalie_ShotsAgainst",
+    "Goalie_GoalsAgainst",
 };
-enum : size_t { PENALTY_SECONDS = STATS.size(), JERSEY, LAST_NAME, TEAM_ABBR, VARS };
+// Player_SkaterIndex and Player_GoalieIndex say where a player's Skater_* and Goalie_* values are. The
+// game gives home the indices from 0 and away those from 35 (skaters) and 5 (goalies), for 40
+// players a side (filled in at 1.00 0x280f88d and 1.20 0x283703d, the same numbers). Like the player
+// arrays, element 0 of the value arrays is unused: a player's value is at index + 1.
+constexpr s32 SKATERS_PER_TEAM = 35, GOALIES_PER_TEAM = 5;
+constexpr size_t SKATER_STATS = 10, GOALIE_STATS = 2;
+enum : size_t {
+    PENALTY_SECONDS = STATS.size(),
+    JERSEY,
+    GOALS_SCORED,
+    GOALS_ASSISTED,
+    LAST_NAME,
+    SKATER_INDEX,
+    GOALIE_INDEX,
+    PLAYED_SECONDS,
+    PLAYER_PIM,
+    FIRST_SKATER_STAT,
+    FIRST_GOALIE_STAT = FIRST_SKATER_STAT + SKATER_STATS,
+    TEAM_ABBR = FIRST_GOALIE_STAT + GOALIE_STATS,
+    VARS
+};
+static_assert(TEAM_ABBR == STATS.size() + PLAYER_VARS.size());
 using Records = std::array<u64, VARS>;
 
 // The game's event log: a list of everything that happened in the game, kept for its box score.
@@ -333,6 +372,7 @@ std::atomic<bool> g_started{false};
 std::atomic<u32> g_match{0};
 std::atomic<bool> g_intermission{false};
 std::atomic<int> g_goalie_pulled{0}; // bit 0 home, bit 1 away
+Json g_scoring = Json::array();      // every player's numbers in this match (g_mutex)
 Json g_penalties = Json::array();    // every penalty of this match (g_mutex)
 std::atomic<u32> g_shown{0};         // counts how often the server started to show this match
 std::atomic<int> g_answer{0}; // last reply: 0 none yet, 1 live, 2 not live, 3 busy, 4 refused
@@ -472,6 +512,7 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
                 CrossCrease::Desync::clock_key.store(0);
                 std::lock_guard lock(g_mutex);
                 g_batch = Batch{};
+                g_scoring = Json::array();
                 g_score = {};
                 g_penalties = Json::array();
                 LOG_INFO(NpHandler, "CrossCrease live: match over");
@@ -689,11 +730,73 @@ bool ReadStats(u64 base, const Layout& l, const Records& records, Json* values) 
     return !values->empty();
 }
 
-bool ReadPlayerValues(u64 base, const Layout& l, u64 record, PlayerValues* values) {
+template <size_t N>
+bool ReadPlayerValues(u64 base, const Layout& l, u64 record, std::array<s32, N>* values) {
     u64 head = 0;
     return record != 0 && ReadGuest(record - 0x20, &head, 8) && head == base + l.value &&
            ReadGuest(record, values->data(), sizeof(*values));
 }
+
+// One player's box score: [seconds played, penalty minutes, then for a skater shots, +/-, hits, blocked
+// shots, giveaways, takeaways, faceoffs won and taken, passes completed and attempted; for a goalie
+// shots and goals against]. Empty when a value cannot be right.
+struct IndividualStats {
+    PlayerValues skater{}, goalie{}, played{}, pim{};
+    std::array<std::array<s32, 2 * SKATERS_PER_TEAM + 1>, SKATER_STATS> skaters{};
+    std::array<std::array<s32, 2 * GOALIES_PER_TEAM + 1>, GOALIE_STATS> goalies{};
+    bool has_skaters = false, has_goalies = false;
+
+    void Read(u64 base, const Layout& l, const Records& records) {
+        const auto read = [&](size_t key, auto& data) {
+            return ReadPlayerValues(base, l, records[key], &data);
+        };
+        if (!read(PLAYED_SECONDS, played) || !read(PLAYER_PIM, pim)) {
+            return;
+        }
+        has_skaters = read(SKATER_INDEX, skater);
+        for (size_t j = 0; j < skaters.size(); ++j) {
+            has_skaters = has_skaters && read(FIRST_SKATER_STAT + j, skaters[j]);
+        }
+        has_goalies = read(GOALIE_INDEX, goalie);
+        for (size_t j = 0; j < goalies.size(); ++j) {
+            has_goalies = has_goalies && read(FIRST_GOALIE_STAT + j, goalies[j]);
+        }
+    }
+
+    Json Row(s32 i) const {
+        if (played[i] < 0 || played[i] > 86400 || pim[i] < 0 || pim[i] > 999) {
+            return {};
+        }
+        const s32 team = (i - 1) / PLAYERS_PER_TEAM;
+        Json row = Json::array({played[i], pim[i]});
+        if (has_skaters && skater[i] >= team * SKATERS_PER_TEAM &&
+            skater[i] < (team + 1) * SKATERS_PER_TEAM) {
+            const size_t j = skater[i] + 1;
+            for (const auto& column : skaters) {
+                const s32 v = column[j];
+                if (v < (row.size() == 3 ? -99 : 0) || v > 9999) {
+                    return {};
+                }
+                row.push_back(v);
+            }
+            if (row[8] > row[9] || row[10] > row[11] || row[3] > 99) {
+                return {};
+            }
+        } else if (has_goalies && goalie[i] >= team * GOALIES_PER_TEAM &&
+                   goalie[i] < (team + 1) * GOALIES_PER_TEAM) {
+            const size_t j = goalie[i] + 1;
+            const s32 shots = goalies[0][j], goals = goalies[1][j];
+            if (shots > 9999 || goals < 0 || goals > shots || (!played[i] && !shots)) {
+                return {};
+            }
+            row.push_back(shots);
+            row.push_back(goals);
+        } else {
+            return {};
+        }
+        return row;
+    }
+};
 
 // The players' last names, by their hash. The game keeps every text it hashed in nodes on its heap:
 // [hash (its upper half may hold anything), char* text]. A text counts only if it gives the hash
@@ -889,18 +992,23 @@ struct PenaltyReader {
         PlayerValues seconds{}, numbers{}, hashes{};
         const bool have_numbers = ReadPlayerValues(base, l, records[JERSEY], &numbers);
         const bool have_names = ReadPlayerValues(base, l, records[LAST_NAME], &hashes);
+        PlayerValues goals{}, assists{};
+        const bool have_points = ReadPlayerValues(base, l, records[GOALS_SCORED], &goals) &&
+                                 ReadPlayerValues(base, l, records[GOALS_ASSISTED], &assists);
         const bool loaded = // zeros until the match has its players
             std::any_of(hashes.begin(), hashes.end(), [](s32 hash) { return hash != 0; });
         // At the start of a match the variable can still hold the players of the match before.
         const bool changed = hashes != looked_up;
         if (have_names && loaded && Clock::now() >= (changed ? next_change : next_names)) {
-            // The whole list whenever the players change, and again when a penalized player's name is
-            // missing or none was found.
+            // The whole list whenever the players change, and again when none was found or the name of
+            // a player with a penalty or a point is missing.
             const auto known = [&](s32 hash) { return names.contains(static_cast<u32>(hash)); };
             const bool none = std::none_of(hashes.begin(), hashes.end(), known);
-            const bool missing =
-                std::any_of(penalties.begin(), penalties.end(),
-                            [&](const Penalty& p) { return !known(hashes[p.player]); });
+            bool missing = std::any_of(penalties.begin(), penalties.end(),
+                                       [&](const Penalty& p) { return !known(hashes[p.player]); });
+            for (s32 i = 1; have_points && !missing && i < PLAYERS; i++) {
+                missing = (goals[i] > 0 || assists[i] > 0) && !known(hashes[i]);
+            }
             if (changed || none || missing) {
                 looked_up = hashes;
                 FindNames(hashes, &names);
@@ -935,7 +1043,47 @@ struct PenaltyReader {
                 now.push_back({player > PLAYERS_PER_TEAM ? 1 : 0, number(player), seconds[player]});
             }
         }
+        // Every player with a point or a box score; nothing unless the goals add up to the score, and
+        // nothing before somebody has played: while a match loads, the game holds other teams' players.
+        Json scoring = Json::array();
+        if (have_numbers && have_points && values.contains("score")) {
+            IndividualStats individual;
+            individual.Read(base, l, records);
+            s32 totals[2]{}, helpers[2]{};
+            bool played = false;
+            for (s32 i = 1; i < PLAYERS; ++i) {
+                if (goals[i] < 0 || goals[i] > 99 || assists[i] < 0 || assists[i] > 99) {
+                    scoring.clear();
+                    break;
+                }
+                Json detail = individual.Row(i);
+                if (!goals[i] && !assists[i] && detail.empty()) {
+                    continue;
+                }
+                played = played || goals[i] || (!detail.empty() && detail[0].get<s32>() > 0);
+                const s32 team = (i - 1) / PLAYERS_PER_TEAM;
+                totals[team] += goals[i];
+                helpers[team] += assists[i];
+                Json name;
+                if (const auto found = names.find(static_cast<u32>(hashes[i]));
+                    have_names && found != names.end()) {
+                    name = found->second;
+                }
+                scoring.push_back(Json::array({team, i - team * PLAYERS_PER_TEAM, number(i), name,
+                                               goals[i], assists[i]}));
+                if (!detail.empty()) {
+                    scoring.back().push_back(std::move(detail));
+                }
+            }
+            for (int team = 0; team < 2; ++team) {
+                if (!played || totals[team] != values["score"][team] ||
+                    helpers[team] > 2 * totals[team]) {
+                    scoring.clear();
+                }
+            }
+        }
         std::lock_guard lock(g_mutex);
+        g_scoring = std::move(scoring);
         if (list.size() > g_penalties.size()) {
             LOG_INFO(NpHandler, "CrossCrease live: {} penalties so far", list.size());
         }
@@ -987,6 +1135,7 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             penalties = {};
             {
                 std::lock_guard lock(g_mutex);
+                g_scoring = Json::array();
                 g_penalties = Json::array();
             }
             g_intermission.store(false);
@@ -1101,7 +1250,7 @@ void SendLoop(Clock::time_point start) {
     for (;;) {
         std::this_thread::sleep_for(wait);
         Batch batch;
-        Json penalties;
+        Json penalties, scoring;
         {
             std::lock_guard lock(g_mutex);
             if (g_batch.puck.empty()) {
@@ -1109,6 +1258,7 @@ void SendLoop(Clock::time_point start) {
                 continue;
             }
             penalties = g_penalties;
+            scoring = g_scoring;
             batch = std::move(g_batch);
             g_batch = Batch{};
             g_batch.period = batch.period;
@@ -1125,6 +1275,7 @@ void SendLoop(Clock::time_point start) {
                               {"ticks", batch.ticks}, {"homeDefends", batch.home_defends},
                               {"puck", batch.puck},   {"skaters", batch.skaters},
                               {"goals", batch.goals}, {"stats", batch.stats},
+                              {"scoring", scoring},
                               {"goalieFirst", true},  {"penalties", penalties},
                               {"box", batch.box}};
         // Texts come from the game's memory: anything that is not UTF-8 is replaced, never thrown.

@@ -8,11 +8,16 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+
+
+- Live rink: goals, assists and the box score of every player (time played, penalty minutes, shots, plus/minus, hits, blocked shots, giveaways,
+  takeaways, faceoffs and passes; for goalies shots and goals against), on 1.00 and 1.20. The website shows them once the server supports it.
 - **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
   connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
   a version it does not know, the live rink and the F8 recording stay off and the log says so.
 - Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
   skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
+
 
 - Live rink: a double minor counts 4 minutes and a major 5, as in the game (a double minor was sent as 5 minutes and a major as 10), and
   the names of penalized players come at once from the second match of a session on.
