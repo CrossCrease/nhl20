@@ -1,5 +1,13 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Borderless full screen by default
+
+The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
+`-Display borderless|windowed` (default borderless) and sets `full_screen` / `full_screen_mode` for the session only.
+Checked with the released runtime 0.2.17 and the new start program on a hidden desktop: 3840x2160 without a title bar by default,
+1280x720 client with `-Display windowed`, F11 switches both ways, config.json restored; also started through the launcher.
+Not checked: focus and taskbar on a visible desktop. F11 does nothing while 0.2.17 prepares its pipelines (window thread busy; 0.2.19 changed that).
+
 ## 2026-12-26 - Computer-played test games (`-ComputerPlays`)
 
 Goal: an online test game that plays itself, so two local clients can finish a game with no pad
