@@ -1697,12 +1697,14 @@ stood in the net. Every address is an ELF virtual address, 1.00 first, 1.20 in b
   place starts.
 - Its only caller 0x140f610 is reached in two ways: setups of type 3 with mode `Eashl` (0x12e755d), and the settings field
   `CustomEASHLOverride` (0x12e7a6d), which Drop-In uses. Other modes build their lines elsewhere (0x1421f60).
-- `patches/nhl20-world-of-chel-goalies.xml` swaps the offsets the two tests read: four bytes per version.
+- `patches/nhl20-world-of-chel-goalies.xml` swaps the offsets the two tests read, four bytes, for 1.20
+  only. Released runtimes for 1.00 do not have it, and a match with both would not stay in step. The same bytes in 1.00, in
+  case they are ever needed: 0x1414aec 28 to 2c, 0x1414af6 2c to 28, 0x1414b7e 80 to 84, 0x1414b8f 84 to 80.
 - **Seen on 1.20**, 3-on-3 Drop-In, three clients, all with the change: the goalie player stands in the net with the name
   tag. The computer played the match to its end (5-3), no step difference between the three games, 25 saves of 28 in the
   goalie's result.
 - Did not work: a version that changed the order only when the builder's `Eashl` flag (+0x2848) is set. In Drop-In the
   flag is 0 in all 32 calls, so the goalie sat on the bench again. The setting for the starting lines
   (`startinglinesinfo_0`) does not change the line-up either.
-- Not seen: 1.00 (the same code, bytes checked in the program), 6-on-6, and a club game with a human goalie, which comes
+- Not seen: 1.00 (the same code), 6-on-6, and a club game with a human goalie, which comes
   through the other of the two ways. A match in which only some games have the change would not stay in step.

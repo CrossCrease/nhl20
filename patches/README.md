@@ -6,16 +6,17 @@ NHL 20 files belong here and NHL 17's patches must never be copied in.
 
 Addresses are the ELF virtual address + `0x400000` (where the runtime loads `eboot.bin`).
 
-## `nhl20-world-of-chel-goalies.xml` — goalies in World of CHEL (1.00 and 1.20)
+## `nhl20-world-of-chel-goalies.xml` — goalies in World of CHEL (1.20 only)
 
 A player who chooses the goalie in World of CHEL (Drop-In, club games, Eliminator) sat on the bench: the game puts the
 player into the record of the backup goalie, and a computer goalie starts. With this patch the two goalies of a side
 change places in the line-up, computer goalies too. The changed function builds World of CHEL line-ups only; Versus, HUT
 and the offline modes have another one. It is always on (`patches\nhl20-*.xml` are part of every package and start).
 
-**Every player of a match needs it**, also when nobody is a goalie, because each game computes the match itself. A
-release therefore needs a rule that keeps older runtimes out of the same match. Seen in the game: 3-on-3 Drop-In on
-1.20. Not seen: 1.00, 6-on-6, and a club game with a human goalie. Evidence: `devlog.md`, "Goalies in World of CHEL".
+**Every player of a match needs it**, also when nobody is a goalie, because each game computes the match itself. So it is
+for 1.20 only: the released runtimes for 1.00 (up to 0.2.19) do not have it, and with one of them in the match the games
+would not agree. It has to be in the first runtime that players get for 1.20. Seen in the game: 3-on-3 Drop-In on 1.20. Not
+seen: 6-on-6, and a club game with a human goalie. Evidence: `devlog.md`, "Goalies in World of CHEL".
 
 ## `resolution/` — render resolution option
 

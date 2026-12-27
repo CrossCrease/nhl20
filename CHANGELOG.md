@@ -8,8 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- World of CHEL: a player who chooses the goalie stands in the net. Before, the player sat on the bench and a computer
-  goalie played. Every player of a match needs this version.
+- World of CHEL on update 1.20: a player who chooses the goalie stands in the net. Before, the player sat on the bench and a
+  computer goalie played.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
