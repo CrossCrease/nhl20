@@ -1,5 +1,89 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Game update 1.20 next to 1.00
+
+Goal: everything in the runtime that is tied to a place in the 1.00 program also works on the last update
+(CUSA15447 01.20, build 3796729), with 1.00 unchanged.
+
+**How the version is chosen.** `src/core/nhl20_version.h` lists the known versions and compares them with the running game's
+APP_VER. Tables in `crosscrease_live.cpp` (live rink, F8 match recording) and `cpu_patches.cpp` (heading trace) have one
+column or row per version. An unknown version switches those parts off, with a log line. XML patches carry one `Metadata`
+block per version, as the patch loader already picks them by APP_VER.
+
+**How the addresses were found.** For each 1.00 address the instructions that use it were taken from the 1.00
+program, with the operands masked, and searched in the 1.20 program. An address counts when the match is unique and all users
+agree. The bytes at every code address were then read from both programs and compared with the tables.
+
+**What is not a plain move.**
+
+- The sync sender keeps a copy of the first history record in front of the three in 1.20: history 0x3c40 -> 0x3ee0, next
+  index 0x4420 -> 0x46c0.
+- One heading trace site has another field offset (0x182c -> 0x184c). Fields of the player object from about 0x2f1 on moved by
+  0x1c or 0x20; the ones the runtime reads (0x30, 0x78) did not.
+- Numbers inside a patch's value can change too (stack offsets, property numbers), not only its address. `patches/README.md` has the
+  check.
+
+**Nothing tied to the version:** the reciprocal replacement (it finds its instructions itself), the friends panel, the microphone key and voice.
+
+### Checked in the game, 2026-12-27
+
+One muted client, Precise readbacks, CPU v CPU in Play Now, build v0.2.19-45-g6103001e (this change together with the branches for issues 1 and 2 and
+the player numbers), RTX 5090. 1.20 = build 3796729.
+
+| Version | Setting | Scene size in the log | Counter in play | Game clock |
+| --- | --- | --- | --- | --- |
+| 1.20 | 720p, 60 | 1280x720 | 60 | 5 s per second |
+| 1.20 | 900p, 60 | 1600x900 | 60 | 5 s per second |
+| 1.20 | 1080p, 120 | 1920x1080 | 120 | 5 s per second |
+| 1.20 | 1440p, 120 | 2560x1440 | 120 | 5 s per second |
+| 1.00 | 900p, 120 | 1600x900 | 120 | 5 s per second |
+
+5 s per second is right for 4 minute periods, so 120 fps does not speed the game up; skater speeds are the same too (95 % below 7-8 m/s).
+On 1.20 the menus and cutscenes run at 30 with the 60 fps setting. With 120 the menus run at 120 in both versions; the pause menu showed about 60 on 1.00 at 120 and on 1.20 at 60.
+
+- Live rink on 1.20 against the screen: puck, skaters, goalies, clock, score, goals, delayed penalty, pulled goalie, penalty box and power play
+  time agree, and all team statistics agree with the pause menu.
+- F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
+- NHL 20 has no microphone key (that is an NHL 17 feature).
+- Two clients in one match on 1.20: see below. F8 recording: see below.
+
+### Two clients in one match on 1.20, 2026-12-27
+
+Played by the online test session (lab "allmodes"), not by the author of this change. Both clients ran build v0.2.19-45-g6103001e,
+which contains this change; every status line of both logs says that build, app 01.20 and readbacks 2. Same PC, the computer played every skater. Local time:
+
+| Time | Match | Result |
+| --- | --- | --- |
+| 09:17 to 09:23 | Threes Circuit, two friends against the computer, complete | 4-0, in step to the last frame |
+| 09:34 to 09:35 | Online Versus, two friends against the computer | in step until the host quit on purpose |
+| 09:39 to 09:42 | Unranked Online Shootout, one against one, complete | 1-0, both reports accepted |
+
+- Read afterwards from the logs: build, version, start and end of each match, a report from both clients for the two complete ones. "In step" is what that session saw on the
+  two screens and wrote down. The log keeps only checksums of the reports, so they could not be compared again.
+- A full-length Competitive match and a Drop-In match were played on 1.20 the same day, but on builds without this change (e76d8d89, decdf0e1). They say nothing about the
+  heading trace, which this change puts into the 1.20 program.
+- Not seen with this change: a match of three full periods between two clients, and two PCs with different processors on 1.20.
+
+### F8 match recording on 1.20, 2026-12-27
+
+One client, Play Now, CPU v CPU, 900p at 60 fps, readbacks 2, build v0.2.19-50-gf54558a4 (this change with the open branches for the live rink,
+player numbers and two small fixes; the recording code is the same as here). F8 pressed at the main menu, before the match.
+
+- The notice appears, the start program's event is set, and the log begins with `CCD1 BEGIN ... CUSA15447 01.20`.
+- It records from the opening faceoff and ends by itself at its limits (7,200 frames, 8,192 math lines); the match goes on at 60 fps.
+- Every line is readable with the patterns of `FaceoffReport.cs`: clock 507, math 8,192, frames 7,200, puck drop 2,731, projections 770, goal area 306, heading 28,
+  destination 28. Its own `Session` code makes the report of this log with nothing left out (`partialLog` not set) and with game version 01.20.
+- Reciprocals in the report: 2,522 found, 2,260 table, 262 traps, 0 missed, 0 differences in the native sample.
+- Compared with the live rink's own reader over the whole recording (about 1,800 places of the puck): the clock agrees within one step (30), and every
+  place has a recorded frame within 60 ms that is at most 7 cm away. The recording writes a frame about 20 to 40 ms after the live rink reads it, so
+  comparing at exactly the same time shows a fast puck up to 2 m apart. That is timing, not a wrong value.
+- **Not seen on 1.20:** network packets (`CCD2 N`) and the native sync comparison (`CCD3 S`, `CCD3 E`). The game has them only in a match against another console,
+  so they were empty here. Their addresses were found and checked in the program only. The report's window with Yes and Save was not clicked through.
+
+**Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
+replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
+1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes

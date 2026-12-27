@@ -24,7 +24,7 @@ param(
     [ValidateSet('borderless', 'windowed')][string]$Display = 'windowed',
     # Experimental 120 Hz for offline play and real-time cutscenes.
     [ValidateSet(60, 120)][int]$FrameRate = 60,
-    # Developer testing, NHL 20 1.00 only: the computer plays every skater, also the ones a player
+    # Developer testing: the computer plays every skater, also the ones a player
     # would control, so a test game runs with no pad input (patches\test, see patches\README.md).
     [switch]$ComputerPlays
 )

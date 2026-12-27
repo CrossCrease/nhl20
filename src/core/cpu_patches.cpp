@@ -31,6 +31,7 @@
 #include "common/types.h"
 #include "common/thread.h"
 #include "core/desync.h"
+#include "core/nhl20_version.h"
 #include "core/signals.h"
 #include "core/tls.h"
 #include "rcp_reference_tables.h"
@@ -3151,68 +3152,78 @@ static void PatchUncoveredReciprocals(u64 segment_addr, u64 segment_size,
 
 #if defined(_WIN32)
 struct HeadingSite {
-    u32 offset, length;
-    u64 signature;
+    u32 id; // the 1.00 offset, which names the site in RecordHeading for every version
+    std::array<u32, CrossCrease::Nhl20::VERSIONS.size()> offset;
+    u32 length;
+    std::array<u64, CrossCrease::Nhl20::VERSIONS.size()> signature;
     u64* gate{};
     const u8* trap{};
 };
 
-// CUSA15447 01.00. Each span contains only complete, position-independent
-// instructions with no interior branch targets. Never rewrite running code.
+// CUSA15447. Each span contains only complete, position-independent instructions with no interior
+// branch targets. Never rewrite running code.
 static HeadingSite heading_sites[] = {
-    {0x3d1446, 8, 0xfffffeb08d29f8c5ULL},
-    {0x3d149d, 6, 0x01cb0579e3c4ULL},
-    {0x3d29fc, 5, 0x880459fac5ULL},
-    {0x3d2a19, 8, 0xc05de2c5c15ffac5ULL},
-    {0x3d2a26, 6, 0xc40479e3c4ULL},
-    {0x3d2a30, 8, 0xfffffeb09d58f8c5ULL},
-    {0x3d2ae0, 7, 0x182c878b41ULL},
-    {0x3d32d1, 6, 0x20fa2179e3c4ULL},
-    {0x3d4c6f, 8, 0xb46d8b443911f8c5ULL},
-    {0x41fdcc, 8, 0xfffffe908529f8c5ULL},
-    {0x420ab9, 8, 0xffffff108511fac5ULL},
-    {0x420b01, 8, 0xfffffeb08d11fac5ULL},
-    {0x420b1a, 8, 0xffffff308511fac5ULL},
-    {0x420b37, 8, 0xffffff109510fac5ULL},
-    {0x420b47, 8, 0xffffff20852878c5ULL},
-    {0x420b7a, 5, 0x344010fac5ULL},
-    {0x420bca, 8, 0xffffff108511fac5ULL},
-    {0x420c02, 8, 0xfffffeb08511fac5ULL},
-    {0x423222, 8, 0xffffff108d5ff2c5ULL},
-    {0x423253, 7, 0xc08548f05d72c5ULL},
-    {0x423fa6, 8, 0xfffffec08529f8c5ULL},
-    {0x4250f8, 5, 0xc15970c1c4ULL},
-    {0x42512c, 8, 0xffffff108d29f8c5ULL},
-    {0x4259ee, 6, 0xc50479e3c4ULL},
-    {0x425ab8, 8, 0xe1024ac894dULL},
-    {0x3d7179, 5, 0x30505ce8c5ULL},
-    {0x3d71f0, 8, 0xe457d8c5db5ed2c5ULL},
-    {0x3d7202, 5, 0x50685ce8c5ULL},
-    {0x3d720b, 6, 0x505f5950c1c4ULL},
-    {0x3d7321, 8, 0xffffff008529f8c5ULL},
-    {0x3d7640, 6, 0x08d30c69e3c4ULL},
-    {0x3d7684, 7, 0xff894cb0758d48ULL},
-    {0x7bbda1, 6, 0x10ee4a79c3c4ULL},
-    {0x7bc0bf, 5, 0xc0593ac1c4ULL},
+    {0x3d1446, {0x3d1446, 0x3d81d6}, 8, {0xfffffeb08d29f8c5ULL, 0xfffffeb08d29f8c5ULL}},
+    {0x3d149d, {0x3d149d, 0x3d822d}, 6, {0x01cb0579e3c4ULL, 0x01cb0579e3c4ULL}},
+    {0x3d29fc, {0x3d29fc, 0x3d978c}, 5, {0x880459fac5ULL, 0x880459fac5ULL}},
+    {0x3d2a19, {0x3d2a19, 0x3d97a9}, 8, {0xc05de2c5c15ffac5ULL, 0xc05de2c5c15ffac5ULL}},
+    {0x3d2a26, {0x3d2a26, 0x3d97b6}, 6, {0xc40479e3c4ULL, 0xc40479e3c4ULL}},
+    {0x3d2a30, {0x3d2a30, 0x3d97c0}, 8, {0xfffffeb09d58f8c5ULL, 0xfffffeb09d58f8c5ULL}},
+    {0x3d2ae0, {0x3d2ae0, 0x3d9890}, 7, {0x182c878b41ULL, 0x184c878b41ULL}},
+    {0x3d32d1, {0x3d32d1, 0x3da081}, 6, {0x20fa2179e3c4ULL, 0x20fa2179e3c4ULL}},
+    {0x3d4c6f, {0x3d4c6f, 0x3dba1f}, 8, {0xb46d8b443911f8c5ULL, 0xb46d8b443911f8c5ULL}},
+    {0x41fdcc, {0x41fdcc, 0x427d0c}, 8, {0xfffffe908529f8c5ULL, 0xfffffe908529f8c5ULL}},
+    {0x420ab9, {0x420ab9, 0x4289f9}, 8, {0xffffff108511fac5ULL, 0xffffff108511fac5ULL}},
+    {0x420b01, {0x420b01, 0x428a41}, 8, {0xfffffeb08d11fac5ULL, 0xfffffeb08d11fac5ULL}},
+    {0x420b1a, {0x420b1a, 0x428a5a}, 8, {0xffffff308511fac5ULL, 0xffffff308511fac5ULL}},
+    {0x420b37, {0x420b37, 0x428a77}, 8, {0xffffff109510fac5ULL, 0xffffff109510fac5ULL}},
+    {0x420b47, {0x420b47, 0x428a87}, 8, {0xffffff20852878c5ULL, 0xffffff20852878c5ULL}},
+    {0x420b7a, {0x420b7a, 0x428aba}, 5, {0x344010fac5ULL, 0x344010fac5ULL}},
+    {0x420bca, {0x420bca, 0x428b0a}, 8, {0xffffff108511fac5ULL, 0xffffff108511fac5ULL}},
+    {0x420c02, {0x420c02, 0x428b42}, 8, {0xfffffeb08511fac5ULL, 0xfffffeb08511fac5ULL}},
+    {0x423222, {0x423222, 0x42b162}, 8, {0xffffff108d5ff2c5ULL, 0xffffff108d5ff2c5ULL}},
+    {0x423253, {0x423253, 0x42b193}, 7, {0xc08548f05d72c5ULL, 0xc08548f05d72c5ULL}},
+    {0x423fa6, {0x423fa6, 0x42bee6}, 8, {0xfffffec08529f8c5ULL, 0xfffffec08529f8c5ULL}},
+    {0x4250f8, {0x4250f8, 0x42d038}, 5, {0xc15970c1c4ULL, 0xc15970c1c4ULL}},
+    {0x42512c, {0x42512c, 0x42d06c}, 8, {0xffffff108d29f8c5ULL, 0xffffff108d29f8c5ULL}},
+    {0x4259ee, {0x4259ee, 0x42d930}, 6, {0xc50479e3c4ULL, 0xc50479e3c4ULL}},
+    {0x425ab8, {0x425ab8, 0x42d9fa}, 8, {0xe1024ac894dULL, 0xe1024ac894dULL}},
+    {0x3d7179, {0x3d7179, 0x3de039}, 5, {0x30505ce8c5ULL, 0x30505ce8c5ULL}},
+    {0x3d71f0, {0x3d71f0, 0x3de0b0}, 8, {0xe457d8c5db5ed2c5ULL, 0xe457d8c5db5ed2c5ULL}},
+    {0x3d7202, {0x3d7202, 0x3de0c2}, 5, {0x50685ce8c5ULL, 0x50685ce8c5ULL}},
+    {0x3d720b, {0x3d720b, 0x3de0cb}, 6, {0x505f5950c1c4ULL, 0x505f5950c1c4ULL}},
+    {0x3d7321, {0x3d7321, 0x3de1e1}, 8, {0xffffff008529f8c5ULL, 0xffffff008529f8c5ULL}},
+    {0x3d7640, {0x3d7640, 0x3de500}, 6, {0x08d30c69e3c4ULL, 0x08d30c69e3c4ULL}},
+    {0x3d7684, {0x3d7684, 0x3de544}, 7, {0xff894cb0758d48ULL, 0xff894cb0758d48ULL}},
+    {0x7bbda1, {0x7bbda1, 0x7c66d1}, 6, {0x10ee4a79c3c4ULL, 0x10ee4a79c3c4ULL}},
+    {0x7bc0bf, {0x7bc0bf, 0x7c69ef}, 5, {0xc0593ac1c4ULL, 0xc0593ac1c4ULL}},
 };
+// The instruction that stores the heading, and the end of the traced code.
+static constexpr std::array<std::array<u32, 2>, CrossCrease::Nhl20::VERSIONS.size()> heading_store{{
+    {0x7bc0b7, 0x7bc75d},
+    {0x7c69e7, 0x7c708d},
+}};
 static std::atomic<u64> heading_image{};
 
 static void PrepareHeadingSites(u64 segment, u64 size) {
     auto* module = GetContainingModule(reinterpret_cast<void*>(segment));
-    if (!module || module->trampoline_exhausted || heading_image.load()) {
+    const int version = CrossCrease::Nhl20::RunningVersion();
+    if (!module || module->trampoline_exhausted || heading_image.load() || version < 0) {
         return;
     }
     const auto image = reinterpret_cast<u64>(module->start);
-    if (image + 0x3d1446 < segment || image + 0x7bc75d > segment + size) {
+    if (image + heading_sites[0].offset[version] < segment ||
+        image + heading_store[version][1] > segment + size) {
         return;
     }
     for (const auto& site : heading_sites) {
-        if (std::memcmp(module->start + site.offset, &site.signature, site.length) != 0) {
+        if (std::memcmp(module->start + site.offset[version], &site.signature[version],
+                        site.length) != 0) {
             return;
         }
     }
     constexpr u64 store = 0x888711fac5ULL;
-    if (std::memcmp(module->start + 0x7bc0b7, &store, sizeof(store)) != 0) {
+    if (std::memcmp(module->start + heading_store[version][0], &store, sizeof(store)) != 0) {
         LOG_WARNING(Core, "Heading trace store unavailable");
         return;
     }
@@ -3222,7 +3233,7 @@ static void PrepareHeadingSites(u64 segment, u64 size) {
         for (auto& site : heading_sites) {
             gen.align(8);
             auto* start = gen.getCurr();
-            auto* code = module->start + site.offset;
+            auto* code = module->start + site.offset[version];
             const auto displacement = reinterpret_cast<s64>(start) - reinterpret_cast<s64>(code);
             if (displacement < INT32_MIN + 64 || displacement > INT32_MAX - 64) {
                 gen.setSize(initial);
@@ -3249,7 +3260,7 @@ static void PrepareHeadingSites(u64 segment, u64 size) {
         return;
     }
     for (const auto& site : heading_sites) {
-        auto* code = module->start + site.offset;
+        auto* code = module->start + site.offset[version];
         const s32 rel = static_cast<s32>(reinterpret_cast<s64>(site.trap - 16) -
                                          reinterpret_cast<s64>(code + 5));
         code[0] = 0xe9;
@@ -3279,7 +3290,7 @@ static bool TryHeadingSite(void* context, const void* address) {
             auto* c = static_cast<EXCEPTION_POINTERS*>(context)->ContextRecord;
             c->Rip += 2;
             if (CrossCrease::Desync::base.load() == image) {
-                CrossCrease::Desync::RecordHeading(c, site.offset);
+                CrossCrease::Desync::RecordHeading(c, site.id);
             }
             return true;
         }

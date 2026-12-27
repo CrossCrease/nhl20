@@ -8,6 +8,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
+  connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
+  a version it does not know, the live rink and the F8 recording stay off and the log says so.
+- Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
+  skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
