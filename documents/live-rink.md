@@ -243,99 +243,24 @@ until 8:43). So when `Team_PPGoals` goes up, the reader drops the other team's m
 offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
 the same for icing; it was not seen going up yet.
 
-## 2026-12-15 - individual scoring (1.00)
+## Goals, assists and box score per player
 
-Compared the 81 signed integers in Player_GoalsScored and Player_GoalsAssisted with
-Team_Score in the offline named-variable recording (watch_vars.py, 20.07 and 90.31 s, home 0 to 2, slots 4 and 16 scored, slot 14 assisted on both).
-Indices here are absolute, starting at 1. Reject a snapshot when team totals disagree.
-The recordings establish counter changes only. Online reporting, player names and Action
-Tracker video export still need verification. No video is present in the position stream.
+`scoring` in the report: one row for every player with a point or a box score, sent whole each time:
+`[team, slot, jersey number, name, goals, assists, details]`. `slot` is 1-40 in the player arrays; name is null when not
+known. `details` is `[seconds played, penalty minutes, ...]`, then
 
-In the 1.00 test profile, user/temp/<title ID>/replayPS4 contains Audio.replay and
-RenderLowFidelity.replay. The offline CrossCrease inspector found 13783 complete render
-records and 2 undecodable markers. Records start on 512-byte boundaries with RPLY,
-an LZ4 frame and YLPR. Decoded records include SkaterHome_ and SkaterAway_ tables.
-No decoded record started with a recognized MP4, WebM, RIFF or Ogg header. This is
-evidence of game state, not a verified way to export video. Keep raw files local.
+- a skater: shots, plus/minus, hits, blocked shots, giveaways, takeaways, faceoffs won, faceoffs taken, passes completed, passes attempted;
+- a goalie: shots against, goals against.
 
-### 2026-12-15 - scoring verified in Play Now 1.00
+The row has no `details` when a value cannot be right (for example more faceoffs won than taken). The list is empty when the goals of a
+team's players do not add up to its score, so a half-updated moment is never shown.
 
-CPU vs CPU, McCann (19), Malkin and Crosby, first period 18:56 (34080 ticks). The scorer and time matched the on-screen
-Action Tracker. The assist names came from the live player arrays. Path to replay:
-Pause > Game Stats > Action Tracker. Select the goal and press Cross.
-Captured the rendered game client area with PrintWindow, flags 3, at 1280x720. Cropped
-the video panel only. The runtime dump went through the title's server parser, snapshot,
-website cleaner, recorder and score correction. The stored scorer matched. Both Chromium
-and the Windows launcher played the reviewed silent clip through the local video endpoint.
-This does not test online transport or automatic Action Tracker selection.
+**Where the values are.** All are named game variables, found by name in 1.00 and 1.20. `Player_*` arrays have 81 numbers
+(index 0 unused, 1-40 home, 41-80 away). `Player_SkaterIndex` and `Player_GoalieIndex` give each player's place in the `Skater_*` (71)
+and `Goalie_*` (11) arrays, plus one because index 0 is unused there too; -1 is no place. The code that fills them (1.00 `0x280f88d`, 1.20
+`0x283703d`) does the same in both versions: 40 players a side, skaters 0-17 get 0-17 (home) and 35-52 (away), goalies in slots 18 and 19 get 0, 1
+and 5, 6. The names exist in both programs with the same hash; 1.20 only has a few variables more, which moves their numbers, not their names.
 
-## 2026-12-15 - individual box score, Play Now 1.00
-
-Read Player_SkaterIndex or Player_GoalieIndex from each of the 80 player slots.
-Add one to a valid index to access the 71-entry Skater or 11-entry Goalie
-array. Each side occupies 35 skater and five goalie indices. A negative index
-has no record. Player_PlayedSeconds and Player_PenaltyMin use player slots.
-The new runtime produced 36 skaters and two goalies. Verified the full rows
-through the game server parser, snapshot, website cleaner and replay encoder.
-In vars20b shots summed to 17 and 17, faceoffs won to 7 and 10,
-plus/minus to +10 and -10. Two skaters had two penalty minutes apiece
-against 240 seconds for their team. A separate run gave Gaudreau one goal
-at 17:54 with Brodie and Giordano assisting. Verified the Action Tracker
-screen, positive plus/minus and two goalie rows. No online test.
-
-The Action Tracker clip still requires the game to display the event. No
-automatic background renderer or automatic public client upload is enabled.
-
-## 2026-12-15 - automatic local goal scene extraction, PS4 1.00
-
-The replayPS4 RenderLowFidelity file contains LZ4 frames bracketed by RPLY
-and YLPR. In decoded skater keyframes, the little-endian double at byte 6
-is time in seconds. The MD@ model label ending in -Puck has XYZ floats 47
-bytes after the beginning of that label. Compare X and Z in metres against
-report decimetres using the approach to the net. The local research reader
-checks the clock against a 30 Hz count across the entire scene. The raw
-records are session data. They stay out of public archives and releases.
-
-CUSA15447, offline report individual20. The 17:54 goal aligned at 142.347 s,
-with 14 of 16 approach samples within 65 cm. An older 3:08 goal matched
-with 15 samples. That file held no unique match for the three earlier report
-events. Neighboring keyframe intervals contained 12 and 8 records despite
-equal durations, so check the entire window before rejecting it.
-
-An isolated second offline instance with the same teams had different
-identifiers for all 135 common model names on its first keyframe. Its
-Action Tracker read megabytes for an older event. A test substituting
-records with adjusted times and model labels in the disposable receiver
-failed on playback. Its simulation thread logged an access violation.
-The record sizes, event metadata and session references differed. No
-single cause is established. Never load a foreign scene into a live match.
-
-## 2026-12-15 - replay model and pose mapping, PS4 1.00
-
-Offline inspection of RenderLowFidelity records found a row directory at
-the offset in the last four decoded bytes. Variable-length sizes describe
-the rows. Changes use literal bytes and skip/copy runs against a keyframe.
-Model labels have a session-dependent prefix. Match the suffix to the
-receiving model and its exact XYZ to field 8 of a numbered pose (zero-based).
-Retain receiver object references. Pose fields 10 and 11 are a count and
-a variable array with a two-byte header and 18 bytes per entry. Players
-also have a 48-byte field 12. The field meanings are still under study.
-
-CUSA15447, Pittsburgh at Calgary. At the 17:54 goal the visiting goalie
-used pose row 476 in one session and 480 in another. The first transfer
-left four receiver entries instead of eight source entries and retained
-the receiver trailer. A distorted goalie was visible in the native replay
-window. Causality remains unproven. Transferring fields 3 through the end
-together preserved those fields for 16 actors over 120 frames across the
-two sessions in a decode/encode check. The native tracker can retain the
-original compressed frames after the backing file changes. A clean
-original replay is not evidence that a replacement played correctly.
-Keep the experiment isolated from clients and production.
-
-In a fresh test on the 17:58 shot, comparing the original compressed
-frames with those cached by the native game confirmed that changing the
-file did not immediately change playback. After eviction, the game read
-replacement data and stopped advancing. The isolated receiver was closed.
-Decoded keyframes 1319, 1329, 1339, 1349 and 1359 grew by 37, 128, 149,
-240 and 202 bytes despite fitting the compressed slots. Reject growth
-pending verification of the reader's actual allocation and index.
+**Checked in the game on 1.00** (2026-12-15, Play Now, CPU v CPU): scorer, assists and time against the Action Tracker; the shots, faceoffs and
+penalty minutes of the players added up to the team's; two goalie rows. The research on the game's own replay files of the same day is in
+`devlog.md`. **1.20 is not checked in the game yet.**

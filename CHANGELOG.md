@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- Live rink: goals, assists and the box score of every player (time played, penalty minutes, shots, plus/minus, hits, blocked shots, giveaways,
+  takeaways, faceoffs and passes; for goalies shots and goals against), on 1.00 and 1.20. The website shows them once the server supports it.
 - **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
   connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
   a version it does not know, the live rink and the F8 recording stay off and the log says so.
@@ -94,14 +96,6 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## 0.2.9 - Fix skater and puck movement in live rink broadcasts
 
 - Fix live rink broadcasts showing skaters ahead of the play and the puck freezing or jumping during passes and clears.
-
-- Document the offline replay pose mapping tests and playback limitations.
-
-- Document the verified replay scene timing and limits of automatic goal extraction.
-
-- Report skater and goalie box scores alongside goals and assists on the live rink.
-
-- Report individual goals and assists for players with points. Verified in offline Play Now 1.00 with Action Tracker. Requires scoring support on the server.
 
 ## 0.2.8 - Capture NHL 20 sync checks during repeated Online Versus faceoffs
 

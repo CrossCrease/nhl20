@@ -1,5 +1,21 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Player numbers on the live rink, 1.00 and 1.20
+
+Brought the branch of 2026-12-15 (goals, assists and box score per player) up to date. The reader finds everything by name, so it needs no
+address of its own; what had to be proven for 1.20 is the layout behind the names.
+
+- All 21 names are in the 1.20 program with the same FNV-1 hash (it is what the game looks them up by). Their numbers moved by up to 3 because 1.20 has a
+  few new variables.
+- `Player_SkaterIndex` and `Player_GoalieIndex` are filled by the same code in both (1.00 `0x280f88d`, 1.20 `0x283703d`): 40 player slots, 35 skater and 5 goalie
+  places a side. Found through the accessor objects: the init function (1.20 around `0x466c757`) stores each variable's accessor at a fixed place, and
+  the code that uses the places of both index variables together is the one that hands them out.
+- The array sizes are not in the program; the game reads them from its data. 81, 71 and 11 follow from the places above.
+- Names of whole teams need the fix of issue 2 (names were looked up too early in a match). A missing name is now also looked up again
+  for players with a point.
+
+Not checked in the game on 1.20 yet.
+
 ## 2026-12-27 - Game update 1.20 next to 1.00
 
 Goal: everything in the runtime that is tied to a place in the 1.00 program also works on the last update
