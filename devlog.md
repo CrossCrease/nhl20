@@ -123,6 +123,28 @@ first report; 119 s in the box at 1:51 and 1:24 on the scoreboard at 1:16; 2:00 
 of the match, then Haula, number 56, slashing, 2 minutes, with his name in the first report. On 1.00 one match: Josi, number 59, hooking, 2 minutes. No double minor or
 major came up, so those lengths rest on the program's table.
 
+## 2026-12-27 - Club logos the game draws itself (issue 1): NHL 20 is affected, fixed
+
+- **Seen on 1.20** (club match, three clients on one PC, played by another test session): no club logo for two players, white and yellow
+  blocks for the third, in the dressing room and in the score bar.
+- **Where:** when a match is found the game draws both clubs' logos and writes them to its temporary data,
+  `nhl/ui/kettle_assets/teamlogos/{extrasmall,medium,mediumglossy,smallglossy}/t20000.gnf` and `t20001.gnf`, 65,792 bytes each. The headers were
+  right, the pictures all zero on two clients and leftover memory on the third.
+- **Cause, as in NHL 17:** the graphics card writes the logo into a tiled storage image and the CPU reads it from memory. The runtime read back
+  only linear images and tiled ones up to 8 pixels wide.
+- **Fix:** tiled storage images in write-back (onion) memory are read back too. Games put textures there that the CPU reads; textures only the
+  graphics card uses are in garlic memory. Found with the memory type the game asked for, looked up once per image.
+- `sceAppContentTemporaryDataFormat` did nothing; now it empties the temporary data of the game, which NHL 20 asks for at every start. Broken
+  logos of an earlier session do not survive.
+
+**Checked in the game on 1.20**, build v0.2.19-50-gf54558a4 (this change with other open branches), Precise readbacks:
+- Club playoffs game 3v3, three clients: both logos beside the club names in the dressing room on all three, and in the score bar. All files have
+  content, and a club's logo is the same file on every client whose files were still there to compare. "removed 3 entries, 0 failed".
+- Only two images are read back per match, 64x64 (the two logos, compressed in blocks of 4x4). In a Play Now match none.
+- 60 fps in play on all three clients, 30 in menus and intros as before.
+- The pictures were looked at afterwards by the author; the match itself was played by the other session.
+- **Not seen:** this on 1.00, and a club with a more detailed logo (both test clubs have the same plain letter in their own colour).
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
