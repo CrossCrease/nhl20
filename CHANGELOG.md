@@ -8,6 +8,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
+  switches while you play.
+
 ## 0.2.19 - Fix for the game closing at start, Unranked in the friends panel, less memory needed
 
 - The game window no longer freezes at the start while the saved graphics pipelines are prepared. Windows called it "not

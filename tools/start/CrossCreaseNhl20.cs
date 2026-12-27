@@ -2,7 +2,7 @@
 // launcher runs it for Play and for renaming an online ID:
 //
 //   crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]
-//                          [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]
+//                          [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120] [-Display borderless|windowed]
 //   crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]
 //
 // "play" does what tools\run_nhl20_online.ps1 (with run_nhl20_game.ps1) does for a player's data folder, and
@@ -67,7 +67,7 @@ namespace CrossCrease.Nhl20
             if (command == "rename") return Rename(args);
             if (command == "play") return Play(args);
             const string usage = "Usage:\n  crosscrease-nhl20 play -Game <eboot.bin> -DataDirectory <folder> [-ServerAddress <host>] [-OnlineId <id>] [-BaseOnly]\n" +
-                "                         [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120]\n" +
+                "                         [-Resolution 720p|900p|1080p|1440p] [-FrameRate 60|120] [-Display borderless|windowed]\n" +
                 "  crosscrease-nhl20 rename -OnlineId <id> -NewOnlineId <id> [-ServerAddress <host>]";
             Console.Error.WriteLine(usage);
             return 2;
@@ -277,6 +277,8 @@ namespace CrossCrease.Nhl20
             // the others apply patches\resolution\nhl20-resolution-<choice>.xml (patches\README.md).
             string resolution = (Option(options, "Resolution") ?? "900p").ToLowerInvariant();
             if (Array.IndexOf(new[] { "720p", "900p", "1080p", "1440p" }, resolution) < 0) throw new Failure("Invalid resolution: " + resolution + " (use 720p, 900p, 1080p or 1440p).");
+            string display = (Option(options, "Display") ?? "borderless").ToLowerInvariant();
+            if (display != "borderless" && display != "windowed") throw new Failure("Invalid display mode: " + display + " (use borderless or windowed).");
             string requestedRate = Option(options, "FrameRate") ?? "60";
             if (requestedRate != "60" && requestedRate != "120") throw new Failure("Choose 60 or 120 fps.");
             int frameRate = requestedRate == "120" ? 120 : 60;
@@ -300,7 +302,7 @@ namespace CrossCrease.Nhl20
             string gamePath = Path.GetFullPath(game);
             if (!File.Exists(gamePath) && !Directory.Exists(gamePath)) throw new Failure("The game was not found: " + gamePath);
             Log((baseOnly ? "Base game" : "Game") + "; server " + server +
-                "; resolution " + resolution + "; frame rate " + frameRate);
+                "; display " + display + "; resolution " + resolution + "; frame rate " + frameRate);
 
             bool cleanExit = false;
             string diagnosticId = Guid.NewGuid().ToString("N");
@@ -382,6 +384,8 @@ namespace CrossCrease.Nhl20
                 Section(config, "GPU")["readbacks_mode"] = 2;
                 Section(config, "GPU")["readback_linear_images_enabled"] = true;
                 Section(config, "GPU")["vblank_frequency"] = frameRate;
+                Section(config, "GPU")["full_screen"] = display == "borderless";
+                Section(config, "GPU")["full_screen_mode"] = display == "borderless" ? "Fullscreen (Borderless)" : "Windowed";
                 Section(config, "Vulkan")["vkvalidation_enabled"] = false;
                 Section(config, "Vulkan")["vkvalidation_sync_enabled"] = false;
                 Section(config, "Log")["filter"] = "*:warning";
@@ -422,8 +426,10 @@ namespace CrossCrease.Nhl20
                     }
                     catch (SystemException) { Log("Optional faceoff diagnostics unavailable."); }
                 }
-                environment["SDL_WINDOW_ACTIVATE_WHEN_SHOWN"] = "0";
-                environment["SDL_WINDOW_ACTIVATE_WHEN_RAISED"] = "0";
+                // A full-screen game comes to the front, or it would open behind the taskbar and not hear the
+                // controller. A window leaves the program the player is using alone.
+                foreach (var name in new[] { "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "SDL_WINDOW_ACTIVATE_WHEN_RAISED" })
+                    environment[name] = display == "windowed" ? "0" : "1";
                 environment["CROSSCREASE_NHL20_RELAY_ONLY"] = "1";
                 environment["SHADPS4_ENABLE_IPC"] = "false";
                 environment["SHADPS4_PAD_PIPE"] = "true";
@@ -445,7 +451,7 @@ namespace CrossCrease.Nhl20
                         Pump(process.StandardError.BaseStream, Path.Combine(artifacts, "online.stderr.log"))
                     };
                     File.WriteAllText(Path.Combine(artifacts, "online.pid"), process.Id.ToString(CultureInfo.InvariantCulture) + "\r\n");
-                    WriteRunInfo(Path.Combine(artifacts, "online.run.json"), process.Id, started, exe, config, patchFile, resolution);
+                    WriteRunInfo(Path.Combine(artifacts, "online.run.json"), process.Id, started, exe, config, patchFile, resolution, display);
                     Log("Game process " + process.Id + " started; waiting for it to close.");
                     process.WaitForExit();
                     foreach (var pump in pumps) pump.Join(5000);
@@ -570,7 +576,7 @@ namespace CrossCrease.Nhl20
         }
 
         static void WriteRunInfo(string path, int processId, DateTime started, string exe,
-            Dictionary<string, object> config, string patchFile, string resolution)
+            Dictionary<string, object> config, string patchFile, string resolution, string display)
         {
             string hash;
             using (var sha = SHA256.Create())
@@ -595,6 +601,7 @@ namespace CrossCrease.Nhl20
                 info[pair[0]] = gpu.TryGetValue(pair[1], out value) ? value : null;
             }
             info["Resolution"] = resolution;
+            info["Display"] = display;
             info["PatchEnabled"] = !string.IsNullOrEmpty(patchFile);
             info["StartProgram"] = "crosscrease-nhl20.exe";
             info["Wine"] = WineVersion();
