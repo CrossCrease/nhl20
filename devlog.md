@@ -1,5 +1,20 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-27 - Text in the two invitation windows
+
+Seen by the online test session. Both windows are the runtime's own overlays, not the shared friends panel:
+"Send Invitation" is `invitation_dialog_ui.cpp`, the notice at the top is `invitation_prompt_layer.cpp`.
+
+- **Send Invitation:** the window was always 500x320 and the buttons stand at its bottom edge, so a message of more than two lines ran under them. The window now grows with the
+  message, up to the height of the display. Only a message too long even for that scrolls.
+- **Notice:** its width follows the display (293 px at 1280), the text does not, so the hint for the pad was cut off. The window is now at least as wide as that hint, also while the
+  shorter hint shows, so it does not jump when it gets the focus.
+- Above 100 % display scaling the text grows and the windows did not: at 200 % even a short Send Invitation window covered its own buttons. Sizes now follow the text size.
+
+Checked without the game: the two source files built into a small program that draws them to a picture, before and after, with a message of 511 characters (a test value, not a
+known limit), at 1280x720, 2560x1440, 1920x1080 at 200 %, and 800x330 for the scrolling case. Text size and font are the runtime's.
+Not checked: an invitation between two running clients with this build. NHL 17's runtime has the same code.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes

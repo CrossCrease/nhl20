@@ -8,6 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Invitations:** a long message in the Send Invitation window no longer runs over the Send and Cancel buttons, and the hint in the invitation notice is no longer cut off at the right edge. Both windows also fit their text when Windows display scaling is above 100 %.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
