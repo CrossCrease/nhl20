@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Club logos show again.** In World of CHEL club matches the clubs' logos were missing or broken in the dressing room and the score bar. The game draws
+  them itself, and the runtime did not hand the finished pictures back to it. Old broken ones are cleared when the game starts.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
