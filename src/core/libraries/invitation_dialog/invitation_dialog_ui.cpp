@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <thread>
 #include <utility>
@@ -19,7 +20,12 @@
 #include "core/libraries/system/commondialog.h"
 #include "imgui/imgui_std.h"
 
+// Sizes at 100 % display scaling; the text grows with the scaling, so the window has to as well.
+static constexpr float TEXT_SIZE = 16.0f;
+static constexpr ImVec2 WINDOW_SIZE{500.0f, 320.0f};
 static constexpr ImVec2 BUTTON_SIZE{130.0f, 30.0f};
+static constexpr float LIST_HEIGHT = 120.0f;
+static constexpr float MARGIN = 10.0f;
 
 namespace Libraries::InvitationDialog {
 
@@ -112,10 +118,16 @@ void InvitationDialogUi::Draw() {
         return;
     }
     const auto& io = GetIO();
+    const float scale = std::max(1.0f, GetFontSize() / TEXT_SIZE);
+    const ImVec2 button_size = BUTTON_SIZE * scale;
+    const float list_height = LIST_HEIGHT * scale;
+    const float margin = MARGIN * scale;
+    // A long message makes the window higher; it never runs over the buttons.
     const ImVec2 window_size{
-        std::min(io.DisplaySize.x, 500.0f),
-        std::min(io.DisplaySize.y, 320.0f),
+        std::min(io.DisplaySize.x, WINDOW_SIZE.x * scale),
+        std::min(io.DisplaySize.y, std::max(WINDOW_SIZE.y * scale, needed_height)),
     };
+    needed_height = 0.0f;
 
     CentralizeNextWindow();
     SetNextWindowSize(window_size);
@@ -156,7 +168,7 @@ void InvitationDialogUi::Draw() {
                         return v;
                     };
                     const std::string filter = to_lower(state->friend_filter);
-                    if (BeginChild("##invitation_friends", ImVec2(0.0f, 120.0f),
+                    if (BeginChild("##invitation_friends", ImVec2(0.0f, list_height),
                                    ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened)) {
                         auto& sel = state->selected_npids;
                         for (const auto& f : friend_list.friends) {
@@ -186,7 +198,20 @@ void InvitationDialogUi::Draw() {
             }
             if (!state->message.empty()) {
                 Spacing();
-                TextWrapped("Message: %s", state->message.c_str());
+                const std::string text = "Message: " + state->message;
+                const float text_height =
+                    CalcTextSize(text.c_str(), nullptr, false, GetContentRegionAvail().x).y;
+                const float buttons_height = button_size.y + 2.0f * margin;
+                const float room = GetWindowHeight() - GetCursorPosY() - buttons_height;
+                needed_height = std::ceil(GetCursorPosY() + text_height + buttons_height);
+                // Only a message too long for the whole display has to scroll.
+                if (BeginChild("##invitation_message",
+                               ImVec2(0.0f, std::max(1.0f, std::min(text_height, room))), 0,
+                               window_size.y < io.DisplaySize.y ? ImGuiWindowFlags_NoScrollbar
+                                                                : 0)) {
+                    TextWrapped("%s", text.c_str());
+                }
+                EndChild();
             }
         } else {
             // RECV: list the pending invitations stashed by NpHandler; the user picks one.
@@ -196,7 +221,7 @@ void InvitationDialogUi::Draw() {
                 TextWrapped("You have %d pending invitation(s):",
                             static_cast<int>(state->recv_invitations.size()));
                 Spacing();
-                if (BeginChild("##pending_invitations", ImVec2(0.0f, 120.0f),
+                if (BeginChild("##pending_invitations", ImVec2(0.0f, list_height),
                                ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened)) {
                     for (int i = 0; i < static_cast<int>(state->recv_invitations.size()); i++) {
                         PushID(i);
@@ -212,19 +237,21 @@ void InvitationDialogUi::Draw() {
                 }
                 EndChild();
                 Spacing();
+                PushTextWrapPos(0.0f);
                 TextDisabled("Accept to join the selected session, or decline to dismiss it.");
+                PopTextWrapPos();
             }
         }
 
         const auto ws = GetWindowSize();
-        const float y = ws.y - 10.0f - BUTTON_SIZE.y;
+        const float y = ws.y - margin - button_size.y;
 
         if (send_mode) {
             const bool no_recipients = state->user_editable && state->selected_npids.empty();
             const bool busy = static_cast<bool>(pending_send);
-            SetCursorPos({ws.x / 2.0f - BUTTON_SIZE.x - 10.0f, y});
+            SetCursorPos({ws.x / 2.0f - button_size.x - margin, y});
             BeginDisabled(no_recipients || busy);
-            if (Button(busy ? "Sending..." : "Send", BUTTON_SIZE)) {
+            if (Button(busy ? "Sending..." : "Send", button_size)) {
                 // USERENABLE: send the npids the user picked. USERDISABLE: send the app-fixed
                 // list resolved at Open -- online IDs (non-A) or account IDs (A); only one is set.
                 // Resolve recipients: online IDs (picker or non-A fixed list) and/or account IDs
@@ -264,9 +291,9 @@ void InvitationDialogUi::Draw() {
                 SetItemCurrentNavFocus();
             }
             SameLine();
-            SetCursorPos({ws.x / 2.0f + 10.0f, y});
+            SetCursorPos({ws.x / 2.0f + margin, y});
             BeginDisabled(busy);
-            if (Button("Cancel", BUTTON_SIZE)) {
+            if (Button("Cancel", button_size)) {
                 Finish(Result::USER_CANCELED);
             }
             EndDisabled();
@@ -275,11 +302,11 @@ void InvitationDialogUi::Draw() {
                 state->recv_selected < 0 ||
                 state->recv_selected >= static_cast<int>(state->recv_invitations.size());
             const bool busy = static_cast<bool>(pending_accept);
-            const float total_w = BUTTON_SIZE.x * 3.0f + 20.0f;
+            const float total_w = button_size.x * 3.0f + 2.0f * margin;
             float x = ws.x / 2.0f - total_w / 2.0f;
             SetCursorPos({x, y});
             BeginDisabled(no_selection || busy);
-            if (Button(busy ? "Accepting..." : "Accept", BUTTON_SIZE)) {
+            if (Button(busy ? "Accepting..." : "Accept", button_size)) {
                 const auto& inv = state->recv_invitations[state->recv_selected];
                 auto pending = std::make_shared<PendingAccept>();
                 pending->invitation_id = inv.invitation_id;
@@ -297,10 +324,10 @@ void InvitationDialogUi::Draw() {
                 SetItemCurrentNavFocus();
             }
             SameLine();
-            x += BUTTON_SIZE.x + 10.0f;
+            x += button_size.x + margin;
             SetCursorPos({x, y});
             BeginDisabled(no_selection || busy);
-            if (Button("Decline", BUTTON_SIZE)) {
+            if (Button("Decline", button_size)) {
                 const auto& inv = state->recv_invitations[state->recv_selected];
                 Libraries::Np::NpHandler::GetInstance().DeclineSessionInvitation(
                     static_cast<s32>(state->user_id), inv.invitation_id);
@@ -313,10 +340,10 @@ void InvitationDialogUi::Draw() {
             }
             EndDisabled();
             SameLine();
-            x += BUTTON_SIZE.x + 10.0f;
+            x += button_size.x + margin;
             SetCursorPos({x, y});
             BeginDisabled(busy);
-            if (Button("Cancel", BUTTON_SIZE)) {
+            if (Button("Cancel", button_size)) {
                 Finish(Result::USER_CANCELED);
             }
             EndDisabled();
