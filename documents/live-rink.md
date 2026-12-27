@@ -215,8 +215,11 @@ as the clock shows them).
 
 The reader does what the box score code does: it lists the 62 events; for a delayed one it takes the
 clock of the next 67. Player = team * 20 + slot; his place in the `Player_*` variables is
-1 + team * 40 + slot. Severity bits: 1 minor (2 min), 2 major (5), 4 misconduct (10), 8 game
-misconduct (10), 0x10 penalty shot (0), 0x20 double minor (4).
+1 + team * 40 + slot. Severity: 1 minor (2 min), 2 double minor (4), 4 major (5), 8 match
+penalty (5), 0x10, 0x20 and 0x40 misconducts (10), 0x80 penalty shot (0). Source: the code that adds a
+player's penalty minutes (1.00 `0x118390` with the table at `0x4b3b690`, 1.20 `0x118aa0` with the table at
+`0x4b7c8f0`; the same values). Up to runtime 0.2.19 the reader took 2 for a major and 0x20 for a double
+minor, a list carried over from NHL 17 without a check, so a double minor was sent as 5 minutes.
 
 Infractions 1-27: abuse of official, attempt to injure, boarding, charging, checking from behind,
 cross-checking, delay of game, diving, elbowing, fighting, instigator, game misconduct, goaltender

@@ -84,6 +84,20 @@ player numbers and two small fixes; the recording code is the same as here). F8 
 replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
 1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
 
+## 2026-12-27 - Live rink: penalty lengths and names (issue 2)
+
+**Lengths: NHL 20 was affected.** The list in `ReadPenalties` came from NHL 17 and had never been checked here. The NHL 20 code that adds
+a player's penalty minutes (1.00 `0x118390`, table at `0x4b3b690`; 1.20 `0x118aa0`, table at `0x4b7c8f0`) says: 1 = 2 minutes, 2 = 4, 4 and 8 = 5,
+0x10, 0x20 and 0x40 = 10, 0x80 = 0. So 2 is the double minor, not the major, and 4 the major, not a misconduct. Both versions have the same table.
+
+**Names.** The reader looked the names up once, at a moment when the game can still hold the players of the match before, and then waited a
+minute. Now it searches again as soon as the list of players changes (at most every 5 s), and when none or a penalized player's name was not found.
+
+**Checked in the game on 1.20, 2026-12-27.** Two matches with different teams in one session. First match: Letang, number 58, tripping, 2 minutes, with his name in the
+first report; 119 s in the box at 1:51 and 1:24 on the scoreboard at 1:16; 2:00 in the game's box score. Second match, other teams: the new players' names from the first report
+of the match, then Haula, number 56, slashing, 2 minutes, with his name in the first report. On 1.00 one match: Josi, number 59, hooking, 2 minutes. No double minor or
+major came up, so those lengths rest on the program's table.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes

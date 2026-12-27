@@ -13,6 +13,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
   a version it does not know, the live rink and the F8 recording stay off and the log says so.
 - Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
   skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
+
+- Live rink: a double minor counts 4 minutes and a major 5, as in the game (a double minor was sent as 5 minutes and a major as 10), and
+  the names of penalized players come at once from the second match of a session on.
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
