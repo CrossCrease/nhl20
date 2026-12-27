@@ -136,6 +136,22 @@ measures the available relay sites automatically. The server chooses a route
 at matchmaking and keeps it for the match. If no route works, matchmaking
 stops. Allow outbound UDP 32321 and 22000-22127 to the relay sites.
 
+### Direct connections
+
+One-on-one games start on the relay. While the game loads, both runtimes
+measure the direct path to each other. When it works in both directions and
+has lower latency than the relay, the game's packets go straight to the other
+player. Otherwise nothing changes. If the direct path stops during a game, the
+game goes back to the relay. This needs this version on both sides and a server
+that supports it.
+
+The relay hides your IP address from your opponent. A direct connection cannot:
+for the measurement and a direct game, the opponent's program gets your public
+IP address and the game's port. The game does not show it and the runtime does
+not write it to the log, but someone with network tools can see it on their own
+PC. The server's operator can turn direct connections off for everyone. Modes on
+the dedicated game server never connect players directly.
+
 ## Repeated Online Versus faceoffs
 
 **Select the same Game Style on both PCs** before starting another match.

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/desync.h"
+#include "core/net/direct_path.h"
 #include "core/net/guest_net.h"
 #include "core/net/p2p_transport.h"
 #include "core/net/relay_policy.h"
@@ -615,6 +616,30 @@ bool BroadcastAllowed(Host::NativeSocket s) {
            on != 0;
 }
 
+Direct::Endpoint ToEndpoint(const sockaddr* addr) {
+    const auto* in = reinterpret_cast<const sockaddr_in*>(addr);
+    return {ntohl(in->sin_addr.s_addr), ntohs(in->sin_port)};
+}
+
+sockaddr_in FromEndpoint(Direct::Endpoint endpoint) {
+    sockaddr_in in{};
+    in.sin_family = AF_INET;
+    in.sin_addr.s_addr = htonl(endpoint.ip);
+    in.sin_port = htons(endpoint.port);
+    return in;
+}
+
+// Sends from the game's own socket, so that the router uses the same mapping, while it is open.
+Direct::Sender DirectSender(const std::shared_ptr<GuestSocket>& s) {
+    return [weak = std::weak_ptr{s}](std::span<const u8> packet, Direct::Endpoint to) {
+        const auto socket = weak.lock();
+        const auto in = FromEndpoint(to);
+        return socket && Host::SendTo(socket->native, packet.data(), packet.size(), 0,
+                                      reinterpret_cast<const sockaddr*>(&in), sizeof(in))
+                                 .error == Error::Ok;
+    };
+}
+
 } // namespace
 
 NetResult SocketCreate(int family, int type, int protocol) {
@@ -803,6 +828,13 @@ NetResult SocketSendTo(s32 id, const void* buf, size_t len, int host_flags, bool
         if (s->type == SOCK_DGRAM && Relay::Enabled() && addr && !Relay::Allowed(addr, addr_len)) {
             return NetResult::Ok(static_cast<s64>(len));
         }
+        sockaddr_in direct{};
+        if (auto* path = Direct::g_path.load(); path && s->type == SOCK_DGRAM && addr) {
+            direct =
+                FromEndpoint(path->OnSend(id, ToEndpoint(addr), [&] { return DirectSender(s); }));
+            addr = reinterpret_cast<const sockaddr*>(&direct);
+            addr_len = sizeof(direct);
+        }
         if (IsLimitedBroadcast(addr, addr_len) && !BroadcastAllowed(s->native)) {
             // FreeBSD gives EACCES without SO_BROADCAST. macOS would say EHOSTUNREACH.
             return NetResult::Fail(Error::Acces);
@@ -849,17 +881,34 @@ NetResult SocketRecvFrom(s32 id, void* buf, size_t len, int host_flags, bool don
             sockaddr_storage source{};
             auto* sender = reinterpret_cast<sockaddr*>(&source);
             socklen_t size = sizeof(source);
-            const auto io = Host::RecvFrom(s->native, bytes + got, len - got, host_flags,
-                                           restricted ? sender : (got == 0 ? addr : nullptr),
-                                           restricted ? &size : (got == 0 ? addr_len : nullptr));
-            if (restricted && io.error == Error::Ok) {
-                if (!Relay::Allowed(sender, size)) {
-                    if (host_flags & MSG_PEEK) {
-                        Host::RecvFrom(s->native, bytes + got, len - got, host_flags & ~MSG_PEEK,
-                                       nullptr, nullptr);
-                    }
+            Host::IoResult io{};
+            // Datagrams that are not for the game are skipped, at most this many in one go.
+            for (int skipped = 0;; ++skipped) {
+                size = sizeof(source);
+                io = Host::RecvFrom(s->native, bytes + got, len - got, host_flags,
+                                    restricted ? sender : (got == 0 ? addr : nullptr),
+                                    restricted ? &size : (got == 0 ? addr_len : nullptr));
+                if (!restricted || io.error != Error::Ok) {
+                    break;
+                }
+                bool ours = false;
+                if (auto* path = Direct::g_path.load(); path && source.ss_family == AF_INET) {
+                    auto from = ToEndpoint(sender);
+                    ours = path->OnReceive(id, {bytes + got, static_cast<size_t>(io.value)}, from);
+                    reinterpret_cast<sockaddr_in&>(source) = FromEndpoint(from);
+                }
+                if (!ours && Relay::Allowed(sender, size)) {
+                    break;
+                }
+                if (host_flags & MSG_PEEK) {
+                    Host::RecvFrom(s->native, bytes + got, len - got, host_flags & ~MSG_PEEK,
+                                   nullptr, nullptr);
+                }
+                if (skipped == 64) {
                     return NetResult::Fail(Error::WouldBlock);
                 }
+            }
+            if (restricted && io.error == Error::Ok) {
                 if (addr && addr_len) {
                     std::memcpy(addr, sender, std::min(*addr_len, size));
                     *addr_len = size;

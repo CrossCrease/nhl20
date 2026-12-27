@@ -24,6 +24,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 - **Club logos show again.** In World of CHEL club matches the clubs' logos were missing or broken in the dressing room and the score bar. The game draws
   them itself, and the runtime did not hand the finished pictures back to it. Old broken ones are cleared when the game starts.
+
+- **Direct connection when it is faster.** In a one-on-one online game, both runtimes measure the direct path to each
+  other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
+  stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
+  opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 

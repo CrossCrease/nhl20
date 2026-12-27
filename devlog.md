@@ -145,6 +145,36 @@ major came up, so those lengths rest on the program's table.
 - The pictures were looked at afterwards by the author; the match itself was played by the other session.
 - **Not seen:** this on 1.00, and a club with a more detailed logo (both test clubs have the same plain letter in their own colour).
 
+## 2026-12-27 - Direct connection for one-on-one games when it is faster than the relay
+
+`src/core/net/direct_path.*`, hooked into the game's UDP send and receive in `guest_net.cpp`; the requests to the server are
+in `crosscrease_friends.cpp`. The game always sends to its relay address and always sees packets from that address. Below it,
+the runtime measures the path to the other player from the game's own socket (12 signed probes, 100 ms apart, after the path
+answered once), reports to the server, and moves the game's packets to the direct path when the server says it is better.
+
+- Source: runtime network captures of 15 NHL 20 1.00 matches (2026-12-10 to 12-14). One unconnected UDP socket carries the
+  match, it is open long before the match, and the longest pause in sending was 0.71 s.
+- Signed: HMAC-SHA256 with a one-time secret per match; packets from other addresses or with a wrong secret are dropped.
+- Back to the relay for the rest of the game after 2.5 s without a signed packet; the other player is told over the relay.
+- Not started without `CROSSCREASE_NHL20_RELAY_ONLY`, for modes on the dedicated game server, or with an older server.
+- Receiving skips datagrams that are not for the game (at most 64 in one call) instead of reporting "nothing there" after
+  each one.
+- Addresses are never logged.
+- The route lines ("One-on-one game: ...") are written as warnings: the default filter `*:warning` hid them at info
+  level, so a player's report could not show which way a game was connected.
+
+Checks: `shadps4_net_test` did not link on main (`Desync::Datagram` missing since the desync diagnostics); a stub fixes it.
+61 older tests and 7 new ones over real UDP pass (direct, relay, no offer, one direction blocked, direct path stops, strangers).
+
+Played on 01.20 (build 3796729) with two local clients, the computer playing both sides, and simulated delays:
+- Direct 12 ms against 62 ms over the relay (round trips): direct. A full Online Versus game; the direct path was broken on
+  purpose in the 2nd period and the game went on over the relay to the end, 1-3 on both sides. Online Shootout the same way.
+- Relay faster (14 against 83 ms), one direction blocked, or the opponent on an older runtime: relay from the start.
+- NHL Threes Online: game server, no direct attempt.
+- When the path breaks, the picture stands still for about 2.5 s, then the game continues by itself.
+- The log has one line per decision and no address of the opponent.
+Not seen: a full-length game direct to the final whistle, and two real home networks.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
