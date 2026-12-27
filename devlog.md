@@ -45,7 +45,7 @@ On 1.20 the menus and cutscenes run at 30 with the 60 fps setting. With 120 the 
   time agree, and all team statistics agree with the pause menu.
 - F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
 - NHL 20 has no microphone key (that is an NHL 17 feature).
-- Two clients in one match on 1.20: see below. F8 recording on 1.20 has not been tried in the game yet.
+- Two clients in one match on 1.20: see below. F8 recording: see below.
 
 ### Two clients in one match on 1.20, 2026-12-27
 
@@ -63,6 +63,22 @@ which contains this change; every status line of both logs says that build, app 
 - A full-length Competitive match and a Drop-In match were played on 1.20 the same day, but on builds without this change (e76d8d89, decdf0e1). They say nothing about the
   heading trace, which this change puts into the 1.20 program.
 - Not seen with this change: a match of three full periods between two clients, and two PCs with different processors on 1.20.
+
+### F8 match recording on 1.20, 2026-12-27
+
+One client, Play Now, CPU v CPU, 900p at 60 fps, readbacks 2, build v0.2.19-50-gf54558a4 (this change with the open branches for the live rink,
+player numbers and two small fixes; the recording code is the same as here). F8 pressed at the main menu, before the match.
+
+- The notice appears, the start program's event is set, and the log begins with `CCD1 BEGIN ... CUSA15447 01.20`.
+- It records from the opening faceoff and ends by itself at its limits (7,200 frames, 8,192 math lines); the match goes on at 60 fps.
+- Every line is readable with the patterns of `FaceoffReport.cs`: clock 507, math 8,192, frames 7,200, puck drop 2,731, projections 770, goal area 306, heading 28,
+  destination 28. Its own `Session` code makes the report of this log with nothing left out (`partialLog` not set) and with game version 01.20.
+- Reciprocals in the report: 2,522 found, 2,260 table, 262 traps, 0 missed, 0 differences in the native sample.
+- Compared with the live rink's own reader over the whole recording (about 1,800 places of the puck): the clock agrees within one step (30), and every
+  place has a recorded frame within 60 ms that is at most 7 cm away. The recording writes a frame about 20 to 40 ms after the live rink reads it, so
+  comparing at exactly the same time shows a fast puck up to 2 m apart. That is timing, not a wrong value.
+- **Not seen on 1.20:** network packets (`CCD2 N`) and the native sync comparison (`CCD3 S`, `CCD3 E`). The game has them only in a match against another console,
+  so they were empty here. Their addresses were found and checked in the program only. The report's window with Yes and Save was not clicked through.
 
 **Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
 replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
