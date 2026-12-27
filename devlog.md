@@ -9,6 +9,11 @@ a player's penalty minutes (1.00 `0x118390`, table at `0x4b3b690`; 1.20 `0x118aa
 **Names.** The reader looked the names up once, at a moment when the game can still hold the players of the match before, and then waited a
 minute. Now it searches again as soon as the list of players changes (at most every 5 s), and when none or a penalized player's name was not found.
 
+**Checked in the game on 1.20, 2026-12-27.** Two matches with different teams in one session. First match: Letang, number 58, tripping, 2 minutes, with his name in the
+first report; 119 s in the box at 1:51 and 1:24 on the scoreboard at 1:16; 2:00 in the game's box score. Second match, other teams: the new players' names from the first report
+of the match, then Haula, number 56, slashing, 2 minutes, with his name in the first report. On 1.00 one match: Josi, number 59, hooking, 2 minutes. No double minor or
+major came up, so those lengths rest on the program's table.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
