@@ -25,6 +25,15 @@ agree. The bytes at every code address were then read from both programs and com
 
 **Nothing tied to the version:** the reciprocal replacement (it finds its instructions itself), the friends panel, the microphone key and voice.
 
+## 2026-12-27 - Live rink: penalty lengths and names (issue 2)
+
+**Lengths: NHL 20 was affected.** The list in `ReadPenalties` came from NHL 17 and had never been checked here. The NHL 20 code that adds
+a player's penalty minutes (1.00 `0x118390`, table at `0x4b3b690`; 1.20 `0x118aa0`, table at `0x4b7c8f0`) says: 1 = 2 minutes, 2 = 4, 4 and 8 = 5,
+0x10, 0x20 and 0x40 = 10, 0x80 = 0. So 2 is the double minor, not the major, and 4 the major, not a misconduct. Both versions have the same table.
+
+**Names.** The reader looked the names up once, at a moment when the game can still hold the players of the match before, and then waited a
+minute. Now it searches again as soon as the list of players changes (at most every 5 s), and when none or a penalized player's name was not found.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
