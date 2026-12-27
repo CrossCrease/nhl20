@@ -8,6 +8,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Direct connection when it is faster.** In a one-on-one online game, both runtimes measure the direct path to each
+  other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
+  stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
+  opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
+
 ## 0.2.19 - Fix for the game closing at start, Unranked in the friends panel, less memory needed
 
 - The game window no longer freezes at the start while the saved graphics pipelines are prepared. Windows called it "not

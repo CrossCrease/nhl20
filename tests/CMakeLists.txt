@@ -352,12 +352,14 @@ gtest_discover_tests(shadps4_http_test
 # ===========================================================================
 
 set(NET_CORE_SOURCES
+    ${CMAKE_SOURCE_DIR}/src/core/net/direct_path.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/guest_net.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/host_net.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/p2p_codec.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/p2p_crypto.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/p2p_transport.cpp
     ${CMAKE_SOURCE_DIR}/src/core/net/p2p_tcp.cpp
+    stubs/desync_stub.cpp
 )
 
 # libcrypto for p2p_crypto.cpp:
@@ -370,6 +372,7 @@ endif()
 
 add_executable(shadps4_net_test
     ${NET_CORE_SOURCES}
+    network/test_net_direct_path.cpp
     network/test_net_host.cpp
     network/test_net_p2p_codec.cpp
     network/test_net_p2p_guest.cpp
