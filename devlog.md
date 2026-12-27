@@ -21,6 +21,15 @@ answered once), reports to the server, and moves the game's packets to the direc
 Checks: `shadps4_net_test` did not link on main (`Desync::Datagram` missing since the desync diagnostics); a stub fixes it.
 61 older tests and 7 new ones over real UDP pass (direct, relay, no offer, one direction blocked, direct path stops, strangers).
 
+Played on 01.20 (build 3796729) with two local clients, the computer playing both sides, and simulated delays:
+- Direct 12 ms against 62 ms over the relay (round trips): direct. A full Online Versus game; the direct path was broken on
+  purpose in the 2nd period and the game went on over the relay to the end, 1-3 on both sides. Online Shootout the same way.
+- Relay faster (14 against 83 ms), one direction blocked, or the opponent on an older runtime: relay from the start.
+- NHL Threes Online: game server, no direct attempt.
+- When the path breaks, the picture stands still for about 2.5 s, then the game continues by itself.
+- The log has one line per decision and no address of the opponent.
+Not seen: a full-length game direct to the final whistle, and two real home networks.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
