@@ -320,6 +320,28 @@ TEST_F(DirectPathTest, GoesBackToTheRelayWhenTheDirectPathStops) {
     EXPECT_EQ(one.foreign + two.foreign, 0);
 }
 
+// The other player can know the way a moment earlier: its first pings come before we measure.
+TEST_F(DirectPathTest, EarlyPingsNeverReachTheGame) {
+    Direct::Path path{{.start = [] { return std::optional<Direct::Offer>{}; }}};
+    const Direct::Endpoint relay{Loopback, 4000}, other{Loopback, 4001};
+    const auto ping = Direct::Seal(match.Offer(1), Direct::Kind::Ping, 1, 1);
+    const auto swallowed = [&](std::span<const u8> packet, Direct::Endpoint from) {
+        const auto sent_from = from;
+        const bool ours = path.OnReceive(3, packet, from);
+        EXPECT_EQ(from, sent_from);
+        return ours;
+    };
+    const std::array<u8, 5> data{'g', 'a', 'm', 'e', 1};
+    const auto sender = [] { return [](std::span<const u8>, Direct::Endpoint) { return true; }; };
+    for (int round = 0; round < 2; ++round) { // before the game's first packet, and after it
+        for (const auto from : {relay, other}) {
+            EXPECT_TRUE(swallowed(ping, from));
+            EXPECT_FALSE(swallowed(data, from));
+        }
+        path.OnSend(3, relay, sender);
+    }
+}
+
 TEST_F(DirectPathTest, StrangersAreNotAnswered) {
     Player one{match, 0}, two{match, 1};
     ASSERT_TRUE(Until([&] { return one.straight && two.straight; }));
