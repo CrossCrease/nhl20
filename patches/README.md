@@ -12,6 +12,21 @@ code around it looks the same.
 
 Addresses are the ELF virtual address + `0x400000` (where the runtime loads `eboot.bin`).
 
+## `nhl20-hut-coop-end.xml` — the end of a HUT Challenge with a friend (always on)
+
+Files named `nhl20-*.xml` in this folder are applied at every start and are part of the player package.
+
+After a HUT Challenge played online with a friend, the invited player got an empty page and had to close the
+game. The game's own script (`features/gameplay/vvms/postgame/hutendofgamehub.lua`) asks for the challenge
+picked in the HUT Challenges menu, and a player who joined by invitation has not picked one. The patch leaves
+out the first tab for that player and shows the others.
+
+It is a `chunkzip_text` patch: it replaces text of the same length in one record of the player's own
+`databigs/boot.big` while the game reads it. The script is the same in 1.00 (record `0xc93b60`) and 1.20
+(record `0xcb1e30`). The corrected text has to compress into the space of the old one, which is why one
+developer comment is emptied. If a line no longer fits a game file, the log says "File patch ..." and the game
+runs with its own script.
+
 ## `resolution/` — render resolution option
 
 NHL 20 draws its game scene at **1600x900** on a base PS4 and scales it to a **1920x1080** picture.

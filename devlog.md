@@ -1,5 +1,29 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-28 - The invited player of a co-op HUT Challenge gets out of the match
+
+**Seen** on 1.20 with two clients (computer-played, "First Win", 16-0): the host got all pages after the game, the invited player only the
+background and "Mute". Circle, Options and R1 did nothing, also after the host had left. Only closing the game helped. The result and
+the coins were stored for both.
+
+**Cause:** a mistake in the game's own script, `hutendofgamehub.lua`, line 230:
+`self.mServices.Challenges.GetCurrentFolder().SelectedChallenge`. The menu for HUT Challenges fills that folder. A player who joined by
+invitation was never there, so the folder is nil and the script stops before it builds the page. A server cannot prevent it: the job that
+would choose the game's smaller "guest" page does not fail on any answer of the server (1.00, vaddr `0x159b020`).
+
+**Fix:** `patches/nhl20-hut-coop-end.xml`, a `chunkzip_text` patch on the player's own `boot.big`. Without a picked challenge the script leaves out
+the HUT Challenges tab and goes on. Applied at every start, no change to the program. Same script in 1.00 and 1.20; the records are at
+`0xc93b60` and `0xcb1e30`.
+
+**Checked** outside the game with a Lua 5.1 interpreter and stand-ins for the game's services: the old script stops at line 230 exactly
+without a folder; the new one shows three tabs then, all four with a folder, and is unchanged for Squad Battles, Draft and Online Seasons.
+
+**Checked in the game** on 1.20 with two clients ("Shoot the Puck", 4-0, computer-played): the invited player gets Objectives, Game Stats and End of
+Game, finishes the game and is back in the HUT hub. The host has all four tabs as before, with the challenge and its reward.
+
+**Not checked:** in the game on 1.00. A player who opened another HUT Challenge earlier in the same session still has that one picked, so the
+first tab would show that challenge instead of the host's (read from the script, not seen).
+
 
 
 ## 2026-12-27 - Player numbers on the live rink, 1.00 and 1.20
