@@ -1043,12 +1043,14 @@ struct PenaltyReader {
                 now.push_back({player > PLAYERS_PER_TEAM ? 1 : 0, number(player), seconds[player]});
             }
         }
-        // Every player with a point or a box score; nothing unless the goals add up to the score.
+        // Every player with a point or a box score; nothing unless the goals add up to the score, and
+        // nothing before somebody has played: while a match loads, the game holds other teams' players.
         Json scoring = Json::array();
         if (have_numbers && have_points && values.contains("score")) {
             IndividualStats individual;
             individual.Read(base, l, records);
             s32 totals[2]{}, helpers[2]{};
+            bool played = false;
             for (s32 i = 1; i < PLAYERS; ++i) {
                 if (goals[i] < 0 || goals[i] > 99 || assists[i] < 0 || assists[i] > 99) {
                     scoring.clear();
@@ -1058,6 +1060,7 @@ struct PenaltyReader {
                 if (!goals[i] && !assists[i] && detail.empty()) {
                     continue;
                 }
+                played = played || goals[i] || (!detail.empty() && detail[0].get<s32>() > 0);
                 const s32 team = (i - 1) / PLAYERS_PER_TEAM;
                 totals[team] += goals[i];
                 helpers[team] += assists[i];
@@ -1073,7 +1076,8 @@ struct PenaltyReader {
                 }
             }
             for (int team = 0; team < 2; ++team) {
-                if (totals[team] != values["score"][team] || helpers[team] > 2 * totals[team]) {
+                if (!played || totals[team] != values["score"][team] ||
+                    helpers[team] > 2 * totals[team]) {
                     scoring.clear();
                 }
             }
