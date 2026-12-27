@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20: a player who is the goalie in World of CHEL stands in the net.
+     The game puts the player into the record of the backup goalie, so the computer goalie started and the player
+     sat on the bench. The line-up builder now takes the backup's record first: four offsets, two for the normal
+     goalie line, two for the 3-on-3 one. Only World of CHEL line-ups go through this builder.
+     Every player of a match needs this patch: each game computes the match itself.
+     Addresses are ELF virtual address + 0x400000. How it was found: devlog.md, "Goalies in World of CHEL". -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease: World of CHEL goalies (1.00)" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- vaddr 0x1414aec, 0x1414af6: Goalies: g1 (+0x28) and g2 (+0x2c) change places. -->
+      <Line Type="bytes" Address="0x01814aec" Value="2C"/>
+      <Line Type="bytes" Address="0x01814af6" Value="28"/>
+      <!-- vaddr 0x1414b7e, 0x1414b8f: ThreeOnThreeGoaliesLine: three_g1 (+0x180) and three_g2 (+0x184). -->
+      <Line Type="bytes" Address="0x01814b7e" Value="84"/>
+      <Line Type="bytes" Address="0x01814b8f" Value="80"/>
+    </PatchList>
+  </Metadata>
+  <Metadata Title="NHL 20" Name="CrossCrease: World of CHEL goalies (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- vaddr 0x1429f6c, 0x1429f76: Goalies: g1 (+0x28) and g2 (+0x2c) change places. -->
+      <Line Type="bytes" Address="0x01829f6c" Value="2C"/>
+      <Line Type="bytes" Address="0x01829f76" Value="28"/>
+      <!-- vaddr 0x1429ffe, 0x142a00f: ThreeOnThreeGoaliesLine: three_g1 (+0x180) and three_g2 (+0x184). -->
+      <Line Type="bytes" Address="0x01829ffe" Value="84"/>
+      <Line Type="bytes" Address="0x0182a00f" Value="80"/>
+    </PatchList>
+  </Metadata>
+</Patch>

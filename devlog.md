@@ -1684,3 +1684,25 @@ The saved pipelines were compiled on the thread that owns the window (`PipelineC
 Guest memory was committed with the size of a PS4 Pro devkit. `InitialTotalMemory()` uses the normal console size unless Pro or devkit mode is on, 2.6 GB less by size. Measured 14 s into the same offline start (CUSA15447 1.00, idle PC): 11.36 GB before, 8.94 GB now. Log header, device-lost and out-of-memory lines show RAM and commit left.
 
 Reports #105, #106 and #115 to #117 are one PC with the illegal-instruction code 0xc000001d and no log. The build needs AVX2. The start program (`tools/start/CrossCreaseNhl20.cs`, what the launcher runs) and `run_nhl20_online.ps1` now ask Windows and show a message. That this PC lacks AVX2 is inferred.
+
+## 2026-12-27 — Goalies in World of CHEL
+
+A player who chooses the goalie in World of CHEL sat on the bench with a camera that showed the bench; a computer goalie
+stood in the net. Every address is an ELF virtual address, 1.00 first, 1.20 in brackets.
+
+- Each side is built from a team of seven: a starting goalie (first row, flags `g1` and `three_g1`), five skaters and a
+  backup goalie (last row, `g2` and `three_g2`). The player who is the goalie gets the backup's record.
+- 0x1413230 (0x14286b0) builds the line-up. It puts the record with `g1` (+0x28) into the first place of `Goalies` and the
+  one with `g2` (+0x2c) into the second, and the same for `ThreeOnThreeGoaliesLine` with +0x180 and +0x184. The first
+  place starts.
+- Its only caller 0x140f610 is reached in two ways: setups of type 3 with mode `Eashl` (0x12e755d), and the settings field
+  `CustomEASHLOverride` (0x12e7a6d), which Drop-In uses. Other modes build their lines elsewhere (0x1421f60).
+- `patches/nhl20-world-of-chel-goalies.xml` swaps the offsets the two tests read: four bytes per version.
+- **Seen on 1.20**, 3-on-3 Drop-In, three clients, all with the change: the goalie player stands in the net with the name
+  tag. The computer played the match to its end (5-3), no step difference between the three games, 25 saves of 28 in the
+  goalie's result.
+- Did not work: a version that changed the order only when the builder's `Eashl` flag (+0x2848) is set. In Drop-In the
+  flag is 0 in all 32 calls, so the goalie sat on the bench again. The setting for the starting lines
+  (`startinglinesinfo_0`) does not change the line-up either.
+- Not seen: 1.00 (the same code, bytes checked in the program), 6-on-6, and a club game with a human goalie, which comes
+  through the other of the two ways. A match in which only some games have the change would not stay in step.

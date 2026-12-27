@@ -1,10 +1,21 @@
 # NHL 20 patches
 
-Game patches for **NHL 20 1.00 only** (CUSA15447, AppVer `01.00`, `eboot.bin`). The runtime applies a
+Game patches for **NHL 20** (CUSA15447, `eboot.bin`); each file says for which game version. The runtime applies a
 patch file to every game whose version and file name match, and NHL 17 also has a `01.00`, so only
 NHL 20 files belong here and NHL 17's patches must never be copied in.
 
 Addresses are the ELF virtual address + `0x400000` (where the runtime loads `eboot.bin`).
+
+## `nhl20-world-of-chel-goalies.xml` — goalies in World of CHEL (1.00 and 1.20)
+
+A player who chooses the goalie in World of CHEL (Drop-In, club games, Eliminator) sat on the bench: the game puts the
+player into the record of the backup goalie, and a computer goalie starts. With this patch the two goalies of a side
+change places in the line-up, computer goalies too. The changed function builds World of CHEL line-ups only; Versus, HUT
+and the offline modes have another one. It is always on (`patches\nhl20-*.xml` are part of every package and start).
+
+**Every player of a match needs it**, also when nobody is a goalie, because each game computes the match itself. A
+release therefore needs a rule that keeps older runtimes out of the same match. Seen in the game: 3-on-3 Drop-In on
+1.20. Not seen: 1.00, 6-on-6, and a club game with a human goalie. Evidence: `devlog.md`, "Goalies in World of CHEL".
 
 ## `resolution/` — render resolution option
 
