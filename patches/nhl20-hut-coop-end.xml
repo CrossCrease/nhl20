@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20: the end of a HUT Challenge played online with a friend.
+     The game's end page asks for the challenge that was picked in the HUT Challenges menu. A player who
+     joined by invitation never picked one, so the page's script stopped: an empty page with no way out.
+     Without a picked challenge the page now leaves out its first tab (HUT Challenges) and shows the others.
+     The text of the player's own file is corrected while it is read; the file itself is not changed.
+     The last line only empties a comment: the corrected text has to fit into the same space.
+     The script is the same in 1.00 and 1.20 and only lies at another place. Evidence in devlog.md. -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease: end page of a co-op HUT Challenge (1.00)" Author="CrossCrease" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xc93b60"
+            Find="        -- objectives and achievements is always active for all hut game modes. We can get it from the pause menu"
+            Replace="local tabs = self.mMenuDataSections local first = tabs[1] and tabs[1].id == TAB_IDS.CHALLENGE_RESULT             "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xc93b60"
+            Find="            local oldData = self.mServices.Challenges.GetCurrentFolder().SelectedChallenge"
+            Replace="local oldData = (self.mServices.Challenges.GetCurrentFolder() or {}).SelectedChallenge    "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xc93b60"
+            Find="            local input = { FolderId = oldData.FolderId }"
+            Replace="if first and not oldData then table.remove(tabs, 1)      "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xc93b60"
+            Find="            self.mServices.Challenges.GetChallengeDetails( input, function( success, output ) self:OnGetChallengePostGameInfo( success, output, oldData ) end, function( ... ) return true end) -- pass in failure callback to ignore errors"
+            Replace="table.remove(hubData, 1) elseif oldData then self.mServices.Challenges.GetChallengeDetails( {FolderId=oldData.FolderId}, function( s, o ) self:OnGetChallengePostGameInfo( s, o, oldData ) end, function() return true end) end             "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xc93b60"
+            Find="-- We use a local variable in this screen instead of menu config values because the user can be disconnected while the json is loading"
+            Replace="--                                                                                                                                    "/>
+    </PatchList>
+  </Metadata>
+  <Metadata Title="NHL 20" Name="CrossCrease: end page of a co-op HUT Challenge (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xcb1e30"
+            Find="        -- objectives and achievements is always active for all hut game modes. We can get it from the pause menu"
+            Replace="local tabs = self.mMenuDataSections local first = tabs[1] and tabs[1].id == TAB_IDS.CHALLENGE_RESULT             "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xcb1e30"
+            Find="            local oldData = self.mServices.Challenges.GetCurrentFolder().SelectedChallenge"
+            Replace="local oldData = (self.mServices.Challenges.GetCurrentFolder() or {}).SelectedChallenge    "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xcb1e30"
+            Find="            local input = { FolderId = oldData.FolderId }"
+            Replace="if first and not oldData then table.remove(tabs, 1)      "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xcb1e30"
+            Find="            self.mServices.Challenges.GetChallengeDetails( input, function( success, output ) self:OnGetChallengePostGameInfo( success, output, oldData ) end, function( ... ) return true end) -- pass in failure callback to ignore errors"
+            Replace="table.remove(hubData, 1) elseif oldData then self.mServices.Challenges.GetChallengeDetails( {FolderId=oldData.FolderId}, function( s, o ) self:OnGetChallengePostGameInfo( s, o, oldData ) end, function() return true end) end             "/>
+      <Line Type="chunkzip_text" File="databigs/boot.big" Offset="0xcb1e30"
+            Find="-- We use a local variable in this screen instead of menu config values because the user can be disconnected while the json is loading"
+            Replace="--                                                                                                                                    "/>
+    </PatchList>
+  </Metadata>
+</Patch>
