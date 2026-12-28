@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20: World of CHEL Pro-Am starts.
+     While the game sets up a match it asks which beginner hints to show for the game type. For the two kinds of Pro-Am it
+     asks with the names RESORT_PROAM and RESORT_PROAM_SOLO, but the place that answers only knows ONLINE_RESORT_PROAM and
+     ONLINE_RESORT_PROAM_SOLO. The answer is an error, the setup stops and the player sees "Game configuration failed".
+     This patch lets the two questions use the names the game itself knows. Both names are in the game; nothing is added.
+     Address = ELF virtual address + 0x400000. Evidence: devlog.md, "Pro-Am starts". -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease: Pro-Am starts (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- vaddr 0x2191ac: lea r14, "RESORT_PROAM" becomes lea r14, "ONLINE_RESORT_PROAM". -->
+      <Line Type="bytes" Address="0x006191ac" Value="4C8D35791FAF04"/>
+      <!-- vaddr 0x2191b5: lea r14, "RESORT_PROAM_SOLO" becomes lea r14, "ONLINE_RESORT_PROAM_SOLO". -->
+      <Line Type="bytes" Address="0x006191b5" Value="4C8D35571FAF04"/>
+    </PatchList>
+  </Metadata>
+</Patch>

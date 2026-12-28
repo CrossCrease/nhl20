@@ -1,5 +1,40 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-28 - World of CHEL classes of the update
+
+**Seen** on 1.20: a World of CHEL match between a profile that began on 1.00 and one that began on 1.20 ends in its first second.
+Two profiles of the same kind play in step.
+
+**Cause:** each game computes the match itself, and the two games use different player classes. The profile keeps a copy of
+the class file (`onlineplayerclass.brk`), and the game reads the file of the installed game only while the profile has no copy. An update
+so never reaches an old profile. 1.20, vaddr `0x1893216`: `je` past the check of the copy to the way that reads the installed file.
+
+**Fix:** `patches/nhl20-world-of-chel-classes.xml`, one byte (`je` becomes `jmp`). The game always reads its own installed file, checks it and
+stores it in the profile. No game data in the patch or in the runtime.
+
+**Checked** on 1.20 with three clients: profiles begun on 1.00 opened World of CHEL with their loadouts, traits, level and bags unchanged; the
+saved profiles differ only in the class file, its number (1991313407 becomes 2201577729) and two play counters. Matches 3v3 and 6v6 with old
+and new profiles together ran in step to the end. Then once more with the patch loaded from this file by a normal start.
+
+**Not checked:** what a profile does that goes back to 1.00 afterwards, and starting without the patch later.
+
+## 2026-12-28 - Pro-Am starts
+
+**Seen** on 1.20: Pro-Am (one player against the computer) connects, then "Game configuration failed".
+
+**Cause:** the setup of the match asks for the beginner hints of the game type (`nhl-job:online-user:settings:onboarding:state:get`) with
+the name `RESORT_PROAM_SOLO` (vaddr `0x2191b5`; `RESORT_PROAM` at `0x2191ac`). The answering function (`0x170b150`) compares the name with
+its list, where both have `ONLINE_` in front, and otherwise accepts only the game types 22 to 26. It answers "Input schema is
+invalid." and the setup stops there. 1.00 has the same two names (`0x216325`, `0x21631c`). How the original service got past this is
+not known.
+
+**How found:** all functions of the setup (`0x1ff0000` to `0x2027000`) and every service request recorded in the running game, in order. The
+last request before the exit was the one above, with the only error.
+
+**Fix:** `patches/nhl20-pro-am-start.xml`: the two questions use the names of the list. Both names are in the game already.
+
+**Checked** on 1.20: with the change the same start reaches the ice, and the match runs.
+
 ## 2026-12-28 - The invited player of a co-op HUT Challenge gets out of the match
 
 **Seen** on 1.20 with two clients (computer-played, "First Win", 16-0): the host got all pages after the game, the invited player only the

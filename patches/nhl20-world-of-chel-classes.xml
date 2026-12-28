@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20: World of CHEL uses the player classes of the installed update.
+     The game keeps a copy of its class file in the saved profile and reads the file of the installed game only while the
+     profile has none. A profile that began on 1.00 so keeps the old classes after the update, and players with different
+     class files cannot play together: the match ends in its first second. With this patch the game always takes the way
+     for a profile without a copy: it reads its own installed file and stores that one.
+     The patch holds no game data. Address = ELF virtual address + 0x400000. Evidence: devlog.md, "World of CHEL classes". -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease: World of CHEL classes of the update (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- vaddr 0x1893216: je (the profile has no class data) becomes jmp. -->
+      <Line Type="bytes" Address="0x01c93216" Value="EB"/>
+    </PatchList>
+  </Metadata>
+</Patch>

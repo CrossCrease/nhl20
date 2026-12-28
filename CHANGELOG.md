@@ -8,6 +8,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- World of CHEL on update 1.20: players who began on 1.00 and players who began on 1.20 can play together. The game now uses the
+  player classes of the installed update for everybody. Loadouts, traits and progress stay.
+- **World of CHEL Pro-Am** on update 1.20 starts. It stopped with "Game configuration failed".
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 
