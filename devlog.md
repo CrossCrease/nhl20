@@ -1,5 +1,17 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-29 - The World of CHEL patches in other modes
+
+The Pro-Am patch changes the code at the end of every match, so it needs matches of other modes. Two clients on 1.20, computer-played, runtime
+67e0570e (the code of `main` and the invitation window text), every patch file loaded by a normal start: the two here, the human goalie patch
+(PR 11) and the end page of the HUT Challenge.
+
+**Checked:** Online Versus, Competitive, St. Louis 3-2 Pittsburgh after overtime. Result once and the same on both, rating changed, all three pages after the match
+the same on both, back in the hub with the right record. Then a second search found a match, one player left in the first period: win for the other, both
+back in the hub.
+
+**Not checked yet:** HUT, Online Shootout, an offline game right after an online match.
+
 ## 2026-12-28 - World of CHEL classes of the update
 
 **Seen** on 1.20: a World of CHEL match between a profile that began on 1.00 and one that began on 1.20 ends in its first second.
