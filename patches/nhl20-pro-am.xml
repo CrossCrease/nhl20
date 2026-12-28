@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- CrossCrease NHL 20: World of CHEL Pro-Am starts and ends.
+     While the game sets up a match it asks which beginner hints to show for the game type. For the two kinds of Pro-Am it
+     asks with the names RESORT_PROAM and RESORT_PROAM_SOLO, but the place that answers only knows ONLINE_RESORT_PROAM and
+     ONLINE_RESORT_PROAM_SOLO. The answer is an error, the setup stops and the player sees "Game configuration failed".
+     This patch lets the two questions use the names the game itself knows. Both names are in the game; nothing is added.
+     At the end of a match the game asks whether it is a network game and only then ends the online match. Pro-Am alone is
+     not in its list of network game types, so the result is never sent and the screen stays black. (With Pro-Am in that
+     list the match hangs on a white picture.) This patch leaves the question out and looks at the match itself: when the online
+     match object exists and is being played, it is ended, by the game's own function. In offline games there is none.
+     Address = ELF virtual address + 0x400000. Evidence: devlog.md, "Pro-Am starts" and "Pro-Am ends". -->
+<Patch>
+  <TitleID><ID>CUSA15447</ID></TitleID>
+  <Metadata Title="NHL 20" Name="CrossCrease: Pro-Am starts and ends (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+    <PatchList>
+      <!-- vaddr 0x2191ac: lea r14, "RESORT_PROAM" becomes lea r14, "ONLINE_RESORT_PROAM". -->
+      <Line Type="bytes" Address="0x006191ac" Value="4C8D35791FAF04"/>
+      <!-- vaddr 0x2191b5: lea r14, "RESORT_PROAM_SOLO" becomes lea r14, "ONLINE_RESORT_PROAM_SOLO". -->
+      <Line Type="bytes" Address="0x006191b5" Value="4C8D35571FAF04"/>
+      <!-- vaddr 0x97afc2, end of a match: take the online match object; when there is one, ask the check below. -->
+      <Line Type="bytes" Address="0x00d7afc2" Value="488B054FEA8D05488B783885FF740C488D0D888ED104E8D89ECC01"/>
+      <!-- vaddr 0x2644eb5 and 0x2644e8a, unused filler bytes: is it really the match object (its class table), and does it
+           have a running part? Then on to the game's own function at 0x2644ea4, which ends a match that is being played. -->
+      <Line Type="bytes" Address="0x02a44eb5" Value="48390F75FA488B4720EBCA"/>
+      <Line Type="bytes" Address="0x02a44e8a" Value="85C07516C3"/>
+    </PatchList>
+  </Metadata>
+</Patch>

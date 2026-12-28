@@ -40,13 +40,18 @@ Loadouts, traits and progress are stored next to the class file and stay. Everyb
 The number of the class file changes with it, from 1991313407 to 2201577729.
 There is no block for 1.00. Evidence: `devlog.md`, "World of CHEL classes of the update".
 
-## `nhl20-pro-am-start.xml` — Pro-Am starts (1.20 only, always on)
+## `nhl20-pro-am.xml` — Pro-Am starts and ends (1.20 only, always on)
 
 A Pro-Am match stopped with "Game configuration failed". While it sets up the match, the game asks which beginner hints to show
 for the game type, with the names `RESORT_PROAM` and `RESORT_PROAM_SOLO`. The place that answers knows them only as
 `ONLINE_RESORT_PROAM` and `ONLINE_RESORT_PROAM_SOLO`, answers with an error, and the setup stops. The patch points the two
 questions at the names the game knows. The same mismatch is in 1.00 (vaddr `0x21631c` and `0x216325`), which has no block because it
 was not tried there. Evidence: `devlog.md`, "Pro-Am starts".
+
+After the match the screen stayed black. At the end of a match the game asks whether it is a network game and only then ends the
+online match. Its list of network game types lacks the one of Pro-Am alone, so the match never counted as finished. The patch leaves
+the question out and looks for the online match itself. Offline games have none and end as before.
+Evidence: `devlog.md`, "Pro-Am ends".
 
 ## `resolution/` — render resolution option
 

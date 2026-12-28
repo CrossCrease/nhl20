@@ -18,6 +18,26 @@ and new profiles together ran in step to the end. Then once more with the patch 
 
 **Not checked:** what a profile does that goes back to 1.00 afterwards, and starting without the patch later.
 
+## 2026-12-28 - Pro-Am ends
+
+**Seen** on 1.20: with the start fixed, a Pro-Am match alone ends on the ice, then the picture stays black. No result is sent.
+
+**Cause:** at the end of the simulation (vaddr `0x97afc5`) the game asks "is this a network game" and only then calls the end of the online
+match (`0x2644ea0`). The answer comes from a list of game types (`0x2724080`) that lacks type 68, Pro-Am alone. The match object
+so stays in play and the pages after the game wait for ever. Pro-Am with friends has another type.
+
+**Does not help:** adding type 68 to that list (byte `0x2724213`, `0d` to `0f`). Other code asks the same question, and the match then hangs on
+a white picture.
+
+**Fix:** `patches/nhl20-pro-am.xml`. The end of the simulation takes the online match object from its service slot and lets the game's own
+function end it. The slot keeps an old pointer after an online match, so the patch also checks the class table (`0x5693e60`) and that
+the object has a running part. The check sits in filler bytes between two functions.
+
+**How found:** compared the state flags of the match object with those of a mode that ends normally: it never reached the state after the game.
+
+**Checked** on 1.20 from a normal start with this file: a challenge to its end, the result, the experience points and "Select new challenge".
+Quitting works too. **Not checked:** 1.00, and Pro-Am with friends to the end.
+
 ## 2026-12-28 - Pro-Am starts
 
 **Seen** on 1.20: Pro-Am (one player against the computer) connects, then "Game configuration failed".
@@ -31,7 +51,7 @@ not known.
 **How found:** all functions of the setup (`0x1ff0000` to `0x2027000`) and every service request recorded in the running game, in order. The
 last request before the exit was the one above, with the only error.
 
-**Fix:** `patches/nhl20-pro-am-start.xml`: the two questions use the names of the list. Both names are in the game already.
+**Fix:** `patches/nhl20-pro-am.xml`: the two questions use the names of the list. Both names are in the game already.
 
 **Checked** on 1.20: with the change the same start reaches the ice, and the match runs.
 
