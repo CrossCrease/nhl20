@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.20 - Borderless full screen by default
+
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
