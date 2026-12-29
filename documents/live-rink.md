@@ -1,4 +1,4 @@
-# Live rink (NHL 20 1.00)
+# Live rink (NHL 20 1.00 and 1.20)
 
 While a match runs, the runtime (`src/core/crosscrease_live.cpp`) reads the puck, the players, the
 game clock, goals and the team stats from the game's memory. Every 500 ms it sends them to the
@@ -27,6 +27,32 @@ log line "Loading module eboot.bin to 0x…" (`Core.Linker:info`) gives the base
 | Scoreboard binding vtable | 0x56ae620 | binding = [hash (FNV-1 of the name, high word 0), vtable, value record, 1 << 32 while live] |
 | Value record vtable | 0x5795530 | at record - 0x20; the record holds the [home, away] int32 pair |
 | Game variable vtable | 0x56ae3a8 | named variable object: +0x08 name (char*), +0x10 FNV-1 hash of the name (low 32 bits; the high half is not cleared), +0x60 value record header (record = header + 0x20) |
+
+### Update 1.20 (build 3796729)
+
+The runtime reads the game's version from the package and picks the row for it in `LAYOUTS`
+(`src/core/crosscrease_live.cpp`). A version without a row, or one where the check text is not in its place, gets no
+live rink and no F8 match recording, and the log says so. The layout of the records is the same in both versions;
+only the places moved:
+
+| What | 1.00 | 1.20 |
+| --- | --- | --- |
+| Version check (`Game_Clock`) | 0x4e23e26 | 0x4e67d9d |
+| Rink half width | 0x6184450 | 0x6185890 |
+| Clock ticks | 0x623aea0 | 0x623cc40 |
+| Period | 0x6182048 | 0x6183488 |
+| Puck | 0x623ae90 | 0x623cc30 |
+| Skater slots | 0x6228730 | 0x622a4d0 |
+| Home goalie | 0x62080a0 | 0x6209df0 |
+| Away goalie | 0x620b3d0 | 0x620d120 |
+| Scoreboard binding vtable | 0x56ae620 | 0x56aedd0 |
+| Value record vtable | 0x5795530 | 0x5795e70 |
+| Game variable vtable | 0x56ae3a8 | 0x56aeb58 |
+| Event log pointer | 0x5fdfc68 | 0x5fdfdb8 |
+| Event log vtable | 0x5630cf8 | 0x5630fe8 |
+
+Found by matching the code that uses each address between the two executables (same instructions, other
+operands). Everything below was found in 1.00; its addresses are 1.00's.
 
 The skater slot also holds the goal line its team attacks (+0x28, float ±27.2, the other team's goal)
 and its attack direction (+0x38, ±1, the same sign); both swap every period. The reader takes the end
@@ -189,8 +215,11 @@ as the clock shows them).
 
 The reader does what the box score code does: it lists the 62 events; for a delayed one it takes the
 clock of the next 67. Player = team * 20 + slot; his place in the `Player_*` variables is
-1 + team * 40 + slot. Severity bits: 1 minor (2 min), 2 major (5), 4 misconduct (10), 8 game
-misconduct (10), 0x10 penalty shot (0), 0x20 double minor (4).
+1 + team * 40 + slot. Severity: 1 minor (2 min), 2 double minor (4), 4 major (5), 8 match
+penalty (5), 0x10, 0x20 and 0x40 misconducts (10), 0x80 penalty shot (0). Source: the code that adds a
+player's penalty minutes (1.00 `0x118390` with the table at `0x4b3b690`, 1.20 `0x118aa0` with the table at
+`0x4b7c8f0`; the same values). Up to runtime 0.2.19 the reader took 2 for a major and 0x20 for a double
+minor, a list carried over from NHL 17 without a check, so a double minor was sent as 5 minutes.
 
 Infractions 1-27: abuse of official, attempt to injure, boarding, charging, checking from behind,
 cross-checking, delay of game, diving, elbowing, fighting, instigator, game misconduct, goaltender
@@ -213,3 +242,28 @@ until 8:43). So when `Team_PPGoals` goes up, the reader drops the other team's m
 **Offside.** `Team_IsOffside` is 1 for the team that is offside while the linesman waits (delayed
 offside). `Team_OffsideNum` counts the whistles (seen going up on 2026-12-15). `Team_IcingNum` should do
 the same for icing; it was not seen going up yet.
+
+## Goals, assists and box score per player
+
+`scoring` in the report: one row for every player with a point or a box score, sent whole each time:
+`[team, slot, jersey number, name, goals, assists, details]`. `slot` is 1-40 in the player arrays; name is null when not
+known. `details` is `[seconds played, penalty minutes, ...]`, then
+
+- a skater: shots, plus/minus, hits, blocked shots, giveaways, takeaways, faceoffs won, faceoffs taken, passes completed, passes attempted;
+- a goalie: shots against, goals against.
+
+The row has no `details` when a value cannot be right (for example more faceoffs won than taken). The list is empty when the goals of a
+team's players do not add up to its score, so a half-updated moment is never shown. It is also empty until somebody has played a second:
+while a match loads, the game holds other teams' players.
+
+**Where the values are.** All are named game variables, found by name in 1.00 and 1.20. `Player_*` arrays have 81 numbers
+(index 0 unused, 1-40 home, 41-80 away). `Player_SkaterIndex` and `Player_GoalieIndex` give each player's place in the `Skater_*` (71)
+and `Goalie_*` (11) arrays, plus one because index 0 is unused there too; -1 is no place. The code that fills them (1.00 `0x280f88d`, 1.20
+`0x283703d`) does the same in both versions: 40 players a side, skaters 0-17 get 0-17 (home) and 35-52 (away), goalies in slots 18 and 19 get 0, 1
+and 5, 6. The names exist in both programs with the same hash; 1.20 only has a few variables more, which moves their numbers, not their names.
+
+**Checked in the game on 1.00** (2026-12-15, Play Now, CPU v CPU): scorer, assists and time against the Action Tracker; the shots, faceoffs and
+penalty minutes of the players added up to the team's; two goalie rows. The research on the game's own replay files of the same day is in
+`devlog.md`. On 2026-12-27 on 1.20 and 1.00: the
+rows agree with the player tables of the pause menu (24 skaters on 1.20, 12 on 1.00) and add up to the team statistics. Giveaways and
+takeaways are in no table there, so they are not compared.

@@ -10,6 +10,33 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 - World of CHEL on update 1.20: a player who chooses the goalie stands in the net. Before, the player sat on the bench and a
   computer goalie played.
+- **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
+  game stats and the way back to the menu show as they do for the host.
+
+
+
+- Live rink: goals, assists and the box score of every player (time played, penalty minutes, shots, plus/minus, hits, blocked shots, giveaways,
+  takeaways, faceoffs and passes; for goalies shots and goals against), on 1.00 and 1.20. The website shows them once the server supports it.
+- **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
+  connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
+  a version it does not know, the live rink and the F8 recording stay off and the log says so.
+- Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
+  skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
+
+
+- Live rink: a double minor counts 4 minutes and a major 5, as in the game (a double minor was sent as 5 minutes and a major as 10), and
+  the names of penalized players come at once from the second match of a session on.
+
+- **Club logos show again.** In World of CHEL club matches the clubs' logos were missing or broken in the dressing room and the score bar. The game draws
+  them itself, and the runtime did not hand the finished pictures back to it. Old broken ones are cleared when the game starts.
+
+- **Direct connection when it is faster.** In a one-on-one online game, both runtimes measure the direct path to each
+  other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
+  stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
+  opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
+
+## 0.2.20 - Borderless full screen by default
+
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
