@@ -32,6 +32,9 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
   other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
   stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
   opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
+
+## 0.2.20 - Borderless full screen by default
+
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 
