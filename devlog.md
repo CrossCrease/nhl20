@@ -1,5 +1,14 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-29 - Release 0.2.20: borderless full screen
+
+The version on `main` was not used: work that came after the display change (update 1.20, direct connections, club logos, live rink statistics, HUT Challenge fix) is still unreleased. The release
+was cut from the last tag plus the display change, tagged, and merged back into `main`. The emulator source is the same as in 0.2.19.
+Checked: update from the public version through launcher 0.23.0, 3840x2160 without a title bar by default, 1280x720 with **Windowed**,
+F11 both ways, `config.json` restored, picture in a small window, public downloads equal to the tested files. No match was played, because
+no emulator source changed. The game window disappears for about 0.5 s while loading (seen in both games); NHL 17 0.4.25 does it too, not in
+every start. Cause not looked at.
+
 ## 2026-12-28 - The invited player of a co-op HUT Challenge gets out of the match
 
 **Seen** on 1.20 with two clients (computer-played, "First Win", 16-0): the host got all pages after the game, the invited player only the
