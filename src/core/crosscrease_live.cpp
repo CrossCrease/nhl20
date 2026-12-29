@@ -25,6 +25,7 @@
 
 #include "common/logging/log.h"
 #include "core/libraries/np/np_handler/np_handler.h"
+#include "core/nhl20_version.h"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -42,7 +43,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using Json = nlohmann::json;
 
-// Static data of one NHL 20 executable, as offsets from its load base (ELF vaddr). Found on a
+// Static data of one NHL 20 executable, as offsets from its load base (ELF vaddr). 1.00 was found
+// on a running game; the later versions through the code that uses each value, then checked on a
 // running game (research notes: documents/live-rink.md).
 struct Layout {
     const char* version;
@@ -59,10 +61,104 @@ struct Layout {
     u64 variable;    // vtable of a named game variable (see FindStats)
     u64 events;      // pointer to the game's event log (see ReadPenalties)
     u64 event_log;   // vtable of that log
+
+    // F8 match capture (CrossCrease::Desync below). A Code pair is a place in the program and the
+    // eight bytes expected there: a part of the capture runs only when its code matches.
+    struct Code {
+        u64 offset;
+        u64 bytes;
+    };
+    u64 sync_table;    // vtable of the Online Versus sync tracker
+    Code sync_send;    // stores the checksum in the sender's history
+    Code sync_compare; // compares two sync records
+    u64 sync_history;  // the sender's three SyncHistory records, from the sender object
+    u64 sync_next;     // which of them is written next
+    u64 sync_limit;    // pointer to the setting that holds the mismatch limit
+    u64 teams;         // two pointers: the teams on the ice
+    u64 entities;      // 40 pointers: the players in the sync check
+    u64 counter;       // u32: simulation step
+    u64 countdown;     // u32: part of the sync checksum
+    u64 motion;        // vtable of a player's motion state
+    std::array<Code, 3> source_code;    // the loops that read the players' positions
+    std::array<Code, 3> direction_code; // the writers of heading and motion
+    std::array<Code, 2> distance_code;  // the two squared-distance loops
+    std::array<u32, 2> distance_site;   // their VRSQRTPS instructions
+    u64 heading_return;                 // return address of the heading setter's call
 };
-constexpr std::array<Layout, 1> LAYOUTS{{
-    {"1.00", 0x4e23e26, 0x6184450, 0x623aea0, 0x6182048, 0x623ae90, 0x6228730, 0x62080a0, 0x620b3d0,
-     0x56ae620, 0x5795530, 0x56ae3a8, 0x5fdfc68, 0x5630cf8},
+constexpr std::array<Layout, CrossCrease::Nhl20::VERSIONS.size()> LAYOUTS{{
+    {
+        .version = "1.00",
+        .check = 0x4e23e26,
+        .rink_half = 0x6184450,
+        .ticks = 0x623aea0,
+        .period = 0x6182048,
+        .puck = 0x623ae90,
+        .skaters = 0x6228730,
+        .home_goalie = 0x62080a0,
+        .away_goalie = 0x620b3d0,
+        .binding = 0x56ae620,
+        .value = 0x5795530,
+        .variable = 0x56ae3a8,
+        .events = 0x5fdfc68,
+        .event_log = 0x5630cf8,
+        .sync_table = 0x56177c8,
+        .sync_send = {0x33d04f, 0x00003ed8069c8943},
+        .sync_compare = {0xcdf306, 0x3a43c6014d0ab60f},
+        .sync_history = 0x3c40,
+        .sync_next = 0x4420,
+        .sync_limit = 0x600a850,
+        .teams = 0x61c4388,
+        .entities = 0x61c43a0,
+        .counter = 0x6181eb4,
+        .countdown = 0x6182040,
+        .motion = 0x5630a58,
+        .source_code = {{{0xac9ed1, 0x4010f8c530478b49},
+                         {0xac9f6c, 0x4110f8c530488b48},
+                         {0x33d020, 0x30498b483e0c8b48}}},
+        .direction_code = {{{0x7bc0b7, 0x888711fac5},
+                            {0x7bc6d0, 0x888310fac5},
+                            {0x7bc755, 0xc48348504311f8c5}}},
+        .distance_code = {{{0xacb19f, 0x854834411879e2c4}, {0xad0be5, 0xf8c5344a1879e2c4}}},
+        .distance_site = {0xacb280, 0xad0c19},
+        .heading_return = 0x3d768e,
+    },
+    {
+        .version = "1.20",
+        .check = 0x4e67d9d,
+        .rink_half = 0x6185890,
+        .ticks = 0x623cc40,
+        .period = 0x6183488,
+        .puck = 0x623cc30,
+        .skaters = 0x622a4d0,
+        .home_goalie = 0x6209df0,
+        .away_goalie = 0x620d120,
+        .binding = 0x56aedd0,
+        .value = 0x5795e70,
+        .variable = 0x56aeb58,
+        .events = 0x5fdfdb8,
+        .event_log = 0x5630fe8,
+        .sync_table = 0x5617ab8,
+        .sync_send = {0x3426bf, 0x00004178079c8941},
+        .sync_compare = {0x341cc6, 0x3a43c5014d0ab60f},
+        // 1.20 keeps a copy of the first record in front of the three.
+        .sync_history = 0x3ee0,
+        .sync_next = 0x46c0,
+        .sync_limit = 0x600ac70,
+        .teams = 0x61c5e50,
+        .entities = 0x61c5e60,
+        .counter = 0x61832f4,
+        .countdown = 0x6183480,
+        .motion = 0x5630d48,
+        .source_code = {{{0xad8581, 0x4010f8c530478b49},
+                         {0xad861c, 0x4110f8c530488b48},
+                         {0x342690, 0x30768b483a348b48}}},
+        .direction_code = {{{0x7c69e7, 0x888711fac5},
+                            {0x7c7000, 0x888310fac5},
+                            {0x7c7085, 0xc48348504311f8c5}}},
+        .distance_code = {{{0xad984f, 0x854834411879e2c4}, {0xadf295, 0xf8c5344a1879e2c4}}},
+        .distance_site = {0xad9930, 0xadf2c9},
+        .heading_return = 0x3de54e,
+    },
 }};
 // Skater slots: six a team (home 0-5, away 6-11), the last of each team unused. A slot in use
 // starts with a non-zero pointer; byte +0x10 is 1 while the player is on the ice (0 in the penalty
@@ -100,6 +196,7 @@ constexpr size_t VAR_NAME = 1, VAR_HASH = 2, VAR_RECORD = 12; // words into a va
 constexpr auto STATS_EVERY = std::chrono::milliseconds(250);
 constexpr auto STATS_RETRY = std::chrono::seconds(10);
 constexpr auto STATS_MORE = std::chrono::seconds(60); // look again for stats not bound yet
+constexpr auto NAMES_AGAIN = std::chrono::seconds(5); // players changed since the last search
 struct StatName {
     const char* key;
     const char* name;
@@ -138,12 +235,51 @@ constexpr std::array<StatName, 21> STATS{{{"score", "Team_Score"},
 constexpr s32 PLAYERS = 81;
 constexpr s32 PLAYERS_PER_TEAM = 40;
 using PlayerValues = std::array<s32, PLAYERS>;
-constexpr std::array<const char*, 3> PLAYER_VARS{
+constexpr std::array<const char*, 21> PLAYER_VARS{
     "Player_PenaltySecondsRemaining", // seconds of the game clock; 0 for everyone not in the box
     "Player_JerseyNum",
+    "Player_GoalsScored",
+    "Player_GoalsAssisted",
     "Player_LastName", // FNV-1 hash of the name; see FindNames
+    "Player_SkaterIndex",
+    "Player_GoalieIndex",
+    "Player_PlayedSeconds",
+    "Player_PenaltyMin",
+    "Skater_Shots",
+    "Skater_PlusMinus",
+    "Skater_Hits",
+    "Skater_BlockedShots",
+    "Skater_Giveaways",
+    "Skater_Takeaways",
+    "Skater_FaceoffsWon",
+    "Skater_FaceoffsTaken",
+    "Skater_PassesCompleted",
+    "Skater_PassesAttempted",
+    "Goalie_ShotsAgainst",
+    "Goalie_GoalsAgainst",
 };
-enum : size_t { PENALTY_SECONDS = STATS.size(), JERSEY, LAST_NAME, TEAM_ABBR, VARS };
+// Player_SkaterIndex and Player_GoalieIndex say where a player's Skater_* and Goalie_* values are. The
+// game gives home the indices from 0 and away those from 35 (skaters) and 5 (goalies), for 40
+// players a side (filled in at 1.00 0x280f88d and 1.20 0x283703d, the same numbers). Like the player
+// arrays, element 0 of the value arrays is unused: a player's value is at index + 1.
+constexpr s32 SKATERS_PER_TEAM = 35, GOALIES_PER_TEAM = 5;
+constexpr size_t SKATER_STATS = 10, GOALIE_STATS = 2;
+enum : size_t {
+    PENALTY_SECONDS = STATS.size(),
+    JERSEY,
+    GOALS_SCORED,
+    GOALS_ASSISTED,
+    LAST_NAME,
+    SKATER_INDEX,
+    GOALIE_INDEX,
+    PLAYED_SECONDS,
+    PLAYER_PIM,
+    FIRST_SKATER_STAT,
+    FIRST_GOALIE_STAT = FIRST_SKATER_STAT + SKATER_STATS,
+    TEAM_ABBR = FIRST_GOALIE_STAT + GOALIE_STATS,
+    VARS
+};
+static_assert(TEAM_ABBR == STATS.size() + PLAYER_VARS.size());
 using Records = std::array<u64, VARS>;
 
 // The game's event log: a list of everything that happened in the game, kept for its box score.
@@ -159,6 +295,26 @@ constexpr u64 EVENT_CLOCK = 0x28; // int32
 constexpr u64 PENALTY_DELAYED = 0x32, PENALTY_PLAYER = 0x34, PENALTY_INFRACTION = 0x38,
               PENALTY_SEVERITY = 0x3a; // 16 bits each
 using EventClock = s32;
+
+// What the game itself adds to a player's penalty minutes (1.00 0x118390, 1.20 0x118aa0).
+constexpr s32 PenaltyMinutes(u32 severity) {
+    switch (severity) {
+    case 1: // minor
+        return 2;
+    case 2: // double minor
+        return 4;
+    case 4: // major
+    case 8: // match penalty
+        return 5;
+    case 0x10: // misconducts
+    case 0x20:
+    case 0x40:
+        return 10;
+    default: // 0x80 penalty shot
+        return 0;
+    }
+}
+static_assert(PenaltyMinutes(1) == 2 && PenaltyMinutes(2) == 4 && PenaltyMinutes(4) == 5);
 constexpr size_t EVENT_SIZE = 0x40, MAX_EVENTS = 20000, MAX_PENALTIES = 60;
 constexpr int EVENT_PLAYERS = 20; // a team
 constexpr s32 TICKS_PER_SECOND = 30;
@@ -216,6 +372,7 @@ std::atomic<bool> g_started{false};
 std::atomic<u32> g_match{0};
 std::atomic<bool> g_intermission{false};
 std::atomic<int> g_goalie_pulled{0}; // bit 0 home, bit 1 away
+Json g_scoring = Json::array();      // every player's numbers in this match (g_mutex)
 Json g_penalties = Json::array();    // every penalty of this match (g_mutex)
 std::atomic<u32> g_shown{0};         // counts how often the server started to show this match
 std::atomic<int> g_answer{0}; // last reply: 0 none yet, 1 live, 2 not live, 3 busy, 4 refused
@@ -355,6 +512,7 @@ void SampleLoop(u64 base, const Layout* layout, Clock::time_point start) {
                 CrossCrease::Desync::clock_key.store(0);
                 std::lock_guard lock(g_mutex);
                 g_batch = Batch{};
+                g_scoring = Json::array();
                 g_score = {};
                 g_penalties = Json::array();
                 LOG_INFO(NpHandler, "CrossCrease live: match over");
@@ -464,8 +622,13 @@ void ScanHeap(Use&& use) {
     }
 }
 
-constexpr u64 SYNC_TABLE = 0x56177c8;
 std::atomic<u64> sync_tracker{0};
+
+// True when the program holds the expected instructions there.
+bool HasCode(u64 base, const Layout::Code& code) {
+    u64 bytes = 0;
+    return ReadGuest(base + code.offset, &bytes, sizeof(bytes)) && bytes == code.bytes;
+}
 
 // Value records of the game's variables, 0 where none is found yet. Several bindings
 // may name the score; the live ones carry the flag word 1 << 32 and agree on one record. Each stat
@@ -481,13 +644,11 @@ void FindStats(u64 base, const Layout& l, Records* records) {
     };
     std::array<std::vector<Candidate>, VARS> candidates;
     std::vector<u64> bound_scores;
-    u64 sender_code{}, compare_code{};
-    const bool find_sync = CrossCrease::Desync::armed.load() &&
-        ReadGuest(base + 0x33d04f, &sender_code, 8) && sender_code == 0x00003ed8069c8943ull &&
-        ReadGuest(base + 0xcdf306, &compare_code, 8) && compare_code == 0x3a43c6014d0ab60full;
+    const bool find_sync = CrossCrease::Desync::armed.load() && HasCode(base, l.sync_send) &&
+                           HasCode(base, l.sync_compare);
     ScanHeap([&](u64 part, const u64* chunk, size_t words) {
         for (size_t w = 1; w + 2 < words; w++) {
-            if (find_sync && chunk[w] == base + SYNC_TABLE) {
+            if (find_sync && chunk[w] == base + l.sync_table) {
                 sync_tracker.store(part + w * 8);
             }
             if (chunk[w] == binding && chunk[w + 2] == (1ull << 32) && chunk[w - 1] == hashes[0]) {
@@ -569,11 +730,73 @@ bool ReadStats(u64 base, const Layout& l, const Records& records, Json* values) 
     return !values->empty();
 }
 
-bool ReadPlayerValues(u64 base, const Layout& l, u64 record, PlayerValues* values) {
+template <size_t N>
+bool ReadPlayerValues(u64 base, const Layout& l, u64 record, std::array<s32, N>* values) {
     u64 head = 0;
     return record != 0 && ReadGuest(record - 0x20, &head, 8) && head == base + l.value &&
            ReadGuest(record, values->data(), sizeof(*values));
 }
+
+// One player's box score: [seconds played, penalty minutes, then for a skater shots, +/-, hits, blocked
+// shots, giveaways, takeaways, faceoffs won and taken, passes completed and attempted; for a goalie
+// shots and goals against]. Empty when a value cannot be right.
+struct IndividualStats {
+    PlayerValues skater{}, goalie{}, played{}, pim{};
+    std::array<std::array<s32, 2 * SKATERS_PER_TEAM + 1>, SKATER_STATS> skaters{};
+    std::array<std::array<s32, 2 * GOALIES_PER_TEAM + 1>, GOALIE_STATS> goalies{};
+    bool has_skaters = false, has_goalies = false;
+
+    void Read(u64 base, const Layout& l, const Records& records) {
+        const auto read = [&](size_t key, auto& data) {
+            return ReadPlayerValues(base, l, records[key], &data);
+        };
+        if (!read(PLAYED_SECONDS, played) || !read(PLAYER_PIM, pim)) {
+            return;
+        }
+        has_skaters = read(SKATER_INDEX, skater);
+        for (size_t j = 0; j < skaters.size(); ++j) {
+            has_skaters = has_skaters && read(FIRST_SKATER_STAT + j, skaters[j]);
+        }
+        has_goalies = read(GOALIE_INDEX, goalie);
+        for (size_t j = 0; j < goalies.size(); ++j) {
+            has_goalies = has_goalies && read(FIRST_GOALIE_STAT + j, goalies[j]);
+        }
+    }
+
+    Json Row(s32 i) const {
+        if (played[i] < 0 || played[i] > 86400 || pim[i] < 0 || pim[i] > 999) {
+            return {};
+        }
+        const s32 team = (i - 1) / PLAYERS_PER_TEAM;
+        Json row = Json::array({played[i], pim[i]});
+        if (has_skaters && skater[i] >= team * SKATERS_PER_TEAM &&
+            skater[i] < (team + 1) * SKATERS_PER_TEAM) {
+            const size_t j = skater[i] + 1;
+            for (const auto& column : skaters) {
+                const s32 v = column[j];
+                if (v < (row.size() == 3 ? -99 : 0) || v > 9999) {
+                    return {};
+                }
+                row.push_back(v);
+            }
+            if (row[8] > row[9] || row[10] > row[11] || row[3] > 99) {
+                return {};
+            }
+        } else if (has_goalies && goalie[i] >= team * GOALIES_PER_TEAM &&
+                   goalie[i] < (team + 1) * GOALIES_PER_TEAM) {
+            const size_t j = goalie[i] + 1;
+            const s32 shots = goalies[0][j], goals = goalies[1][j];
+            if (shots > 9999 || goals < 0 || goals > shots || (!played[i] && !shots)) {
+                return {};
+            }
+            row.push_back(shots);
+            row.push_back(goals);
+        } else {
+            return {};
+        }
+        return row;
+    }
+};
 
 // The players' last names, by their hash. The game keeps every text it hashed in nodes on its heap:
 // [hash (its upper half may hold anything), char* text]. A text counts only if it gives the hash
@@ -691,10 +914,7 @@ bool ReadPenalties(u64 base, const Layout& l, s64 ms, std::vector<Penalty>* pena
         if (player >= 2 * EVENT_PLAYERS) {
             continue;
         }
-        // Minor 2, double minor 4, major 5, misconduct 10, game misconduct 10, penalty shot 0.
-        const s32 minutes = ((severity & 1) ? 2 : 0) + ((severity & 0x20) ? 4 : 0) +
-                            ((severity & 2) ? 5 : 0) + ((severity & 4) ? 10 : 0) +
-                            ((severity & 8) ? 10 : 0);
+        const s32 minutes = PenaltyMinutes(severity);
         const s32 team = player / EVENT_PLAYERS;
         (get(PENALTY_DELAYED, u16{}) != 0 ? waiting : given)
             .push_back({ms, period, seconds * TICKS_PER_SECOND, team,
@@ -761,7 +981,8 @@ struct Freed {
 struct PenaltyReader {
     std::vector<Penalty> penalties;
     Names names;
-    Clock::time_point next_names{};
+    PlayerValues looked_up{}; // the hashes FindNames has searched for
+    Clock::time_point next_names{}, next_change{};
     std::vector<std::array<s32, 3>> box; // [team, number, seconds left] as last reported
     s32 box_period = -1, box_ticks = 0;
     bool box_known = false;
@@ -771,16 +992,28 @@ struct PenaltyReader {
         PlayerValues seconds{}, numbers{}, hashes{};
         const bool have_numbers = ReadPlayerValues(base, l, records[JERSEY], &numbers);
         const bool have_names = ReadPlayerValues(base, l, records[LAST_NAME], &hashes);
-        if (have_names && Clock::now() >= next_names) {
-            // The whole list once per match, and again when a penalized player's name is missing.
-            const bool first = names.empty();
-            const bool missing =
-                std::any_of(penalties.begin(), penalties.end(), [&](const Penalty& p) {
-                    return !names.contains(static_cast<u32>(hashes[p.player]));
-                });
-            if (first || missing) {
+        PlayerValues goals{}, assists{};
+        const bool have_points = ReadPlayerValues(base, l, records[GOALS_SCORED], &goals) &&
+                                 ReadPlayerValues(base, l, records[GOALS_ASSISTED], &assists);
+        const bool loaded = // zeros until the match has its players
+            std::any_of(hashes.begin(), hashes.end(), [](s32 hash) { return hash != 0; });
+        // At the start of a match the variable can still hold the players of the match before.
+        const bool changed = hashes != looked_up;
+        if (have_names && loaded && Clock::now() >= (changed ? next_change : next_names)) {
+            // The whole list whenever the players change, and again when none was found or the name of
+            // a player with a penalty or a point is missing.
+            const auto known = [&](s32 hash) { return names.contains(static_cast<u32>(hash)); };
+            const bool none = std::none_of(hashes.begin(), hashes.end(), known);
+            bool missing = std::any_of(penalties.begin(), penalties.end(),
+                                       [&](const Penalty& p) { return !known(hashes[p.player]); });
+            for (s32 i = 1; have_points && !missing && i < PLAYERS; i++) {
+                missing = (goals[i] > 0 || assists[i] > 0) && !known(hashes[i]);
+            }
+            if (changed || none || missing) {
+                looked_up = hashes;
                 FindNames(hashes, &names);
                 next_names = Clock::now() + STATS_MORE;
+                next_change = Clock::now() + NAMES_AGAIN;
             }
         }
         const auto number = [&](s32 player) { return std::clamp(numbers[player], 0, 99); };
@@ -810,7 +1043,47 @@ struct PenaltyReader {
                 now.push_back({player > PLAYERS_PER_TEAM ? 1 : 0, number(player), seconds[player]});
             }
         }
+        // Every player with a point or a box score; nothing unless the goals add up to the score, and
+        // nothing before somebody has played: while a match loads, the game holds other teams' players.
+        Json scoring = Json::array();
+        if (have_numbers && have_points && values.contains("score")) {
+            IndividualStats individual;
+            individual.Read(base, l, records);
+            s32 totals[2]{}, helpers[2]{};
+            bool played = false;
+            for (s32 i = 1; i < PLAYERS; ++i) {
+                if (goals[i] < 0 || goals[i] > 99 || assists[i] < 0 || assists[i] > 99) {
+                    scoring.clear();
+                    break;
+                }
+                Json detail = individual.Row(i);
+                if (!goals[i] && !assists[i] && detail.empty()) {
+                    continue;
+                }
+                played = played || goals[i] || (!detail.empty() && detail[0].get<s32>() > 0);
+                const s32 team = (i - 1) / PLAYERS_PER_TEAM;
+                totals[team] += goals[i];
+                helpers[team] += assists[i];
+                Json name;
+                if (const auto found = names.find(static_cast<u32>(hashes[i]));
+                    have_names && found != names.end()) {
+                    name = found->second;
+                }
+                scoring.push_back(Json::array({team, i - team * PLAYERS_PER_TEAM, number(i), name,
+                                               goals[i], assists[i]}));
+                if (!detail.empty()) {
+                    scoring.back().push_back(std::move(detail));
+                }
+            }
+            for (int team = 0; team < 2; ++team) {
+                if (!played || totals[team] != values["score"][team] ||
+                    helpers[team] > 2 * totals[team]) {
+                    scoring.clear();
+                }
+            }
+        }
         std::lock_guard lock(g_mutex);
+        g_scoring = std::move(scoring);
         if (list.size() > g_penalties.size()) {
             LOG_INFO(NpHandler, "CrossCrease live: {} penalties so far", list.size());
         }
@@ -862,6 +1135,7 @@ void StatsLoop(u64 base, const Layout* layout, Clock::time_point start) {
             penalties = {};
             {
                 std::lock_guard lock(g_mutex);
+                g_scoring = Json::array();
                 g_penalties = Json::array();
             }
             g_intermission.store(false);
@@ -976,7 +1250,7 @@ void SendLoop(Clock::time_point start) {
     for (;;) {
         std::this_thread::sleep_for(wait);
         Batch batch;
-        Json penalties;
+        Json penalties, scoring;
         {
             std::lock_guard lock(g_mutex);
             if (g_batch.puck.empty()) {
@@ -984,6 +1258,7 @@ void SendLoop(Clock::time_point start) {
                 continue;
             }
             penalties = g_penalties;
+            scoring = g_scoring;
             batch = std::move(g_batch);
             g_batch = Batch{};
             g_batch.period = batch.period;
@@ -1000,6 +1275,7 @@ void SendLoop(Clock::time_point start) {
                               {"ticks", batch.ticks}, {"homeDefends", batch.home_defends},
                               {"puck", batch.puck},   {"skaters", batch.skaters},
                               {"goals", batch.goals}, {"stats", batch.stats},
+                              {"scoring", scoring},
                               {"goalieFirst", true},  {"penalties", penalties},
                               {"box", batch.box}};
         // Texts come from the game's memory: anything that is not UTF-8 is replaced, never thrown.
@@ -1069,15 +1345,22 @@ void Start(u64 eboot_base) {
         return;
     }
     CrossCrease::Desync::base.store(eboot_base);
-    const Layout* layout = nullptr;
-    for (const auto& l : LAYOUTS) {
-        char text[11]{};
-        if (l.check != 0 && ReadGuest(eboot_base + l.check, text, sizeof(text)) &&
-            std::memcmp(text, "Game_Clock", sizeof(text)) == 0) {
-            layout = &l;
-        }
+    const int version = CrossCrease::Nhl20::RunningVersion();
+    if (version < 0) {
+        LOG_WARNING(NpHandler,
+                    "CrossCrease live: NHL 20 version {} is not known; the live rink and the F8 "
+                    "match capture stay off",
+                    Common::ElfInfo::Instance().AppVer());
+        return;
     }
-    if (layout == nullptr) {
+    const Layout* layout = &LAYOUTS[version];
+    char text[11]{};
+    if (!ReadGuest(eboot_base + layout->check, text, sizeof(text)) ||
+        std::memcmp(text, "Game_Clock", sizeof(text)) != 0) {
+        LOG_WARNING(NpHandler,
+                    "CrossCrease live: this program is not the known NHL 20 {}; the live rink and "
+                    "the F8 match capture stay off",
+                    layout->version);
         return;
     }
     const auto start = Clock::now();
@@ -1203,9 +1486,14 @@ static void SetHeadingWindow(u32 attempt) {
     }
 }
 
+// The layout of the running version; set before any capture can start.
+static const Layout& Known() {
+    return *capture_layout.load(std::memory_order_relaxed);
+}
+
 static int DestinationSide(u64 image, u64 destination, u64 expected_player) {
     std::array<u64, 2> teams{};
-    if (!destination || !ReadField(image, 0x61c4388, teams)) {
+    if (!destination || !ReadField(image, Known().teams, teams)) {
         return -1;
     }
     for (int i = 0; i < 2; ++i) {
@@ -1237,7 +1525,7 @@ static void RecordDestination(const CONTEXT& c, u32 site, u32 attempt, u64 image
         p = {};
         const auto target = upstream ? c.R15 : c.R10;
         const int side = DestinationSide(image, target, upstream ? 0 : c.R15);
-        if (side < 0 || !ReadField(image, 0x6181eb4, e.counter)) {
+        if (side < 0 || !ReadField(image, Known().counter, e.counter)) {
             return;
         }
         p.frame = c.Rbp;
@@ -1392,7 +1680,7 @@ static void RecordDestination(const CONTEXT& c, u32 site, u32 attempt, u64 image
     case 0x3d4c6f: {
         p.attempt = 0;
         u32 counter{};
-        if (c.Rcx != p.target || !ReadField(image, 0x6181eb4, counter) ||
+        if (c.Rcx != p.target || !ReadField(image, Known().counter, counter) ||
             counter != e.counter || DestinationSide(image, c.Rcx, c.R15) != p.side) return;
         take(69, 7);
         e.mask |= 32768;
@@ -1412,7 +1700,7 @@ static void RecordDestination(const CONTEXT& c, u32 site, u32 attempt, u64 image
 
 void RecordHeading(const void* context, u32 site) {
     const auto attempt = heading_attempt.load();
-    if (!attempt) {
+    if (!attempt || !capture_layout.load()) {
         return;
     }
     const auto& c = *static_cast<const CONTEXT*>(context);
@@ -1438,17 +1726,17 @@ void RecordHeading(const void* context, u32 site) {
             return;
         }
         std::array<u64, 2> teams{};
-        if (!ReadField(image, 0x61c4388, teams)) {
+        if (!ReadField(image, Known().teams, teams)) {
             return;
         }
         for (u32 side = 0; side < teams.size(); ++side) {
             u64 player{}, state{}, table{};
             if (!ReadField(teams[side], 0x288, player) || player != c.Rdi ||
                 !ReadField(player, 0x30, state) || state != c.R15 ||
-                !ReadField(state, 0, table) || table != image + 0x5630a58) {
+                !ReadField(state, 0, table) || table != image + Known().motion) {
                 continue;
             }
-            if (!ReadField(image, 0x6181eb4, e.counter) ||
+            if (!ReadField(image, Known().counter, e.counter) ||
                 !ReadGuest(state + 0x30, &v[3], 12) || !ReadGuest(state + 0x50, &v[6], 12)) {
                 return;
             }
@@ -1489,7 +1777,8 @@ void RecordHeading(const void* context, u32 site) {
         }
     } else if (site == 0x7bbda1 || site == 0x7bc0bf) {
         u64 caller{};
-        if (c.Rdi != p.state || !ReadField(c.Rsp, 0, caller) || caller != image + 0x3d768e) {
+        if (c.Rdi != p.state || !ReadField(c.Rsp, 0, caller) ||
+            caller != image + Known().heading_return) {
             return;
         }
         if (site == 0x7bbda1 && p.stage == 7) {
@@ -1500,7 +1789,7 @@ void RecordHeading(const void* context, u32 site) {
             u32 counter{};
             take(32, 8);
             if (!ratio || !ReadField(p.state, 0x88, v[31]) ||
-                !ReadField(image, 0x6181eb4, counter) || counter != e.counter ||
+                !ReadField(image, Known().counter, counter) || counter != e.counter ||
                 (v[31] & 0x7fffffffu) > 0x41000000u) {
                 return;
             }
@@ -1527,24 +1816,19 @@ void RecordHeading(const void* context, u32 site) {
     ++p.stage;
 }
 
-// Observe the objects copied into both 1.00 projection loops at +ac9ed1
-// and +ac9f6c. Require membership in the native sync array on every read.
+// Observe the objects copied into both projection loops (source_code). Require membership in the native sync array on every read.
 static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
     const auto image = base.load();
     static const bool supported = [image] {
-        u64 a{}, b{}, sync{};
-        return ReadField(image, 0xac9ed1, a) && a == 0x4010f8c530478b49ULL &&
-               ReadField(image, 0xac9f6c, b) && b == 0x4110f8c530488b48ULL &&
-               ReadField(image, 0x33d020, sync) && sync == 0x30498b483e0c8b48ULL;
+        return std::ranges::all_of(Known().source_code,
+                                   [&](const auto& code) { return HasCode(image, code); });
     }();
     if (!supported || call.ticks < 35910 || call.ticks > 36000) {
         return;
     }
     static const bool direction_supported = [image] {
-        u64 setter{}, heading{}, motion{};
-        return ReadField(image, 0x7bc0b7, setter) && setter == 0x888711fac5ULL &&
-               ReadField(image, 0x7bc6d0, heading) && heading == 0x888310fac5ULL &&
-               ReadField(image, 0x7bc755, motion) && motion == 0xc48348504311f8c5ULL;
+        return std::ranges::all_of(Known().direction_code,
+                                   [&](const auto& code) { return HasCode(image, code); });
     }();
     // Increase sampling before the first clock change. Movement starts at 20:00.
     const u32 stride = window.captured ? 16 : (call.ticks == 36000 ? 4 : 1);
@@ -1559,8 +1843,8 @@ static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
     e.ticks = call.ticks;
     std::array<u64, 2> teams{};
     std::array<u64, 40> entities{};
-    if (!ReadField(image, 0x61c4388, teams) || !ReadField(image, 0x61c43a0, entities) ||
-        !ReadField(image, 0x6181eb4, e.counter) || !ReadField(image, 0x6182040, e.countdown)) {
+    if (!ReadField(image, Known().teams, teams) || !ReadField(image, Known().entities, entities) ||
+        !ReadField(image, Known().counter, e.counter) || !ReadField(image, Known().countdown, e.countdown)) {
         ++window.skipped;
         return;
     }
@@ -1581,7 +1865,7 @@ static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
         u64 table{};
         std::array<u32, 3> angles{};
         u32 speed{};
-        if (direction_supported && ReadField(state, 0, table) && table == image + 0x5630a58 &&
+        if (direction_supported && ReadField(state, 0, table) && table == image + Known().motion &&
             ReadField(state, 0x80, angles) && ReadField(state, 0x90, speed) &&
             (speed & 0x7fffffffu) <= 0x42000000u &&
             std::all_of(angles.begin(), angles.end(),
@@ -1609,13 +1893,13 @@ static void CaptureGoalSources(DropWindow& window, const DropCall& call) {
     window.changes[window.change_count++ % window.changes.size()] = e;
 }
 
-// NHL 20 1.00. The two distance loops advance RSI by 16 and leave their
+// The two distance loops advance RSI by 16 and leave their
 // source addresses live at VRSQRTPS. Never serialize the addresses.
 static void CaptureProjection(DropWindow& window, const CONTEXT& c, u32 site) {
     if (window.captured == window.projections.size()) {
         return;
     }
-    const bool first = site == 0xacb280;
+    const bool first = site == Known().distance_site[0];
     const auto slot = first ? c.Rax : c.Rdi;
     const auto target = first ? c.Rdi : c.Rax;
     const auto parameter = first ? c.Rcx : c.Rdx;
@@ -1624,9 +1908,8 @@ static void CaptureProjection(DropWindow& window, const CONTEXT& c, u32 site) {
     }
     const auto image = base.load();
     static const bool supported = [image] {
-        u64 a{}, b{};
-        return ReadField(image, 0xacb19f, a) && a == 0x854834411879e2c4ULL &&
-               ReadField(image, 0xad0be5, b) && b == 0xf8c5344a1879e2c4ULL;
+        return std::ranges::all_of(Known().distance_code,
+                                   [&](const auto& code) { return HasCode(image, code); });
     }();
     if (!supported) {
         return;
@@ -1661,8 +1944,10 @@ void RecordDrop(const void* context, u32 site, bool root, u32 control, const u32
         call.ticks = UINT32_MAX;
     }
 #if defined(_WIN32)
-    CaptureGoalSources(window, call);
-    if (root && (site == 0xacb280 || site == 0xad0c19) &&
+    if (layout) {
+        CaptureGoalSources(window, call);
+    }
+    if (layout && root && (site == layout->distance_site[0] || site == layout->distance_site[1]) &&
         (call.ticks == 35940 || call.ticks == 35910)) {
         CaptureProjection(window, *static_cast<const CONTEXT*>(context), site);
     }
@@ -1774,7 +2059,7 @@ static void UpdateDrops(u32 match, u32 frame, const Sample& sample) {
     }
 }
 
-static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
+static void CaptureSync(u64 origin, const Layout& l, u32 match, u32 frame, s32 ticks) {
     static u32 last_match{}, attempt{}, previous{}, failures{}, sent{}, events{};
     if (match != last_match) {
         last_match = match;
@@ -1784,7 +2069,7 @@ static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
     const auto tracker = sync_tracker.load();
     u64 table{}, manager{}, sender{}, receiver{};
     u32 count{}, index{};
-    if (!ReadField(tracker, 0, table) || table != origin + SYNC_TABLE ||
+    if (!ReadField(tracker, 0, table) || table != origin + l.sync_table ||
         !ReadField(tracker, 0x18, manager) || !ReadField(manager, 0x88, sender) ||
         !ReadField(manager, 0x90, receiver) || !ReadField(manager, 0x98, count) ||
         !ReadField(sender, 0x3c10, index) || index >= 1280) {
@@ -1795,7 +2080,7 @@ static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
         u64 setting{};
         u32 limit{};
         if (ReadField(receiver, 0x2d0a0, failure) && failure.reason >= 2 &&
-            failure.reason <= 4 && ReadField(origin, 0x600a850, setting) &&
+            failure.reason <= 4 && ReadField(origin, l.sync_limit, setting) &&
             ReadField(setting, 0x34, limit)) {
             const auto& a = failure.reference;
             const auto& b = failure.peer;
@@ -1819,9 +2104,9 @@ static void CaptureSync(u64 origin, u32 match, u32 frame, s32 ticks) {
     SyncRecord record{};
     SyncHistory history{};
     u32 next{}, verify{};
-    if (!ReadField(sender, 0x4420, next) || next >= 3 ||
+    if (!ReadField(sender, l.sync_next, next) || next >= 3 ||
         !ReadField(sender, 0x10 + index * sizeof(record), record) ||
-        !ReadField(sender, 0x3c40 + ((next + 2) % 3) * 0x2a0, history) ||
+        !ReadField(sender, l.sync_history + ((next + 2) % 3) * 0x2a0, history) ||
         !ReadField(sender, 0x3c10, verify) || verify != index) {
         return;
     }
@@ -1863,7 +2148,7 @@ void Frame() {
         return;
     }
     UpdateDrops(match, frame, sample);
-    CaptureSync(origin, match, frame, sample.ticks);
+    CaptureSync(origin, *l, match, frame, sample.ticks);
     // Preserve float bits for exact comparisons and slot order even for absent players.
     std::array<u32, 45> values{};
     u32 mask = 0;

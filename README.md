@@ -9,8 +9,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 CrossCrease NHL 20 brings **NHL 20 (PS4)** to PC through the CrossCrease launcher, with the goal of
 playing it as well as CrossCrease NHL 17, online included.
 
-> **CrossCrease NHL 20 0.2.19** no longer freezes while it prepares its graphics at
-> startup, needs 2.6 GB less memory and adds Unranked to the friends panel.
+> **CrossCrease NHL 20 0.2.20** opens in borderless full screen. Choose **Windowed** under
+> **Display mode** in the launcher if you prefer a window.
 >
 > If Online Versus keeps repeating the opening faceoff, first make sure both
 > players have selected the same **Game Style**. If it still happens, follow
@@ -44,7 +44,7 @@ project or its releases.
 
 | Game | Platform | Title ID | Version |
 | --- | --- | --- | --- |
-| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 |
+| NHL 20 | PS4 | CUSA15447 (Europe) | 1.00 and update 1.20 |
 
 ## Layout
 
@@ -53,7 +53,7 @@ project or its releases.
 | `src/`, `externals/`, `CMakeLists.txt` | The emulator source (shadPS4 plus CrossCrease changes). |
 | `tools/build_windows.ps1` | Builds `build\shadPS4.exe`. |
 | `tools/run_nhl20.ps1`, `tools/run_nhl20_game.ps1`, `tools/run_nhl20_online.ps1` | Start the game offline or connected to a CrossCrease server. |
-| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (`-ComputerPlays`: the computer plays every skater, for test games without pad input), press pad buttons and take screenshots, decrypt executables. |
+| `tools/online_test.ps1`, `tools/control_nhl20.ps1`, `tools/self2elf.py` | Developer tools: start a test player (the computer plays every skater, for test games without pad input; `-NoComputerPlays` gives the pad back, `-BaseOnly` starts 1.00 with an update installed), press pad buttons and take screenshots, decrypt executables. |
 | `devlog.md` | Runtime, emulation and online work log. |
 | `CHANGELOG.md`, `tools/release/VERSION` | Changes per release and the version. |
 
@@ -136,6 +136,22 @@ measures the available relay sites automatically. The server chooses a route
 at matchmaking and keeps it for the match. If no route works, matchmaking
 stops. Allow outbound UDP 32321 and 22000-22127 to the relay sites.
 
+### Direct connections
+
+One-on-one games start on the relay. While the game loads, both runtimes
+measure the direct path to each other. When it works in both directions and
+has lower latency than the relay, the game's packets go straight to the other
+player. Otherwise nothing changes. If the direct path stops during a game, the
+game goes back to the relay. This needs this version on both sides and a server
+that supports it.
+
+The relay hides your IP address from your opponent. A direct connection cannot:
+for the measurement and a direct game, the opponent's program gets your public
+IP address and the game's port. The game does not show it and the runtime does
+not write it to the log, but someone with network tools can see it on their own
+PC. The server's operator can turn direct connections off for everyone. Modes on
+the dedicated game server never connect players directly.
+
 ## Repeated Online Versus faceoffs
 
 **Select the same Game Style on both PCs** before starting another match.
@@ -172,6 +188,10 @@ covers up to 32 reciprocal fallback calls, including relative sites, input and
 output hashes, and MXCSR and x87 controls. Only compare equivalent builds. Clock
 and math samples are asynchronous. Missing matches between hashes do not establish
 desync. Inline replacements and unrelated operations are outside the trace.
+
+F8 works with NHL 20 1.00 and with update 1.20; both players need the same game version. Where the sections below say
+"1.00", the same recording is made on 1.20 (its addresses are in the version table of `src/core/crosscrease_live.cpp`). Any
+other version leaves the match recording off and says so in the log.
 
 ### Expanded F8 reports in 0.2.7
 

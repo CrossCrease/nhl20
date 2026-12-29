@@ -4,9 +4,12 @@
 #include "core/crosscrease_friends.h"
 
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
+#include <optional>
 #include <thread>
+#include "core/net/direct_path.h"
 #include "core/net/relay_policy.h"
 #include <condition_variable>
 #include <map>
@@ -120,6 +123,7 @@ static void MeasureRoutes() {
         primary.store(eu);
         regional.store(na);
         Json samples = {{"op", "relay_samples"}, {"eu", Json::array()}, {"na", Json::array()}};
+        samples["direct"] = 1; // this runtime can measure the direct path (direct_path.h)
         for (int i = 0; i < 5; ++i) {
             samples["eu"].push_back(MeasureRelay(eu));
             if (na) {
@@ -132,9 +136,89 @@ static void MeasureRoutes() {
     }
 }
 
+template <size_t N>
+static bool ReadHex(const Json& value, std::array<u8, N>& out) {
+    if (!value.is_string() || value.get_ref<const std::string&>().size() != 2 * N) {
+        return false;
+    }
+    const auto& text = value.get_ref<const std::string&>();
+    for (size_t i = 0; i < N; ++i) {
+        const char* end = text.data() + 2 * i + 2;
+        if (std::from_chars(end - 2, end, out[i], 16).ptr != end) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The server's answers for the direct path. Anything unexpected means: stay on the relay.
+static Core::Net::Direct::Server DirectServer() {
+    using namespace Core::Net;
+    using namespace std::chrono_literals;
+    Direct::Server server;
+    server.start = []() -> std::optional<Direct::Offer> {
+        const auto reply = Post({{"op", "direct_start"}}, 5s);
+        const Json& b = reply.body;
+        Direct::Offer offer;
+        const auto number = [&](const char* name, u64 most) -> std::optional<u64> {
+            const auto it = b.find(name);
+            if (it == b.end() || !it->is_number_unsigned() || it->get<u64>() > most) {
+                return std::nullopt;
+            }
+            return it->get<u64>();
+        };
+        const auto slot = number("slot", 1);
+        const auto port = number("port", 65535);
+        const auto samples = number("samples", 100);
+        if (reply.status != 200 || !slot || !port || !samples ||
+            !ReadHex(b.value("id", Json{}), offer.id) ||
+            !ReadHex(b.value("key", Json{}), offer.key)) {
+            return std::nullopt;
+        }
+        offer.slot = static_cast<u8>(*slot);
+        offer.probe = {Relay::primary.load(), static_cast<u16>(*port)};
+        offer.samples = static_cast<size_t>(*samples);
+        return offer;
+    };
+    server.peer = []() -> std::optional<Direct::Endpoint> {
+        const auto reply = Post({{"op", "direct_peer"}}, 5s);
+        if (reply.status != 200) {
+            return std::nullopt;
+        }
+        const auto ip = reply.body.find("ip");
+        const auto port = reply.body.find("port");
+        if (ip == reply.body.end() || port == reply.body.end()) {
+            return Direct::Endpoint{}; // the other player is not ready yet
+        }
+        if (!ip->is_number_unsigned() || !port->is_number_unsigned() || ip->get<u64>() == 0 ||
+            ip->get<u64>() > 0xffffffff || port->get<u64>() < 1024 || port->get<u64>() > 65535) {
+            return std::nullopt;
+        }
+        return Direct::Endpoint{ip->get<u32>(), port->get<u16>()};
+    };
+    server.report = [](const std::vector<int>& ms) {
+        for (int i = 0; i < 2; ++i) {
+            const auto reply = Post({{"op", "direct_report"}, {"samples", ms}}, 5s);
+            if (reply.status != 200) {
+                return false;
+            }
+            if (const auto route = reply.body.find("route"); route != reply.body.end()) {
+                return *route == "direct";
+            }
+        }
+        return false;
+    };
+    server.lost = [] { Post({{"op", "direct_lost"}}, 5s); };
+    // A warning: the default log filter shows nothing below it, and support needs these lines.
+    server.log = [](const std::string& line) { LOG_WARNING(Lib_Net, "{}", line); };
+    return server;
+}
+
 void Start() {
     if (Core::Net::Relay::Enabled()) {
         std::thread(MeasureRoutes).detach();
+        // Lives as long as the program: the game's sockets use it.
+        Core::Net::Direct::g_path = new Core::Net::Direct::Path(DirectServer());
     }
     CrossCrease::FriendsPanel::Host host;
     host.game = "nhl20";

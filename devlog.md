@@ -1,5 +1,204 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-28 - The invited player of a co-op HUT Challenge gets out of the match
+
+**Seen** on 1.20 with two clients (computer-played, "First Win", 16-0): the host got all pages after the game, the invited player only the
+background and "Mute". Circle, Options and R1 did nothing, also after the host had left. Only closing the game helped. The result and
+the coins were stored for both.
+
+**Cause:** a mistake in the game's own script, `hutendofgamehub.lua`, line 230:
+`self.mServices.Challenges.GetCurrentFolder().SelectedChallenge`. The menu for HUT Challenges fills that folder. A player who joined by
+invitation was never there, so the folder is nil and the script stops before it builds the page. A server cannot prevent it: the job that
+would choose the game's smaller "guest" page does not fail on any answer of the server (1.00, vaddr `0x159b020`).
+
+**Fix:** `patches/nhl20-hut-coop-end.xml`, a `chunkzip_text` patch on the player's own `boot.big`. Without a picked challenge the script leaves out
+the HUT Challenges tab and goes on. Applied at every start, no change to the program. Same script in 1.00 and 1.20; the records are at
+`0xc93b60` and `0xcb1e30`.
+
+**Checked** outside the game with a Lua 5.1 interpreter and stand-ins for the game's services: the old script stops at line 230 exactly
+without a folder; the new one shows three tabs then, all four with a folder, and is unchanged for Squad Battles, Draft and Online Seasons.
+
+**Checked in the game** on 1.20 with two clients ("Shoot the Puck", 4-0, computer-played): the invited player gets Objectives, Game Stats and End of
+Game, finishes the game and is back in the HUT hub. The host has all four tabs as before, with the challenge and its reward.
+
+**Not checked:** in the game on 1.00. A player who opened another HUT Challenge earlier in the same session still has that one picked, so the
+first tab would show that challenge instead of the host's (read from the script, not seen).
+
+
+
+## 2026-12-27 - Player numbers on the live rink, 1.00 and 1.20
+
+Brought the branch of 2026-12-15 (goals, assists and box score per player) up to date. The reader finds everything by name, so it needs no
+address of its own; what had to be proven for 1.20 is the layout behind the names.
+
+- All 21 names are in the 1.20 program with the same FNV-1 hash (it is what the game looks them up by). Their numbers moved by up to 3 because 1.20 has a
+  few new variables.
+- `Player_SkaterIndex` and `Player_GoalieIndex` are filled by the same code in both (1.00 `0x280f88d`, 1.20 `0x283703d`): 40 player slots, 35 skater and 5 goalie
+  places a side. Found through the accessor objects: the init function (1.20 around `0x466c757`) stores each variable's accessor at a fixed place, and
+  the code that uses the places of both index variables together is the one that hands them out.
+- The array sizes are not in the program; the game reads them from its data. 81, 71 and 11 follow from the places above.
+- Names of whole teams need the fix of issue 2 (names were looked up too early in a match). A missing name is now also looked up again
+  for players with a point.
+
+**Checked in the game on 1.20 and 1.00, 2026-12-27** (Play Now, CPU v CPU), against the player tables of the pause menu. 1.20 after the first period, Pittsburgh 1 at Nashville 2: 24 of
+36 skaters are on the tables' first page, 12 a team, and all agree in time played, goals, assists, plus/minus, shots, penalty minutes, hits and faceoffs won and taken. 1.00, one team's 12: the same.
+Over all players, shots, hits, blocked shots, faceoffs and passes add up to the team statistics, and each goalie's shots and goals against to the other team's shots and score. Giveaways and
+takeaways are in no table of the pause menu, so they are not compared. The longest report was 18,361 bytes; the server takes 32,768.
+
+**Found there and fixed:** while a match loads (clock 0:00), the game holds other teams' players with zeros, first placeholders, then a mix with the real ones. They were sent as a box score
+for about 75 s. Now nothing is sent before somebody has played a second. Checked with
+two matches in one session: no rows while the second one loaded, then St. Louis and the Islanders with every name from the first seconds of play.
+
+## 2026-12-27 - Game update 1.20 next to 1.00
+
+Goal: everything in the runtime that is tied to a place in the 1.00 program also works on the last update
+(CUSA15447 01.20, build 3796729), with 1.00 unchanged.
+
+**How the version is chosen.** `src/core/nhl20_version.h` lists the known versions and compares them with the running game's
+APP_VER. Tables in `crosscrease_live.cpp` (live rink, F8 match recording) and `cpu_patches.cpp` (heading trace) have one
+column or row per version. An unknown version switches those parts off, with a log line. XML patches carry one `Metadata`
+block per version, as the patch loader already picks them by APP_VER.
+
+**How the addresses were found.** For each 1.00 address the instructions that use it were taken from the 1.00
+program, with the operands masked, and searched in the 1.20 program. An address counts when the match is unique and all users
+agree. The bytes at every code address were then read from both programs and compared with the tables.
+
+**What is not a plain move.**
+
+- The sync sender keeps a copy of the first history record in front of the three in 1.20: history 0x3c40 -> 0x3ee0, next
+  index 0x4420 -> 0x46c0.
+- One heading trace site has another field offset (0x182c -> 0x184c). Fields of the player object from about 0x2f1 on moved by
+  0x1c or 0x20; the ones the runtime reads (0x30, 0x78) did not.
+- Numbers inside a patch's value can change too (stack offsets, property numbers), not only its address. `patches/README.md` has the
+  check.
+
+**Nothing tied to the version:** the reciprocal replacement (it finds its instructions itself), the friends panel, the microphone key and voice.
+
+### Checked in the game, 2026-12-27
+
+One muted client, Precise readbacks, CPU v CPU in Play Now, build v0.2.19-45-g6103001e (this change together with the branches for issues 1 and 2 and
+the player numbers), RTX 5090. 1.20 = build 3796729.
+
+| Version | Setting | Scene size in the log | Counter in play | Game clock |
+| --- | --- | --- | --- | --- |
+| 1.20 | 720p, 60 | 1280x720 | 60 | 5 s per second |
+| 1.20 | 900p, 60 | 1600x900 | 60 | 5 s per second |
+| 1.20 | 1080p, 120 | 1920x1080 | 120 | 5 s per second |
+| 1.20 | 1440p, 120 | 2560x1440 | 120 | 5 s per second |
+| 1.00 | 900p, 120 | 1600x900 | 120 | 5 s per second |
+
+5 s per second is right for 4 minute periods, so 120 fps does not speed the game up; skater speeds are the same too (95 % below 7-8 m/s).
+On 1.20 the menus and cutscenes run at 30 with the 60 fps setting. With 120 the menus run at 120 in both versions; the pause menu showed about 60 on 1.00 at 120 and on 1.20 at 60.
+
+- Live rink on 1.20 against the screen: puck, skaters, goalies, clock, score, goals, delayed penalty, pulled goalie, penalty box and power play
+  time agree, and all team statistics agree with the pause menu.
+- F3 opens and closes the friends panel in both. The test server had no ID service, so friends themselves were not tested.
+- NHL 20 has no microphone key (that is an NHL 17 feature).
+- Two clients in one match on 1.20: see below. F8 recording: see below.
+
+### Two clients in one match on 1.20, 2026-12-27
+
+Played by the online test session (lab "allmodes"), not by the author of this change. Both clients ran build v0.2.19-45-g6103001e,
+which contains this change; every status line of both logs says that build, app 01.20 and readbacks 2. Same PC, the computer played every skater. Local time:
+
+| Time | Match | Result |
+| --- | --- | --- |
+| 09:17 to 09:23 | Threes Circuit, two friends against the computer, complete | 4-0, in step to the last frame |
+| 09:34 to 09:35 | Online Versus, two friends against the computer | in step until the host quit on purpose |
+| 09:39 to 09:42 | Unranked Online Shootout, one against one, complete | 1-0, both reports accepted |
+
+- Read afterwards from the logs: build, version, start and end of each match, a report from both clients for the two complete ones. "In step" is what that session saw on the
+  two screens and wrote down. The log keeps only checksums of the reports, so they could not be compared again.
+- A full-length Competitive match and a Drop-In match were played on 1.20 the same day, but on builds without this change (e76d8d89, decdf0e1). They say nothing about the
+  heading trace, which this change puts into the 1.20 program.
+- Not seen with this change: a match of three full periods between two clients, and two PCs with different processors on 1.20.
+
+### F8 match recording on 1.20, 2026-12-27
+
+One client, Play Now, CPU v CPU, 900p at 60 fps, readbacks 2, build v0.2.19-50-gf54558a4 (this change with the open branches for the live rink,
+player numbers and two small fixes; the recording code is the same as here). F8 pressed at the main menu, before the match.
+
+- The notice appears, the start program's event is set, and the log begins with `CCD1 BEGIN ... CUSA15447 01.20`.
+- It records from the opening faceoff and ends by itself at its limits (7,200 frames, 8,192 math lines); the match goes on at 60 fps.
+- Every line is readable with the patterns of `FaceoffReport.cs`: clock 507, math 8,192, frames 7,200, puck drop 2,731, projections 770, goal area 306, heading 28,
+  destination 28. Its own `Session` code makes the report of this log with nothing left out (`partialLog` not set) and with game version 01.20.
+- Reciprocals in the report: 2,522 found, 2,260 table, 262 traps, 0 missed, 0 differences in the native sample.
+- Compared with the live rink's own reader over the whole recording (about 1,800 places of the puck): the clock agrees within one step (30), and every
+  place has a recorded frame within 60 ms that is at most 7 cm away. The recording writes a frame about 20 to 40 ms after the live rink reads it, so
+  comparing at exactly the same time shows a fast puck up to 2 m apart. That is timing, not a wrong value.
+- **Not seen on 1.20:** network packets (`CCD2 N`) and the native sync comparison (`CCD3 S`, `CCD3 E`). The game has them only in a match against another console,
+  so they were empty here. Their addresses were found and checked in the program only. The report's window with Yes and Save was not clicked through.
+
+**Yellow labels at the bottom edge on 1.20 are the game's own.** "show, warn, h/warn, drop, h/drop, comp, h/comp" stand below the scoreboard, dim in play and bright in
+replays, at every resolution. The update's scoreboard movie (`score_clock` in `overlays_20.big`) has seven test buttons on its stage, `mBtn1` to `mBtn7`; the 1.00 movie has none, and
+1.00 shows the same black band without labels. No patch of ours touches it. How a console shows it is unknown.
+
+## 2026-12-27 - Live rink: penalty lengths and names (issue 2)
+
+**Lengths: NHL 20 was affected.** The list in `ReadPenalties` came from NHL 17 and had never been checked here. The NHL 20 code that adds
+a player's penalty minutes (1.00 `0x118390`, table at `0x4b3b690`; 1.20 `0x118aa0`, table at `0x4b7c8f0`) says: 1 = 2 minutes, 2 = 4, 4 and 8 = 5,
+0x10, 0x20 and 0x40 = 10, 0x80 = 0. So 2 is the double minor, not the major, and 4 the major, not a misconduct. Both versions have the same table.
+
+**Names.** The reader looked the names up once, at a moment when the game can still hold the players of the match before, and then waited a
+minute. Now it searches again as soon as the list of players changes (at most every 5 s), and when none or a penalized player's name was not found.
+
+**Checked in the game on 1.20, 2026-12-27.** Two matches with different teams in one session. First match: Letang, number 58, tripping, 2 minutes, with his name in the
+first report; 119 s in the box at 1:51 and 1:24 on the scoreboard at 1:16; 2:00 in the game's box score. Second match, other teams: the new players' names from the first report
+of the match, then Haula, number 56, slashing, 2 minutes, with his name in the first report. On 1.00 one match: Josi, number 59, hooking, 2 minutes. No double minor or
+major came up, so those lengths rest on the program's table.
+
+## 2026-12-27 - Club logos the game draws itself (issue 1): NHL 20 is affected, fixed
+
+- **Seen on 1.20** (club match, three clients on one PC, played by another test session): no club logo for two players, white and yellow
+  blocks for the third, in the dressing room and in the score bar.
+- **Where:** when a match is found the game draws both clubs' logos and writes them to its temporary data,
+  `nhl/ui/kettle_assets/teamlogos/{extrasmall,medium,mediumglossy,smallglossy}/t20000.gnf` and `t20001.gnf`, 65,792 bytes each. The headers were
+  right, the pictures all zero on two clients and leftover memory on the third.
+- **Cause, as in NHL 17:** the graphics card writes the logo into a tiled storage image and the CPU reads it from memory. The runtime read back
+  only linear images and tiled ones up to 8 pixels wide.
+- **Fix:** tiled storage images in write-back (onion) memory are read back too. Games put textures there that the CPU reads; textures only the
+  graphics card uses are in garlic memory. Found with the memory type the game asked for, looked up once per image.
+- `sceAppContentTemporaryDataFormat` did nothing; now it empties the temporary data of the game, which NHL 20 asks for at every start. Broken
+  logos of an earlier session do not survive.
+
+**Checked in the game on 1.20**, build v0.2.19-50-gf54558a4 (this change with other open branches), Precise readbacks:
+- Club playoffs game 3v3, three clients: both logos beside the club names in the dressing room on all three, and in the score bar. All files have
+  content, and a club's logo is the same file on every client whose files were still there to compare. "removed 3 entries, 0 failed".
+- Only two images are read back per match, 64x64 (the two logos, compressed in blocks of 4x4). In a Play Now match none.
+- 60 fps in play on all three clients, 30 in menus and intros as before.
+- The pictures were looked at afterwards by the author; the match itself was played by the other session.
+- **Not seen:** this on 1.00, and a club with a more detailed logo (both test clubs have the same plain letter in their own colour).
+
+## 2026-12-27 - Direct connection for one-on-one games when it is faster than the relay
+
+`src/core/net/direct_path.*`, hooked into the game's UDP send and receive in `guest_net.cpp`; the requests to the server are
+in `crosscrease_friends.cpp`. The game always sends to its relay address and always sees packets from that address. Below it,
+the runtime measures the path to the other player from the game's own socket (12 signed probes, 100 ms apart, after the path
+answered once), reports to the server, and moves the game's packets to the direct path when the server says it is better.
+
+- Source: runtime network captures of 15 NHL 20 1.00 matches (2026-12-10 to 12-14). One unconnected UDP socket carries the
+  match, it is open long before the match, and the longest pause in sending was 0.71 s.
+- Signed: HMAC-SHA256 with a one-time secret per match; packets from other addresses or with a wrong secret are dropped.
+- Back to the relay for the rest of the game after 2.5 s without a signed packet; the other player is told over the relay.
+- Not started without `CROSSCREASE_NHL20_RELAY_ONLY`, for modes on the dedicated game server, or with an older server.
+- Receiving skips datagrams that are not for the game (at most 64 in one call) instead of reporting "nothing there" after
+  each one.
+- Addresses are never logged.
+- The route lines ("One-on-one game: ...") are written as warnings: the default filter `*:warning` hid them at info
+  level, so a player's report could not show which way a game was connected.
+
+Checks: `shadps4_net_test` did not link on main (`Desync::Datagram` missing since the desync diagnostics); a stub fixes it.
+61 older tests and 7 new ones over real UDP pass (direct, relay, no offer, one direction blocked, direct path stops, strangers).
+
+Played on 01.20 (build 3796729) with two local clients, the computer playing both sides, and simulated delays:
+- Direct 12 ms against 62 ms over the relay (round trips): direct. A full Online Versus game; the direct path was broken on
+  purpose in the 2nd period and the game went on over the relay to the end, 1-3 on both sides. Online Shootout the same way.
+- Relay faster (14 against 83 ms), one direction blocked, or the opponent on an older runtime: relay from the start.
+- NHL Threes Online: game server, no direct attempt.
+- When the path breaks, the picture stands still for about 2.5 s, then the game continues by itself.
+- The log has one line per decision and no address of the opponent.
+Not seen: a full-length game direct to the final whistle, and two real home networks.
+
 ## 2026-12-27 - Borderless full screen by default
 
 The start program had no display option, so every player got the 1280x720 window of the default config. It now takes
@@ -946,6 +1145,103 @@ bounds the approximation error. It does not guarantee identical bits across CPUs
   returned to the opening faceoff at 19:58 and showed Lost Connection. The diagnostic change is
   absent from source and the tester executable. This shows that these paths can split the match.
   A Zen 3 fingerprint, real Zen 3 versus Zen 5 full match, and CUSA15439 coverage remain unverified.
+
+## 2026-12-15 - individual scoring (1.00)
+
+Compared the 81 signed integers in Player_GoalsScored and Player_GoalsAssisted with
+Team_Score in the offline named-variable recording (watch_vars.py, 20.07 and 90.31 s, home 0 to 2, slots 4 and 16 scored, slot 14 assisted on both).
+Indices here are absolute, starting at 1. Reject a snapshot when team totals disagree.
+The recordings establish counter changes only. Online reporting, player names and Action
+Tracker video export still need verification. No video is present in the position stream.
+
+In the 1.00 test profile, user/temp/<title ID>/replayPS4 contains Audio.replay and
+RenderLowFidelity.replay. The offline CrossCrease inspector found 13783 complete render
+records and 2 undecodable markers. Records start on 512-byte boundaries with RPLY,
+an LZ4 frame and YLPR. Decoded records include SkaterHome_ and SkaterAway_ tables.
+No decoded record started with a recognized MP4, WebM, RIFF or Ogg header. This is
+evidence of game state, not a verified way to export video. Keep raw files local.
+
+### 2026-12-15 - scoring verified in Play Now 1.00
+
+CPU vs CPU, McCann (19), Malkin and Crosby, first period 18:56 (34080 ticks). The scorer and time matched the on-screen
+Action Tracker. The assist names came from the live player arrays. Path to replay:
+Pause > Game Stats > Action Tracker. Select the goal and press Cross.
+Captured the rendered game client area with PrintWindow, flags 3, at 1280x720. Cropped
+the video panel only. The runtime dump went through the title's server parser, snapshot,
+website cleaner, recorder and score correction. The stored scorer matched. Both Chromium
+and the Windows launcher played the reviewed silent clip through the local video endpoint.
+This does not test online transport or automatic Action Tracker selection.
+
+## 2026-12-15 - individual box score, Play Now 1.00
+
+Read Player_SkaterIndex or Player_GoalieIndex from each of the 80 player slots.
+Add one to a valid index to access the 71-entry Skater or 11-entry Goalie
+array. Each side occupies 35 skater and five goalie indices. A negative index
+has no record. Player_PlayedSeconds and Player_PenaltyMin use player slots.
+The new runtime produced 36 skaters and two goalies. Verified the full rows
+through the game server parser, snapshot, website cleaner and replay encoder.
+In vars20b shots summed to 17 and 17, faceoffs won to 7 and 10,
+plus/minus to +10 and -10. Two skaters had two penalty minutes apiece
+against 240 seconds for their team. A separate run gave Gaudreau one goal
+at 17:54 with Brodie and Giordano assisting. Verified the Action Tracker
+screen, positive plus/minus and two goalie rows. No online test.
+
+The Action Tracker clip still requires the game to display the event. No
+automatic background renderer or automatic public client upload is enabled.
+
+## 2026-12-15 - automatic local goal scene extraction, PS4 1.00
+
+The replayPS4 RenderLowFidelity file contains LZ4 frames bracketed by RPLY
+and YLPR. In decoded skater keyframes, the little-endian double at byte 6
+is time in seconds. The MD@ model label ending in -Puck has XYZ floats 47
+bytes after the beginning of that label. Compare X and Z in metres against
+report decimetres using the approach to the net. The local research reader
+checks the clock against a 30 Hz count across the entire scene. The raw
+records are session data. They stay out of public archives and releases.
+
+CUSA15447, offline report individual20. The 17:54 goal aligned at 142.347 s,
+with 14 of 16 approach samples within 65 cm. An older 3:08 goal matched
+with 15 samples. That file held no unique match for the three earlier report
+events. Neighboring keyframe intervals contained 12 and 8 records despite
+equal durations, so check the entire window before rejecting it.
+
+An isolated second offline instance with the same teams had different
+identifiers for all 135 common model names on its first keyframe. Its
+Action Tracker read megabytes for an older event. A test substituting
+records with adjusted times and model labels in the disposable receiver
+failed on playback. Its simulation thread logged an access violation.
+The record sizes, event metadata and session references differed. No
+single cause is established. Never load a foreign scene into a live match.
+
+## 2026-12-15 - replay model and pose mapping, PS4 1.00
+
+Offline inspection of RenderLowFidelity records found a row directory at
+the offset in the last four decoded bytes. Variable-length sizes describe
+the rows. Changes use literal bytes and skip/copy runs against a keyframe.
+Model labels have a session-dependent prefix. Match the suffix to the
+receiving model and its exact XYZ to field 8 of a numbered pose (zero-based).
+Retain receiver object references. Pose fields 10 and 11 are a count and
+a variable array with a two-byte header and 18 bytes per entry. Players
+also have a 48-byte field 12. The field meanings are still under study.
+
+CUSA15447, Pittsburgh at Calgary. At the 17:54 goal the visiting goalie
+used pose row 476 in one session and 480 in another. The first transfer
+left four receiver entries instead of eight source entries and retained
+the receiver trailer. A distorted goalie was visible in the native replay
+window. Causality remains unproven. Transferring fields 3 through the end
+together preserved those fields for 16 actors over 120 frames across the
+two sessions in a decode/encode check. The native tracker can retain the
+original compressed frames after the backing file changes. A clean
+original replay is not evidence that a replacement played correctly.
+Keep the experiment isolated from clients and production.
+
+In a fresh test on the 17:58 shot, comparing the original compressed
+frames with those cached by the native game confirmed that changing the
+file did not immediately change playback. After eviction, the game read
+replacement data and stopped advancing. The isolated receiver was closed.
+Decoded keyframes 1319, 1329, 1339, 1349 and 1359 grew by 37, 128, 149,
+240 and 202 bytes despite fitting the compressed slots. Reject growth
+pending verification of the reader's actual allocation and index.
 
 ## 2026-12-14 — Input lag: measured and reduced (branch `input-latency`)
 

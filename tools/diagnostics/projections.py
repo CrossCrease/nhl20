@@ -1,11 +1,12 @@
-"""Verify NHL 20 1.00 F8 projection samples against the recorded VRSQRTPS input."""
+"""Verify NHL 20 F8 projection samples against the recorded VRSQRTPS input."""
 from collections import defaultdict
 import math
 import struct
 
 from native_sync import as_float, round32
 
-SITES = (0x80acb280, 0x80ad0c19)
+# The two squared-distance VRSQRTPS instructions, by game version.
+SITES = {"01.00": (0x80acb280, 0x80ad0c19), "01.20": (0x80ad9930, 0x80adf2c9)}
 TICKS = (35940, 35910)
 
 
@@ -64,7 +65,7 @@ def read_projections(doc, windows, label):
         by_site = defaultdict(list)
         for ordinal, call in enumerate(calls, evicted+1):
             site, control, tick = call[:3]
-            if site not in SITES or tick not in TICKS:
+            if site not in SITES.get(doc.get("gameVersion", "01.00"), ()) or tick not in TICKS:
                 continue
             by_site[tick, site].append((ordinal, control, call[3:7]))
         for (tick, site), rows in by_site.items():
