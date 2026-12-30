@@ -36,8 +36,8 @@ and the offline modes have another one. It is always on (`patches\nhl20-*.xml` a
 
 **Every player of a match needs it**, also when nobody is a goalie, because each game computes the match itself. So it is
 for 1.20 only: the released runtimes for 1.00 (up to 0.2.20) do not have it, and with one of them in the match the games
-would not agree. It has to be in the first runtime that players get for 1.20. Seen in the game: 3-on-3 Drop-In on 1.20. Not
-seen: 6-on-6, and a club game with a human goalie. Evidence: `devlog.md`, "Goalies in World of CHEL".
+would not agree. It has to be in the first runtime that players get for 1.20. Seen in the game: 3-on-3 and
+6-on-6 Drop-In on 1.20. Online Versus, HUT and Online Shootout play as before with it. Not seen: a club game with a human goalie. Evidence: `devlog.md`, "Goalies in World of CHEL".
 
 ## `resolution/` — render resolution option
 
