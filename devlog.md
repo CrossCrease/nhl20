@@ -10,7 +10,24 @@ The Pro-Am patch changes the code at the end of every match, so it needs matches
 the same on both, back in the hub with the right record. Then a second search found a match, one player left in the first period: win for the other, both
 back in the hub.
 
-**Not checked yet:** HUT, Online Shootout, an offline game right after an online match.
+**HUT, Online Seasons**, on 2026-12-30: 3-0, played to its end in step. Both had the same five pages (coins, season, objectives, statistics, end of game), the
+right coins, one contract game less for the 20 players of each line-up, and the new season record in the menu.
+
+**Offline right after that online match**, in the same session: a solo HUT Challenge on one client (21-0, "Challenge completed", coins once, back on the Challenge
+page) and a Play Now game on the other (16-1, back in the main menu). The place where the Pro-Am patch looks for the online match keeps an old value
+then; it did no harm.
+
+**HUT Challenge with a friend**, 7-1 to its end: the invited player had just started the game and joined from the main menu, so no Challenge was picked there.
+That player got objectives, statistics and the end page, the host those and the Challenge page, and both left the match normally. So the Pro-Am patch and the
+end page patch, which act at the same moment, work together. Coins once for each, contracts only from the host's line-up.
+
+**Online Shootout**, 2-1 after five shots each: result once and the same on both, own rating changed, end page, back in the hub with the right record.
+
+**Not part of this test:** the end of a Threes Online, Online Team Play or club match with the Pro-Am patch. 1.00 has no block for these patches.
+
+**For test tools:** the computer also takes the shots of a shootout (`computer plays` patch). The game clock stands there, so a tool has to watch the simulation
+tick to see when a shot runs. One HUT match before these had lost its connection at the first faceoff while four games together ran at 11 FPS. It counts as not
+tested, and the same match on the free PC was the 3-0 above.
 
 ## 2026-12-28 - World of CHEL classes of the update
 
