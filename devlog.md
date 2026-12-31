@@ -1,5 +1,24 @@
 # CrossCrease NHL 20 devlog
 
+## 2026-12-31 - The end of a Threes Online and a club match with the Pro-Am patch
+
+1.20, runtime 67e0570e, every patch file loaded by a normal start, computer-played, 60 FPS, all games in step.
+
+**Threes Online**, two clients: 5-2 to its end. Result once and right for both, rating changed for both, the end page and the statistics page the same on
+both, back in the Threes hub with the right records. A second search found a match at once.
+
+**Club match**, 3-on-3 Online Seasons, three clients (two in one club, one of them the goalie): 7-1 to its end. Result once for each club, season points and
+club record right, rating changed for all three, experience for players and clubs. All three had the same pages (season progress, player progression, club
+progression, player summary, end of game) and were back in the season hub with the new record. A second one, 3-2 after 15 minutes of overtime, ended
+the same way, with one point for the overtime loss.
+
+So the Pro-Am patch does no harm at the end of these matches. The human goalie sat on the bench in that club match: that came from the goalie patch of
+PR 11, which is corrected there.
+
+**A fault that has nothing to do with the patches** (the same without the Pro-Am patch): on the line-up page of Threes Online, one player leaves and the other
+goes back about 15 seconds later. The window "Failed to retrieve data; please try again later" then opens again and again, and only closing the game
+helps. Open.
+
 ## 2026-12-29 - The World of CHEL patches in other modes
 
 The Pro-Am patch changes the code at the end of every match, so it needs matches of other modes. Two clients on 1.20, computer-played, runtime
@@ -23,7 +42,8 @@ end page patch, which act at the same moment, work together. Coins once for each
 
 **Online Shootout**, 2-1 after five shots each: result once and the same on both, own rating changed, end page, back in the hub with the right record.
 
-**Not part of this test:** the end of a Threes Online, Online Team Play or club match with the Pro-Am patch. 1.00 has no block for these patches.
+**Not part of this test:** the end of an Online Team Play match with the Pro-Am patch (Threes Online and a club match: see 2026-12-31). 1.00 has no
+block for these patches.
 
 **For test tools:** the computer also takes the shots of a shootout (`computer plays` patch). The game clock stands there, so a tool has to watch the simulation
 tick to see when a shot runs. One HUT match before these had lost its connection at the first faceoff while four games together ran at 11 FPS. It counts as not
