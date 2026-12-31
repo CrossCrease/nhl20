@@ -1,21 +1,26 @@
 <?xml version="1.0"?>
-<!-- CrossCrease NHL 20: a player who is the goalie in World of CHEL stands in the net.
-     The game puts the player into the record of the backup goalie, so the computer goalie started and the player
-     sat on the bench. The line-up builder now takes the backup's record first: four offsets, two for the normal
-     goalie line, two for the 3-on-3 one. Only World of CHEL line-ups go through this builder.
+<!-- CrossCrease NHL 20: a player who is the goalie in World of CHEL Drop-In stands in the net.
+     In Drop-In the game builds the line-up twice: first for the two visible teams (500 and 501), then for the template teams
+     the players come from (386 to 389). It takes the lines from the first and the players from the second. The two goalies
+     stand in the other order there, so the number of the starting goalie meant the backup: a computer goalie played and
+     the player sat on the bench. With this patch the first build gives the two goalies the other place. A club game has
+     one build with the same team as visible team and template, and keeps the game's own order.
+     The setup before the builder says which case it is: visible and template team of the home side at builder - 0x98 and
+     - 0x94, of the away side at - 0x90 and - 0x8c. The team of a record is at +0x174. Only World of CHEL line-ups go through
+     this builder.
      Every player of a match needs this patch: each game computes the match itself. So it is for 1.20 only, which no
      released runtime without it supports; released runtimes for 1.00 do not have it.
-     Addresses are ELF virtual address + 0x400000. How it was found: devlog.md, "Goalies in World of CHEL". -->
+     Addresses are ELF virtual address + 0x400000. How it was found: devlog.md, "The goalie patch in club games". -->
 <Patch>
   <TitleID><ID>CUSA15447</ID></TitleID>
-  <Metadata Title="NHL 20" Name="CrossCrease: World of CHEL goalies (1.20)" Author="CrossCrease" PatchVer="1.0" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
+  <Metadata Title="NHL 20" Name="CrossCrease: World of CHEL goalies (1.20)" Author="CrossCrease" PatchVer="1.1" AppVer="01.20" AppElf="eboot.bin" isEnabled="true">
     <PatchList>
-      <!-- vaddr 0x1429f6c, 0x1429f76: Goalies: g1 (+0x28) and g2 (+0x2c) change places. -->
-      <Line Type="bytes" Address="0x01829f6c" Value="2C"/>
-      <Line Type="bytes" Address="0x01829f76" Value="28"/>
-      <!-- vaddr 0x1429ffe, 0x142a00f: ThreeOnThreeGoaliesLine: three_g1 (+0x180) and three_g2 (+0x184). -->
-      <Line Type="bytes" Address="0x01829ffe" Value="84"/>
-      <Line Type="bytes" Address="0x0182a00f" Value="80"/>
+      <!-- vaddr 0x1429f63: Goalies. Calls the shared part below; behind it, at 0x1429f74, the choice: team of the record is
+           neither template team: place ^= 1. -->
+      <Line Type="bytes" Address="0x01829f63" Value="4531C0488D35F01D9403E89B000000EB1D3B876CFFFFFF740B3B8774FFFFFF740383F2014C89EFE981530100CCCC"/>
+      <!-- vaddr 0x1429ff5: ThreeOnThreeGoaliesLine, the same. At 0x142a00d the shared part: the record with g1 (+0x28, three_g1
+           +0x180) gets place 0, the one with g2 (+0x2c, three_g2 +0x184) place 1, as in the original. -->
+      <Line Type="bytes" Address="0x01829ff5" Value="41B858010000488D35EF138D03E8060000004C8B55B8EB33488B45C0488B00428B540028FFCA740A428B54002C83FA0175168B80740100008B4DD4488B7D00488B7F98E937FFFFFFC3CCCC"/>
     </PatchList>
   </Metadata>
 </Patch>
