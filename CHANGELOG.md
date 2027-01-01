@@ -8,6 +8,14 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **F3 panel: invite settings, Do not disturb and invites to players who are not friends.** The CrossCreaseNet friends
+  panel is updated from 0.2.0 to 6beeee1. Your ID has two new switches: "Players who are not my friends can invite me"
+  (on by default) and "Do not disturb", which stops every invite to play, from friends too. A player in Do not disturb
+  has a red status dot and "Do not disturb" in front of their status, and players who try to invite them are told why.
+  VS now shows on every online NHL 20 player on the same game version, friend or not, in the player list, the search and
+  chats. An invite from a player who is not a friend says so and has Block next to Accept and Decline. Do not disturb
+  needs the ID service with `dnd`; until it is live that switch is not shown.
+
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 
