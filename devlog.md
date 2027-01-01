@@ -1,5 +1,11 @@
 # CrossCrease NHL 20 devlog
 
+## 2027-01-01 - Release 0.2.21: friends panel
+
+Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone online. Cut from 0.2.20 plus the panel, like 0.2.20, and merged back into `main`; the merged `main` builds. Checked from the unpacked package, muted, against a local sign-in server and ID service:
+start, window title, ID link, friends list, chat with times, sending, Escape and the Your ID page. The published downloads match their checksums.
+Not checked: the main menus and a match (the clean test profile stopped at the licence page), the update through the launcher.
+
 ## 2026-12-29 - Release 0.2.20: borderless full screen
 
 The version on `main` was not used: work that came after the display change (update 1.20, direct connections, club logos, live rink statistics, HUT Challenge fix) is still unreleased. The release
