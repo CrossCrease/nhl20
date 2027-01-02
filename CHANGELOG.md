@@ -8,6 +8,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+## 0.2.22 — Website codes in the F3 friends panel
+
+- Press **F3**, select the person icon and choose **Make website code**. Use the code once within five minutes to sign in on crosscrease.com and comment on NHL 27 rosters.
+- The friends list and the Join CrossCreaseNet card now show **NHL 24 (ICEHOUSE)**. Both changes use the shared CrossCreaseNet panel at 30c4e98.
+
 ## 0.2.21 - Do not disturb, invites to everyone online, and times in the friends chat
 
 - **F3 panel: times in the chats.** Every message shows when it was sent: the time today, "Yesterday" and the time, and the date for older messages.
