@@ -1,5 +1,12 @@
 # CrossCrease NHL 20 devlog
 
+## 2027-01-02 - Shared F3 website codes
+
+The panel now requests a one-use website code from the ID service, separate
+from the ten-minute PC code. Compiled the NHL 20 main host and panel 30c4e98
+with the Windows release build settings. No title-specific handler or game
+server change. The new button still needs a check in a running NHL 20 client.
+
 ## 2027-01-01 - Release 0.2.21: friends panel
 
 Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone online. Cut from 0.2.20 plus the panel, like 0.2.20, and merged back into `main`; the merged `main` builds. Checked from the unpacked package, muted, against a local sign-in server and ID service:
