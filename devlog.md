@@ -1,5 +1,12 @@
 # CrossCrease NHL 20 devlog
 
+## 2027-01-02 - 15-minute website codes prepared for the next release
+
+On the separate website-code-15m branch, shared panel 903ff7b caps the display
+at 15 minutes and uses the ID service deadline when shorter. Compiled its C++
+source with the NHL 20 Windows release flags. No new in-game release or
+service deployment in this step. The current public code lifetime is five minutes.
+
 ## 2027-01-02 - CrossCrease NHL 20 0.2.22 with F3 website codes
 
 Tag v0.2.22 at a4c1aad4 uses shared panel 30c4e98. Cut from v0.2.21 to keep the 1.20, networking, rink and HUT changes on main out of this release.
