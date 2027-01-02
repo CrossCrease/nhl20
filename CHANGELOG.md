@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- World of CHEL Drop-In on update 1.20: a player who chooses the goalie stands in the net. Before, the player sat on the bench and a
+  computer goalie played.
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 

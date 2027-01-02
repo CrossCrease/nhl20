@@ -27,6 +27,21 @@ It is a `chunkzip_text` patch: it replaces text of the same length in one record
 developer comment is emptied. If a line no longer fits a game file, the log says "File patch ..." and the game
 runs with its own script.
 
+## `nhl20-world-of-chel-goalies.xml` — goalies in World of CHEL (1.20 only)
+
+A player who chooses the goalie in Drop-In sat on the bench. The game builds that line-up twice, for the two visible teams and
+for the template teams the players come from, and takes the lines from the first and the players from the second. The two
+goalies stand in the other order there, so the backup started, for computer sides too. With this patch the first build
+gives the two goalies the other place. A club game has one build and keeps the game's own order. The changed function
+builds World of CHEL line-ups only; Versus, HUT and the offline modes have another one. It is always on
+(`patches\nhl20-*.xml` are part of every package and start).
+
+**Every player of a match needs it**, also when nobody is a goalie, because each game computes the match itself. So it is
+for 1.20 only: the released runtimes for 1.00 (up to 0.2.20) do not have it, and with one of them in the match the games
+would not agree. It has to be in the first runtime that players get for 1.20. Seen in the game on
+1.20: 3-on-3 and 6-on-6 Drop-In, and a 3-on-3 club match. Online Versus, HUT and Online Shootout play as before with it.
+Evidence: `devlog.md`, "The goalie patch in club games" and "Goalies in World of CHEL".
+
 ## `resolution/` — render resolution option
 
 NHL 20 draws its game scene at **1600x900** on a base PS4 and scales it to a **1920x1080** picture.

@@ -47,6 +47,42 @@ Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone onlin
 start, window title, ID link, friends list, chat with times, sending, Escape and the Your ID page. The published downloads match their checksums.
 Not checked: the main menus and a match (the clean test profile stopped at the licence page), the update through the launcher.
 
+## 2026-12-31 - The goalie patch in club games
+
+**Seen** on 1.20, 3-on-3 with a human goalie, three clients: with version 1.0 of `patches/nhl20-world-of-chel-goalies.xml` the player stood in the net
+in Drop-In but sat on the bench in a club game. Without the patch it is the other way round. So version 1.0 was right for Drop-In and wrong for club games.
+
+**Cause,** from a test patch that only noted what the line-up builder (ELF vaddr `0x14286b0`) reads. The explanation of 2026-12-27, that the
+player gets the backup's record, was wrong: the player has the record of the starting goalie (`g1`) in both modes.
+
+- A club game builds the line-up once, for teams 500 and 501. There the backup is player number 18 and the starting goalie 19.
+- Drop-In builds it twice within a second: for teams 500 and 501, then for the template teams the players come from (386 and 387 here). In the
+  template teams the starting goalie is 18 and the backup 19.
+- What was seen fits only if the game takes the lines from the first build and the players from the second. "19 starts" then means the backup. The place
+  where the two are put together was not looked for.
+- The setup in front of the builder tells the cases apart. Offsets from the builder: visible and template team of the home side `-0x98` and `-0x94`, of
+  the away side `-0x90` and `-0x8c`. In the first build of Drop-In they differ (500 and 386, 501 and 387), in the second and in a club game they are equal.
+
+**Fix:** version 1.1 of the patch changes the place of the two goalies only when the team of the record (+0x174) is neither of the two template teams.
+The two tests (`0x1429f63` for `Goalies`, `0x1429ff5` for `ThreeOnThreeGoaliesLine`) now share one part, so everything fits into the old space. Every player
+of a match needs the same version.
+
+**Did not work,** both in the builder:
+
+- Deciding by its `Eashl` flag (+0x2848): it is 0 in club games as well, so the player stayed on the bench there.
+- Deciding by the team number of the record alone (below 500): right for club games, but in Drop-In it changed the second build, which has no effect.
+
+**Checked** with version 1.1 on 1.20, runtime 67e0570e, all patch files (these and the two of PR 14) loaded by a normal start, three clients,
+computer-played, all games in step:
+
+- 3-on-3 Drop-In, 5-2 to its end: the player stood in the net for 3600 s, 24 of 29 shots saved in the report. Result, rating and experience for all three,
+  back in the Drop-In hub with the new record.
+- 3-on-3 club match (Online Seasons), 4-2 to its end: the player stood in the net for 3600 s, 24 of 26 shots saved, and the player summary shows it. Season
+  points, club record, rating and experience right for all three, back in the season hub.
+- Without the patch: on the bench in Drop-In, in the net in the club game, at home and away.
+
+Not checked: 6-on-6 with version 1.1 (it was played with version 1.0, which has the same effect in Drop-In), and a human goalie on both sides.
+
 ## 2026-12-29 - Release 0.2.20: borderless full screen
 
 The version on `main` was not used: work that came after the display change (update 1.20, direct connections, club logos, live rink statistics, HUT Challenge fix) is still unreleased. The release
@@ -2036,3 +2072,28 @@ The saved pipelines were compiled on the thread that owns the window (`PipelineC
 Guest memory was committed with the size of a PS4 Pro devkit. `InitialTotalMemory()` uses the normal console size unless Pro or devkit mode is on, 2.6 GB less by size. Measured 14 s into the same offline start (CUSA15447 1.00, idle PC): 11.36 GB before, 8.94 GB now. Log header, device-lost and out-of-memory lines show RAM and commit left.
 
 Reports #105, #106 and #115 to #117 are one PC with the illegal-instruction code 0xc000001d and no log. The build needs AVX2. The start program (`tools/start/CrossCreaseNhl20.cs`, what the launcher runs) and `run_nhl20_online.ps1` now ask Windows and show a message. That this PC lacks AVX2 is inferred.
+
+## 2026-12-27 — Goalies in World of CHEL
+
+A player who chooses the goalie in World of CHEL sat on the bench with a camera that showed the bench; a computer goalie
+stood in the net. Every address is an ELF virtual address, 1.00 first, 1.20 in brackets.
+
+- Each side is built from a team of seven: a starting goalie (first row, flags `g1` and `three_g1`), five skaters and a
+  backup goalie (last row, `g2` and `three_g2`). The player who is the goalie gets the backup's record.
+- 0x1413230 (0x14286b0) builds the line-up. It puts the record with `g1` (+0x28) into the first place of `Goalies` and the
+  one with `g2` (+0x2c) into the second, and the same for `ThreeOnThreeGoaliesLine` with +0x180 and +0x184. The first
+  place starts.
+- Its only caller 0x140f610 is reached in two ways: setups of type 3 with mode `Eashl` (0x12e755d), and the settings field
+  `CustomEASHLOverride` (0x12e7a6d), which Drop-In uses. Other modes build their lines elsewhere (0x1421f60).
+- `patches/nhl20-world-of-chel-goalies.xml` swaps the offsets the two tests read, four bytes, for 1.20
+  only. Released runtimes for 1.00 do not have it, and a match with both would not stay in step. The same bytes in 1.00, in
+  case they are ever needed: 0x1414aec 28 to 2c, 0x1414af6 2c to 28, 0x1414b7e 80 to 84, 0x1414b8f 84 to 80.
+- **Seen on 1.20**, 3-on-3 Drop-In, three clients, all with the change: the goalie player stands in the net with the name
+  tag. The computer played the match to its end (5-3), no step difference between the three games, 25 saves of 28 in the
+  goalie's result.
+- Did not work: a version that changed the order only when the builder's `Eashl` flag (+0x2848) is set. In Drop-In the
+  flag is 0 in all 32 calls, so the goalie sat on the bench again. The setting for the starting lines
+  (`startinglinesinfo_0`) does not change the line-up either.
+- 6-on-6 and a normal start with the patch file were seen later the same week. Not seen: 1.00 (the same code). A match in which
+  only some games have the change would not stay in step.
+- Corrected on 2026-12-31: the player has the record of the starting goalie, and swapping every side was wrong for club games.
