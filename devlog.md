@@ -1,5 +1,25 @@
 # CrossCrease NHL 20 devlog
 
+## 2027-01-02 - CrossCrease NHL 20 0.2.22 with F3 website codes
+
+Tag v0.2.22 at a4c1aad4 uses shared panel 30c4e98. Cut from v0.2.21 to keep the 1.20, networking, rink and HUT changes on main out of this release.
+The first build embedded compiler source paths in the executable. Rebuilt with
+the clang-cl flag "/clang:-ffile-prefix-map=<source root>=." in both C and C++
+Release flags. Checked the ZIP against 0.2.21 for identical file names,
+the public connection settings and absence of local paths and private keys.
+
+Launcher 0.27.0 PackageStore installed 0.2.21, then upgraded it to 0.2.22 with
+the previous version retained. The muted Windows x64 package started on 1.00.
+With test accounts, a local sign-in component and the local ID service, F3 and
+the person icon opened Your CrossCrease ID. Make website code issued a grant
+valid for five minutes. Comment sign-in accepted it once and rejected reuse.
+Hide website code returned to the button. No live comment or match was tested.
+
+The repeated replay checks reached the local wrong-code limit. After the first
+failure aged out, the same packaged client passed the check at 4K. No limits changed.
+
+Runtime ZIP SHA-256 2e97cd929c318ae6c37f4678e95ca10bbd2598d4a7cce1ce0ef59846ce96c1b6.
+
 ## 2027-01-02 - Shared F3 website codes
 
 The panel now requests a one-use website code from the ID service, separate
