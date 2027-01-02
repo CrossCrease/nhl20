@@ -11,7 +11,7 @@
   ],
   "player_owned_requirements": {
     "game": "NHL 20 PS4",
-    "game_version": "1.00",
+    "game_version": "1.00 or 1.20",
     "supported_title_ids": ["CUSA15447"],
     "emulator_features": [
       "SHADPS4_NET_HOST_OVERRIDES_JSON",

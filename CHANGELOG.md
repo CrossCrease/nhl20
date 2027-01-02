@@ -9,6 +9,48 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 ## Unreleased
 
 - **Invitations:** a long message in the Send Invitation window no longer runs over the Send and Cancel buttons, and the hint in the invitation notice is no longer cut off at the right edge. Both windows also fit their text when Windows display scaling is above 100 %.
+- **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
+  game stats and the way back to the menu show as they do for the host.
+
+
+
+- Live rink: goals, assists and the box score of every player (time played, penalty minutes, shots, plus/minus, hits, blocked shots, giveaways,
+  takeaways, faceoffs and passes; for goalies shots and goals against), on 1.00 and 1.20. The website shows them once the server supports it.
+- **Game update 1.20.** The runtime supports NHL 20 with the last update (1.20) next to 1.00: resolution choices, 120 fps, the online
+  connection, the live rink and the F8 match recording. It reads the version from the game and uses the values of that version. With
+  a version it does not know, the live rink and the F8 recording stay off and the log says so.
+- Developer testing: in `tools\online_test.ps1` the computer now plays every skater by default, on 1.00 and 1.20; `-NoComputerPlays` gives the
+  skaters back to the pads. `-BaseOnly` starts 1.00 although the update is installed.
+
+
+- Live rink: a double minor counts 4 minutes and a major 5, as in the game (a double minor was sent as 5 minutes and a major as 10), and
+  the names of penalized players come at once from the second match of a session on.
+
+- **Club logos show again.** In World of CHEL club matches the clubs' logos were missing or broken in the dressing room and the score bar. The game draws
+  them itself, and the runtime did not hand the finished pictures back to it. Old broken ones are cleared when the game starts.
+
+- **Direct connection when it is faster.** In a one-on-one online game, both runtimes measure the direct path to each
+  other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
+  stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
+  opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
+
+## 0.2.22 — Website codes in the F3 friends panel
+
+- Press **F3**, select the person icon and choose **Make website code**. Use the code once within five minutes to sign in on crosscrease.com and comment on NHL 27 rosters.
+- The friends list and the Join CrossCreaseNet card now show **NHL 24 (ICEHOUSE)**. Both changes use the shared CrossCreaseNet panel at 30c4e98.
+
+## 0.2.21 - Do not disturb, invites to everyone online, and times in the friends chat
+
+- **F3 panel: times in the chats.** Every message shows when it was sent: the time today, "Yesterday" and the time, and the date for older messages.
+- **F3 panel: invite settings, Do not disturb and invites to players who are not friends.** The CrossCreaseNet friends
+  panel is updated from 0.2.0 to 5bbf1c0. Your ID has two new switches: "Players who are not my friends can invite me"
+  (on by default) and "Do not disturb", which stops every invite to play, from friends too. A player in Do not disturb
+  has a red status dot and "Do not disturb" in front of their status, and players who try to invite them are told why.
+  VS now shows on every online NHL 20 player on the same game version, friend or not, in the player list, the search and
+  chats. An invite from a player who is not a friend says so and has Block next to Accept and Decline.
+
+## 0.2.20 - Borderless full screen by default
+
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
   switches while you play.
 

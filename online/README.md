@@ -1,6 +1,6 @@
 # NHL 20 online connection files
 
-Public client files for playing NHL 20 (base game 1.00, CUSA15447) on a CrossCrease server. The
+Public client files for playing NHL 20 (CUSA15447, the shipped game 1.00 or update 1.20) on a CrossCrease server. The
 runtime package ships them in its `online\` folder, and `tools\crosscrease-nhl20.exe play` (or
 `tools\run_nhl20_online.ps1`) reads them.
 
@@ -11,7 +11,8 @@ runtime package ships them in its `online\` folder, and `tools\crosscrease-nhl20
   game's own Blaze connection uses the redirector's answer.
 - `generated/nhl20-crosscrease-ca.xml`: the in-memory trust patch. It replaces the game's GOS 2015
   CA modulus with the CrossCrease CA's public modulus, so the game checks the server's certificate
-  as usual. NHL 20 1.00 only.
+  as usual. It has one block per game version (1.00 and 1.20); the runtime applies the one of the
+  running game.
 - `generated/crosscrease-ca-cert.pem` and `generated/trust-manifest.json`: the public CA
   certificate and the patch's checksums. This is the same CrossCrease CA as NHL 17's servers.
 
