@@ -47,6 +47,110 @@ Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone onlin
 start, window title, ID link, friends list, chat with times, sending, Escape and the Your ID page. The published downloads match their checksums.
 Not checked: the main menus and a match (the clean test profile stopped at the licence page), the update through the launcher.
 
+## 2026-12-31 - The end of a Threes Online and a club match with the Pro-Am patch
+
+1.20, runtime 67e0570e, every patch file loaded by a normal start, computer-played, 60 FPS, all games in step.
+
+**Threes Online**, two clients: 5-2 to its end. Result once and right for both, rating changed for both, the end page and the statistics page the same on
+both, back in the Threes hub with the right records. A second search found a match at once.
+
+**Club match**, 3-on-3 Online Seasons, three clients (two in one club, one of them the goalie): 7-1 to its end. Result once for each club, season points and
+club record right, rating changed for all three, experience for players and clubs. All three had the same pages (season progress, player progression, club
+progression, player summary, end of game) and were back in the season hub with the new record. A second one, 3-2 after 15 minutes of overtime, ended
+the same way, with one point for the overtime loss.
+
+So the Pro-Am patch does no harm at the end of these matches. The human goalie sat on the bench in that club match: that came from the goalie patch of
+PR 11, which is corrected there.
+
+**A fault that has nothing to do with the patches** (the same without the Pro-Am patch): on the line-up page of Threes Online, one player leaves and the other
+goes back about 15 seconds later. The window "Failed to retrieve data; please try again later" then opens again and again, and only closing the game
+helps. Open.
+
+## 2026-12-29 - The World of CHEL patches in other modes
+
+The Pro-Am patch changes the code at the end of every match, so it needs matches of other modes. Two clients on 1.20, computer-played, runtime
+67e0570e (the code of `main` and the invitation window text), every patch file loaded by a normal start: the two here, the human goalie patch
+(PR 11) and the end page of the HUT Challenge.
+
+**Checked:** Online Versus, Competitive, St. Louis 3-2 Pittsburgh after overtime. Result once and the same on both, rating changed, all three pages after the match
+the same on both, back in the hub with the right record. Then a second search found a match, one player left in the first period: win for the other, both
+back in the hub.
+
+**HUT, Online Seasons**, on 2026-12-30: 3-0, played to its end in step. Both had the same five pages (coins, season, objectives, statistics, end of game), the
+right coins, one contract game less for the 20 players of each line-up, and the new season record in the menu.
+
+**Offline right after that online match**, in the same session: a solo HUT Challenge on one client (21-0, "Challenge completed", coins once, back on the Challenge
+page) and a Play Now game on the other (16-1, back in the main menu). The place where the Pro-Am patch looks for the online match keeps an old value
+then; it did no harm.
+
+**HUT Challenge with a friend**, 7-1 to its end: the invited player had just started the game and joined from the main menu, so no Challenge was picked there.
+That player got objectives, statistics and the end page, the host those and the Challenge page, and both left the match normally. So the Pro-Am patch and the
+end page patch, which act at the same moment, work together. Coins once for each, contracts only from the host's line-up.
+
+**Online Shootout**, 2-1 after five shots each: result once and the same on both, own rating changed, end page, back in the hub with the right record.
+
+**Not part of this test:** the end of an Online Team Play match with the Pro-Am patch (Threes Online and a club match: see 2026-12-31). 1.00 has no
+block for these patches.
+
+**For test tools:** the computer also takes the shots of a shootout (`computer plays` patch). The game clock stands there, so a tool has to watch the simulation
+tick to see when a shot runs. One HUT match before these had lost its connection at the first faceoff while four games together ran at 11 FPS. It counts as not
+tested, and the same match on the free PC was the 3-0 above.
+
+## 2026-12-28 - World of CHEL classes of the update
+
+**Seen** on 1.20: a World of CHEL match between a profile that began on 1.00 and one that began on 1.20 ends in its first second.
+Two profiles of the same kind play in step.
+
+**Cause:** each game computes the match itself, and the two games use different player classes. The profile keeps a copy of
+the class file (`onlineplayerclass.brk`), and the game reads the file of the installed game only while the profile has no copy. An update
+so never reaches an old profile. 1.20, vaddr `0x1893216`: `je` past the check of the copy to the way that reads the installed file.
+
+**Fix:** `patches/nhl20-world-of-chel-classes.xml`, one byte (`je` becomes `jmp`). The game always reads its own installed file, checks it and
+stores it in the profile. No game data in the patch or in the runtime.
+
+**Checked** on 1.20 with three clients: profiles begun on 1.00 opened World of CHEL with their loadouts, traits, level and bags unchanged; the
+saved profiles differ only in the class file, its number (1991313407 becomes 2201577729) and two play counters. Matches 3v3 and 6v6 with old
+and new profiles together ran in step to the end. Then once more with the patch loaded from this file by a normal start.
+
+**Not checked:** what a profile does that goes back to 1.00 afterwards, and starting without the patch later.
+
+## 2026-12-28 - Pro-Am ends
+
+**Seen** on 1.20: with the start fixed, a Pro-Am match alone ends on the ice, then the picture stays black. No result is sent.
+
+**Cause:** at the end of the simulation (vaddr `0x97afc5`) the game asks "is this a network game" and only then calls the end of the online
+match (`0x2644ea0`). The answer comes from a list of game types (`0x2724080`) that lacks type 68, Pro-Am alone. The match object
+so stays in play and the pages after the game wait for ever. Pro-Am with friends has another type.
+
+**Does not help:** adding type 68 to that list (byte `0x2724213`, `0d` to `0f`). Other code asks the same question, and the match then hangs on
+a white picture.
+
+**Fix:** `patches/nhl20-pro-am.xml`. The end of the simulation takes the online match object from its service slot and lets the game's own
+function end it. The slot keeps an old pointer after an online match, so the patch also checks the class table (`0x5693e60`) and that
+the object has a running part. The check sits in filler bytes between two functions.
+
+**How found:** compared the state flags of the match object with those of a mode that ends normally: it never reached the state after the game.
+
+**Checked** on 1.20 from a normal start with this file: a challenge to its end, the result, the experience points and "Select new challenge".
+Quitting works too. **Not checked:** 1.00, and Pro-Am with friends to the end.
+
+## 2026-12-28 - Pro-Am starts
+
+**Seen** on 1.20: Pro-Am (one player against the computer) connects, then "Game configuration failed".
+
+**Cause:** the setup of the match asks for the beginner hints of the game type (`nhl-job:online-user:settings:onboarding:state:get`) with
+the name `RESORT_PROAM_SOLO` (vaddr `0x2191b5`; `RESORT_PROAM` at `0x2191ac`). The answering function (`0x170b150`) compares the name with
+its list, where both have `ONLINE_` in front, and otherwise accepts only the game types 22 to 26. It answers "Input schema is
+invalid." and the setup stops there. 1.00 has the same two names (`0x216325`, `0x21631c`). How the original service got past this is
+not known.
+
+**How found:** all functions of the setup (`0x1ff0000` to `0x2027000`) and every service request recorded in the running game, in order. The
+last request before the exit was the one above, with the only error.
+
+**Fix:** `patches/nhl20-pro-am.xml`: the two questions use the names of the list. Both names are in the game already.
+
+**Checked** on 1.20: with the change the same start reaches the ice, and the match runs.
+
 ## 2026-12-29 - Release 0.2.20: borderless full screen
 
 The version on `main` was not used: work that came after the display change (update 1.20, direct connections, club logos, live rink statistics, HUT Challenge fix) is still unreleased. The release
