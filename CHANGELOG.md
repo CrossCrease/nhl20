@@ -8,6 +8,8 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **F3 panel: NHL 24 (ICEHOUSE).** Friends who play NHL 24 on ICEHOUSE show as "NHL 24 (ICEHOUSE)" instead of
+  "NHL 24-icehouse", and the Join CrossCreaseNet card names the game. The CrossCreaseNet friends panel is updated to c93180f.
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 
