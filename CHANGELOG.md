@@ -8,11 +8,6 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
-- **F3 website codes.** Open the person icon, choose **Make website code** and enter
-  the one-time code on crosscrease.com within five minutes. Shared panel 30c4e98.
-
-- **F3 panel: NHL 24 (ICEHOUSE).** Friends who play NHL 24 on ICEHOUSE show as "NHL 24 (ICEHOUSE)" instead of
-  "NHL 24-icehouse", and the Join CrossCreaseNet card names the game. The CrossCreaseNet friends panel is updated to c93180f.
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 
@@ -37,6 +32,11 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
   other while the game loads. The game uses it when it has lower latency than the relay, and goes back to the relay if it
   stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
   opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
+
+## 0.2.22 — Website codes in the F3 friends panel
+
+- Press **F3**, select the person icon and choose **Make website code**. Use the code once within five minutes to sign in on crosscrease.com and comment on NHL 27 rosters.
+- The friends list and the Join CrossCreaseNet card now show **NHL 24 (ICEHOUSE)**. Both changes use the shared CrossCreaseNet panel at 30c4e98.
 
 ## 0.2.21 - Do not disturb, invites to everyone online, and times in the friends chat
 
