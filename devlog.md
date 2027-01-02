@@ -7,6 +7,20 @@ from the ten-minute PC code. Compiled the NHL 20 main host and panel 30c4e98
 with the Windows release build settings. No title-specific handler or game
 server change. The new button still needs a check in a running NHL 20 client.
 
+## 2027-01-02 - `main` built in full and run in the game
+
+`main` at a0023f4f (0.2.21 plus update 1.20, direct connections, club logos, live rink statistics, the HUT Challenge fix and panel c93180f): complete new build without errors.
+One client, muted, Precise readbacks, windowed 1280x720, local sign-in server and ID service, computer-played.
+
+- 1.20: start, sign-in, main menu, CPU vs CPU Play Now for about 13 minutes of the first period with a goal each, pause, quit to the menu, then a second Play Now match up to play.
+- Friends panel c93180f in the menu and during play: a friend on NHL 24 (ICEHOUSE) has that name in the list and in the chat; a message was sent; Escape and F3 close it.
+- 1.00: start, sign-in, main menu and CPU vs CPU up to play. The panel was not opened there.
+- Frame rate 57 to 60 in play. Later 12 to 33 while two NHL 27 clients and a compiler had the PC at 95 %, so that part says nothing about `main`.
+- The seven labels at the bottom edge showed on 1.20 and not on 1.00, as noted on 2026-12-27 ("Yellow labels").
+
+Not checked: a match to the end, online matches, direct connections, the HUT Challenge fix, the Join card in the game, a real mouse and keyboard.
+
+
 ## 2027-01-01 - Release 0.2.21: friends panel
 
 Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone online. Cut from 0.2.20 plus the panel, like 0.2.20, and merged back into `main`; the merged `main` builds. Checked from the unpacked package, muted, against a local sign-in server and ID service:
