@@ -1,5 +1,52 @@
 # CrossCrease NHL 20 devlog
 
+## 2027-01-02 - CrossCrease NHL 20 0.2.22 with F3 website codes
+
+Tag v0.2.22 at a4c1aad4 uses shared panel 30c4e98. Cut from v0.2.21 to keep the 1.20, networking, rink and HUT changes on main out of this release.
+The first build embedded compiler source paths in the executable. Rebuilt with
+the clang-cl flag "/clang:-ffile-prefix-map=<source root>=." in both C and C++
+Release flags. Checked the ZIP against 0.2.21 for identical file names,
+the public connection settings and absence of local paths and private keys.
+
+Launcher 0.27.0 PackageStore installed 0.2.21, then upgraded it to 0.2.22 with
+the previous version retained. The muted Windows x64 package started on 1.00.
+With test accounts, a local sign-in component and the local ID service, F3 and
+the person icon opened Your CrossCrease ID. Make website code issued a grant
+valid for five minutes. Comment sign-in accepted it once and rejected reuse.
+Hide website code returned to the button. No live comment or match was tested.
+
+The repeated replay checks reached the local wrong-code limit. After the first
+failure aged out, the same packaged client passed the check at 4K. No limits changed.
+
+Runtime ZIP SHA-256 2e97cd929c318ae6c37f4678e95ca10bbd2598d4a7cce1ce0ef59846ce96c1b6.
+
+## 2027-01-02 - Shared F3 website codes
+
+The panel now requests a one-use website code from the ID service, separate
+from the ten-minute PC code. Compiled the NHL 20 main host and panel 30c4e98
+with the Windows release build settings. No title-specific handler or game
+server change. The new button still needs a check in a running NHL 20 client.
+
+## 2027-01-02 - `main` built in full and run in the game
+
+`main` at a0023f4f (0.2.21 plus update 1.20, direct connections, club logos, live rink statistics, the HUT Challenge fix and panel c93180f): complete new build without errors.
+One client, muted, Precise readbacks, windowed 1280x720, local sign-in server and ID service, computer-played.
+
+- 1.20: start, sign-in, main menu, CPU vs CPU Play Now for about 13 minutes of the first period with a goal each, pause, quit to the menu, then a second Play Now match up to play.
+- Friends panel c93180f in the menu and during play: a friend on NHL 24 (ICEHOUSE) has that name in the list and in the chat; a message was sent; Escape and F3 close it.
+- 1.00: start, sign-in, main menu and CPU vs CPU up to play. The panel was not opened there.
+- Frame rate 57 to 60 in play. Later 12 to 33 while two NHL 27 clients and a compiler had the PC at 95 %, so that part says nothing about `main`.
+- The seven labels at the bottom edge showed on 1.20 and not on 1.00, as noted on 2026-12-27 ("Yellow labels").
+
+Not checked: a match to the end, online matches, direct connections, the HUT Challenge fix, the Join card in the game, a real mouse and keyboard.
+
+
+## 2027-01-01 - Release 0.2.21: friends panel
+
+Panel 5bbf1c0 (Do not disturb, times in the chats) and invites to everyone online. Cut from 0.2.20 plus the panel, like 0.2.20, and merged back into `main`; the merged `main` builds. Checked from the unpacked package, muted, against a local sign-in server and ID service:
+start, window title, ID link, friends list, chat with times, sending, Escape and the Your ID page. The published downloads match their checksums.
+Not checked: the main menus and a match (the clean test profile stopped at the licence page), the update through the launcher.
+
 ## 2026-12-31 - The goalie patch in club games
 
 **Seen** on 1.20, 3-on-3 with a human goalie, three clients: with version 1.0 of `patches/nhl20-world-of-chel-goalies.xml` the player stood in the net

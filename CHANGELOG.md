@@ -35,6 +35,21 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
   stops. Needs this version on both sides and a server that supports it; otherwise the relay is used as before. The
   opponent's program then gets your IP address, which the relay hides (see README, Direct connections).
 
+## 0.2.22 — Website codes in the F3 friends panel
+
+- Press **F3**, select the person icon and choose **Make website code**. Use the code once within five minutes to sign in on crosscrease.com and comment on NHL 27 rosters.
+- The friends list and the Join CrossCreaseNet card now show **NHL 24 (ICEHOUSE)**. Both changes use the shared CrossCreaseNet panel at 30c4e98.
+
+## 0.2.21 - Do not disturb, invites to everyone online, and times in the friends chat
+
+- **F3 panel: times in the chats.** Every message shows when it was sent: the time today, "Yesterday" and the time, and the date for older messages.
+- **F3 panel: invite settings, Do not disturb and invites to players who are not friends.** The CrossCreaseNet friends
+  panel is updated from 0.2.0 to 5bbf1c0. Your ID has two new switches: "Players who are not my friends can invite me"
+  (on by default) and "Do not disturb", which stops every invite to play, from friends too. A player in Do not disturb
+  has a red status dot and "Do not disturb" in front of their status, and players who try to invite them are told why.
+  VS now shows on every online NHL 20 player on the same game version, friend or not, in the player list, the search and
+  chats. An invite from a player who is not a friend says so and has Block next to Accept and Decline.
+
 ## 0.2.20 - Borderless full screen by default
 
 - The game opens in borderless full screen instead of a small window. Choose **Windowed** under **Display mode** in the launcher (`-Display windowed`) for a 1280x720 window. **F11** still
