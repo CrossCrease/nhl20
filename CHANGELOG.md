@@ -8,6 +8,7 @@ history is in the [NHL 17 changelog](https://github.com/CrossCrease/nhl17/blob/m
 
 ## Unreleased
 
+- **Invitations:** a long message in the Send Invitation window no longer runs over the Send and Cancel buttons, and the hint in the invitation notice is no longer cut off at the right edge. Both windows also fit their text when Windows display scaling is above 100 %.
 - **Hockey Ultimate Team:** after a HUT Challenge played online with a friend, the invited player no longer gets stuck on an empty page. Objectives,
   game stats and the way back to the menu show as they do for the host.
 

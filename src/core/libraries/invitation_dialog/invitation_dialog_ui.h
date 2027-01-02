@@ -46,6 +46,7 @@ struct DialogState {
 // ImGui layer that renders the invitation dialog.
 class InvitationDialogUi final : public ImGui::Layer {
     bool first_render{false};
+    float needed_height{0.0f}; // of the last frame, for all of the message and the buttons
     CommonDialog::Status* status{nullptr};
     DialogState* state{nullptr};
     struct PendingAccept {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -36,6 +37,9 @@ struct Prompt {
 
 constexpr std::size_t kMaxPrompts = 4;    // oldest dropped beyond this
 constexpr float kFocusHoldSeconds = 0.6f; // hold Share/Back this long to focus the prompt
+
+constexpr const char* kHint = "Hold Share/Back to respond, or click";
+constexpr const char* kFocusedHint = "D-Pad: select   Cross: confirm   Circle/Esc: back to game";
 
 std::mutex g_mutex;
 std::deque<Prompt> g_prompts;
@@ -177,8 +181,17 @@ void InvitationPromptUI::Draw() {
 
     auto& io = ImGui::GetIO();
     const float scale = io.DisplaySize.x / 1920.0f;
-    const float width = 440.0f * scale;
     const float margin = 20.0f * scale;
+    // The text does not shrink with the window, so it decides the smallest width. Both states get
+    // the same width; the hint wraps where even the display is narrower.
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float text_width =
+        std::ceil(ImGui::CalcTextSize(kFocusedHint).x + 2.0f * style.WindowPadding.x);
+    const float width =
+        std::min(std::max(440.0f * scale, text_width), io.DisplaySize.x - 2.0f * margin);
+    const ImVec2 button_size{
+        std::max(120.0f * scale, ImGui::CalcTextSize("Joining...").x + 2.0f * style.FramePadding.x),
+        0.0f};
 
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x / 2.0f, margin), ImGuiCond_Always,
                             ImVec2(0.5f, 0.0f));
@@ -210,14 +223,14 @@ void InvitationPromptUI::Draw() {
             const bool busy = p.state == State::InFlight;
             ImGui::BeginDisabled(busy);
             ImGui::PushID(p.invitation_id.c_str());
-            if (ImGui::Button(busy ? "Joining..." : "Accept", ImVec2(120.0f * scale, 0.0f))) {
+            if (ImGui::Button(busy ? "Joining..." : "Accept", button_size)) {
                 RunAccept(p);
             }
             if (g_focused && &p == snapshot.data()) {
                 ImGui::SetItemDefaultFocus(); // nav lands on Accept of the newest-focused prompt
             }
             ImGui::SameLine();
-            if (ImGui::Button("Decline", ImVec2(120.0f * scale, 0.0f))) {
+            if (ImGui::Button("Decline", button_size)) {
                 RunDecline(p);
             }
             ImGui::PopID();
@@ -225,8 +238,9 @@ void InvitationPromptUI::Draw() {
         }
 
         ImGui::Spacing();
-        ImGui::TextDisabled(g_focused ? "D-Pad: select   Cross: confirm   Circle/Esc: back to game"
-                                      : "Hold Share/Back to respond, or click");
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", g_focused ? kFocusedHint : kHint);
+        ImGui::PopTextWrapPos();
     }
     ImGui::End();
 }
